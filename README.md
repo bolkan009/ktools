@@ -3,9 +3,9 @@
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
 abierto. La primera es la **Galería**.
 
-| Fotos | Qué revela | Video | Buscar |
+| Fotos | Privacidad | Qué revela | Video |
 |---|---|---|---|
-| ![Fotos por día](docs/capturas/fotos.jpg) | ![Datos que revela una foto](docs/capturas/detalles.jpg) | ![Reproductor de video](docs/capturas/video.jpg) | ![Búsqueda](docs/capturas/buscar.jpg) |
+| ![Fotos por día](docs/capturas/fotos.jpg) | ![Fotos con ubicación](docs/capturas/privacidad.jpg) | ![Datos que revela una foto](docs/capturas/detalles.jpg) | ![Reproductor de video](docs/capturas/video.jpg) |
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
