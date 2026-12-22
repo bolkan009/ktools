@@ -63,7 +63,10 @@ private fun leer(contexto: Context, medio: Medio): Revelado {
                 if (archivo != null) lector.setDataSource(archivo.path)
                 else contexto.contentResolver.openFileDescriptor(uri, "r")!!.use { lector.setDataSource(it.fileDescriptor) }
                 lector.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
-                    ?.let { Lugar.Punto(it.trimEnd('/')) } ?: Lugar.Ninguno
+                    ?.let { Lugar.Punto(it.trimEnd('/')) }
+                    ?: (archivo?.inputStream() ?: contexto.contentResolver.openInputStream(uri))?.buffered()
+                        ?.use { if (RastroVideo.revisar(it) == false) Lugar.Ninguno else Lugar.Desconocido }
+                    ?: Lugar.Desconocido
             } finally {
                 lector.release()
             }

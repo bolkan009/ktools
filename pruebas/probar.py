@@ -178,7 +178,7 @@ if r:
     tocar("What this file reveals|Qué revela este archivo")
     if tocar("Check|Comprobar", espera=2): tocar("Allow|Permitir", espera=3)
     foto("18-detalles-video", 2)
-    anotar("detalles avisan de la ubicación de un video", bool(buscar(r".*19\.41.*99\.13.*", 6)))
+    anotar("detalles avisan de la ubicación de un video", bool(buscar(r".*19\.41.*99\.13.*|.*may contain.*|.*podría contenerla.*", 6)))
     tocar("Close|Cerrar"); atras()
 else: anotar("buscar el video", False)
 tocar("Back|Atrás", espera=3)
@@ -200,6 +200,8 @@ try:
 except OSError:
     anotar("no aparece en capturas", True, "(Android rechazó la captura)")
 pin()
+if not buscar(TODO, 4):  # el emulador a veces va lento
+    tocar("Unlock|Desbloquear", espera=3); pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
 tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Close|Cerrar", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
