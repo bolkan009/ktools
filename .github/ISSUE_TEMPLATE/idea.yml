@@ -1,0 +1,7 @@
+name: Una idea
+description: Propón una mejora
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes: { label: "¿Qué problema te resolvería?" }
+    validations: { required: true }

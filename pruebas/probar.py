@@ -154,6 +154,9 @@ if r:
     anotar("abrir detalles", tocar("What this file reveals|Qué revela este archivo"))
     if tocar("Check|Comprobar", espera=3): tocar("Allow|Permitir", espera=3)
     foto("18-detalles", 2)
+    if buscar("…", 1):  # se quedó leyendo: guarda qué hace cada hilo
+        adb("root"); time.sleep(4); adb("wait-for-device")
+        open(f"{SALIDA}/hilos.txt", "w").write(sh(f"debuggerd -j $(pidof {APP})") + "\n=== LOG\n" + adb("logcat", "-d", "-t", "400"))
     anotar("detalles avisan de la ubicación", bool(buscar(r"19\.41\d\d, -99\.13\d\d", 6)))
     tocar("Close|Cerrar")
     anotar("compartir abre el menú del sistema", tocar("Share|Compartir")); foto("07-compartir", 3)

@@ -1,0 +1,15 @@
+name: Algo falla
+description: Cuéntanos qué pasó
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Este sitio es público.** No subas fotos personales ni capturas donde se vean."
+  - type: textarea
+    attributes: { label: "¿Qué hiciste y qué pasó?" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Teléfono y versión de Android", placeholder: "Huawei Nova 10 Pro, EMUI 13" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Versión de la app", placeholder: "0.2.0" }
