@@ -1,7 +1,6 @@
 """Maneja la app en un Android virtual, toma capturas y anota lo que falla."""
-import os, re, subprocess, sys, time
+import io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
-import piexif
 from PIL import Image, ImageChops, ImageStat
 
 API, MEDIOS, SALIDA = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -74,6 +73,8 @@ FOTO, TODO = r"(Photo|Foto), .*", r"(Photo|Foto|Video), .*"
 ancho, alto = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
 sh("svc power stayon true; input keyevent 82")
+sh("settings put global hide_error_dialogs 1")  # avisos de otras apps del emulador
+tocar("Wait", espera=3)
 
 adb("push", f"{MEDIOS}/DCIM/Camera", "/sdcard/DCIM/"); adb("push", f"{MEDIOS}/Pictures/Viaje", "/sdcard/Pictures/")
 for f in sh("find /sdcard/DCIM/Camera /sdcard/Pictures/Viaje -type f").split():
@@ -104,9 +105,9 @@ limpias = [f for f in limpias if f.startswith("cache/")]
 anotar("se creó copia para compartir", bool(limpias), str(limpias))
 if limpias:
     datos = adb("exec-out", "run-as", APP, "cat", limpias[0], binario=True)
-    open(f"{SALIDA}/compartida.jpg", "wb").write(datos)
-    e = piexif.load(datos)
-    anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e["GPS"] and b"SECRETA" not in datos,
+    open(f"{SALIDA}/{os.path.basename(limpias[0])}", "wb").write(datos)
+    e = Image.open(io.BytesIO(datos)).getexif()
+    anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e.get_ifd(0x8825) and not e.get(0x10F) and b"SECRETA" not in datos,
            f"({len(datos)} bytes)")
 sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
 for _ in range(4):
