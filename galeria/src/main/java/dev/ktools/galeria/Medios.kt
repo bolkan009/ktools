@@ -18,18 +18,26 @@ data class Medio(
     val duracion: Long,
     val albumId: Long,
     val album: String,
+    val nombre: String,
+    val modificado: Long,
+    val bytes: Long,
+    val ancho: Int,
+    val alto: Int,
+    /** Falta abrir el archivo para saber cuándo se tomó. */
+    val fechaPendiente: Boolean,
 )
 
-data class Album(val id: Long, val nombre: String, val portada: Medio, val total: Int)
+data class Album(val id: Long, val nombre: String, val portadas: List<Medio>, val total: Int)
 
 val hayPapelera: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
 /** Lee fotos y videos del índice del sistema, del más nuevo al más viejo. */
-fun leerMedios(contexto: Context, enPapelera: Boolean = false): List<Medio> {
+fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPapelera: Boolean = false): List<Medio> {
     if (enPapelera && !hayPapelera) return emptyList()
     val columnas = arrayOf(
         FileColumns._ID, FileColumns.MEDIA_TYPE, FileColumns.MIME_TYPE, FileColumns.DATE_MODIFIED,
         "datetaken", "duration", "bucket_id", "bucket_display_name",
+        FileColumns.DISPLAY_NAME, FileColumns.SIZE, "width", "height",
     )
     val filtro = "${FileColumns.MEDIA_TYPE} IN (${FileColumns.MEDIA_TYPE_IMAGE}, ${FileColumns.MEDIA_TYPE_VIDEO})"
     val coleccion = MediaStore.Files.getContentUri("external")
@@ -50,15 +58,28 @@ fun leerMedios(contexto: Context, enPapelera: Boolean = false): List<Medio> {
             val base = if (esVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             val tomada = c.getLong(4)
+            val modificado = c.getLong(3) * 1000
+            val nombre = c.getString(8).orEmpty()
+            val guardada = fechas[id]?.takeIf { it.modificado == modificado }
+            val fecha = when {
+                tomada > 0 -> tomada
+                else -> guardada?.fecha ?: Fechas.deNombre(nombre, modificado) ?: modificado
+            }
             lista += Medio(
                 id = id,
                 uri = ContentUris.withAppendedId(base, id),
                 esVideo = esVideo,
                 mime = c.getString(2) ?: if (esVideo) "video/*" else "image/*",
-                fecha = if (tomada > 0) tomada else c.getLong(3) * 1000,
+                fecha = fecha,
                 duracion = c.getLong(5),
                 albumId = c.getLong(6),
                 album = c.getString(7) ?: "/",
+                nombre = nombre,
+                modificado = modificado,
+                bytes = c.getLong(9),
+                ancho = c.getInt(10),
+                alto = c.getInt(11),
+                fechaPendiente = tomada <= 0 && !esVideo && guardada == null,
             )
         }
     }
@@ -67,4 +88,4 @@ fun leerMedios(contexto: Context, enPapelera: Boolean = false): List<Medio> {
 }
 
 fun agruparAlbumes(medios: List<Medio>): List<Album> =
-    medios.groupBy { it.albumId }.map { (id, lista) -> Album(id, lista.first().album, lista.first(), lista.size) }
+    medios.groupBy { it.albumId }.map { (id, lista) -> Album(id, lista.first().album, lista.take(6), lista.size) }

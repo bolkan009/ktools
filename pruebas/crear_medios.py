@@ -44,6 +44,9 @@ for i in range(24):
 # Girada: los píxeles van acostados y el EXIF dice cómo enderezarla. El lado rojo debe verse ARRIBA.
 g = Image.new("RGB", (1600, 1200), (40, 60, 90)); ImageDraw.Draw(g).rectangle([0, 0, 260, 1200], fill=(215, 25, 33))
 g.save(f"{camara}/GIRADA.jpg", exif=exif(hoy, 6))
+# Copiadas de otro teléfono: el archivo es de hoy, pero la foto no.
+paisaje(1200, 900, 0.45).save(f"{camara}/TRASLADADA.jpg", exif=exif(datetime.datetime(2021, 7, 15, 18, 30)))
+paisaje(1200, 900, 0.15).save(f"{camara}/IMG-20220310-WA0007.jpg")
 paisaje(9000, 1200, 0.6).save(f"{viaje}/PANORAMA.jpg", quality=85, exif=exif(hoy - datetime.timedelta(days=9)))
 paisaje(900, 900, 0.3).save(f"{viaje}/captura.png")
 paisaje(1200, 900, 0.8).save(f"{viaje}/foto.webp")

@@ -30,7 +30,7 @@ object Imagenes {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
-    private fun clave(medio: Medio) = "${medio.uri}:${medio.fecha}"
+    private fun clave(medio: Medio) = "${medio.uri}:${medio.modificado}"
 
     fun miniaturaEnMemoria(medio: Medio): Bitmap? = memoria.get(clave(medio))
 

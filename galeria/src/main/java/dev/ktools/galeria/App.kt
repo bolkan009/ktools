@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,10 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.ktools.core.TituloPuntos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -53,8 +55,15 @@ class Acciones(
 )
 
 @Composable
-fun App(vm: GaleriaViewModel = viewModel()) {
+fun App(vm: GaleriaViewModel) {
     val contexto = LocalContext.current
+
+    // Con el bloqueo activo, tampoco se ve en "recientes" ni en capturas de pantalla.
+    val ventana = (contexto as? Activity)?.window
+    LaunchedEffect(vm.bloqueoActivo) {
+        if (vm.bloqueoActivo) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
     var acceso by remember { mutableStateOf(Permisos.hayAcceso(contexto)) }
     var parcial by remember { mutableStateOf(Permisos.esParcial(contexto)) }
     var intentos by rememberSaveable { mutableIntStateOf(0) }
@@ -75,7 +84,9 @@ fun App(vm: GaleriaViewModel = viewModel()) {
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (acceso) {
+        if (vm.bloqueada) {
+            PantallaBloqueo(vm::desbloquear)
+        } else if (acceso) {
             Galeria(vm, parcial) { pedir.launch(Permisos.aPedir()) }
         } else {
             PantallaPermiso(
@@ -121,6 +132,8 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
     var albumAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
     var visorAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
     var seleccion by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var consulta by rememberSaveable { mutableStateOf<String?>(null) } // null: no se está buscando
+    var ajustes by rememberSaveable { mutableStateOf(false) }
     var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarEnvio by remember { mutableStateOf<List<Medio>?>(null) }
 
@@ -189,8 +202,20 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
     }
 
     val enPapelera = seccion == 2
-    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera) {
+    val palabraFoto = stringResource(R.string.foto)
+    val palabraVideo = stringResource(R.string.video)
+    val encontrados by produceState(emptyList<Medio>(), vm.medios, consulta) {
+        val texto = consulta
+        if (texto.isNullOrBlank()) {
+            value = emptyList()
+        } else {
+            delay(120) // espera a que se deje de escribir
+            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo) }
+        }
+    }
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, consulta, encontrados) {
         when {
+            consulta != null -> encontrados
             enPapelera -> vm.papelera
             albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
             else -> vm.medios
@@ -210,7 +235,10 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
         PantallaPrincipal(
             vm = vm,
             seccion = seccion,
-            alCambiarSeccion = { seccion = it; albumAbierto = null; seleccion = emptySet() },
+            alCambiarSeccion = { seccion = it; albumAbierto = null; seleccion = emptySet(); consulta = null },
+            consulta = consulta,
+            alBuscar = { consulta = it; seleccion = emptySet() },
+            alAbrirAjustes = { ajustes = true },
             albumAbierto = albumAbierto,
             alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
             visibles = visibles,
@@ -223,6 +251,7 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
             alCambiarAcceso = alCambiarAcceso,
         )
         BackHandler(enabled = albumAbierto != null) { albumAbierto = null }
+        BackHandler(enabled = consulta != null) { consulta = null }
         BackHandler(enabled = seleccion.isNotEmpty()) { seleccion = emptySet() }
 
         val abierto = visorAbierto
@@ -232,6 +261,7 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
         }
     }
 
+    if (ajustes) PantallaAjustes(vm) { ajustes = false }
     confirmarBorrado?.let { medios ->
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
             borrarSinPapelera(medios)

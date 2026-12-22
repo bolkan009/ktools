@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
     val paginas = rememberPagerState(
         initialPage = remember { medios.indexOfFirst { it.id == inicial }.coerceAtLeast(0) },
     ) { medios.size }
+    var detalles by remember { mutableStateOf(false) }
     var barras by remember { mutableStateOf(true) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
 
@@ -106,6 +108,7 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
             ) {
                 BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White, alCerrar)
                 Spacer(Modifier.weight(1f))
+                BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
                 if (enPapelera) {
                     TextButton(onClick = { acciones.restaurar(listOf(actual)) }) {
                         Text(stringResource(R.string.restaurar), color = Color.White)
@@ -122,6 +125,7 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
             }
         }
     }
+    if (detalles) Detalles(actual) { detalles = false }
 }
 
 @Composable

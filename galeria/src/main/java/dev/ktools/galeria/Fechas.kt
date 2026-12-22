@@ -1,0 +1,110 @@
+package dev.ktools.galeria
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.media.ExifInterface
+import android.net.Uri
+import java.time.DateTimeException
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Averigua cuándo se tomó una foto cuando Android no lo sabe, por ejemplo si se copió de otro teléfono. */
+object Fechas {
+    private val EN_NOMBRE = Regex(
+        """(?<!\d)(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])""" +
+            """(?:[-_ .T]*(?:at )?([01]\d|2[0-3])[-_.:h]?([0-5]\d)[-_.:m]?([0-5]\d)\d{0,3})?(?!\d)""",
+    )
+
+    /** Entiende nombres como IMG_20240503_123456, Screenshot_2024-05-03-12-34-56 o IMG-20240503-WA0001. */
+    fun deNombre(nombre: String, modificado: Long, zona: ZoneId = ZoneId.systemDefault()): Long? {
+        val g = EN_NOMBRE.find(nombre)?.groupValues ?: return null
+        val conHora = g[4].isNotEmpty()
+        return try {
+            val hora = if (conHora) g[4].toInt() else 12
+            val momento = LocalDateTime.of(
+                g[1].toInt(), g[2].toInt(), g[3].toInt(), hora,
+                if (conHora) g[5].toInt() else 0, if (conHora) g[6].toInt() else 0,
+            )
+            // Los Pixel ponen la hora UTC en el nombre.
+            val fecha = momento.atZone(if (nombre.startsWith("PXL_")) ZoneOffset.UTC else zona)
+            val mismoDia = java.time.Instant.ofEpochMilli(modificado).atZone(zona).toLocalDate() == momento.toLocalDate()
+            when {
+                !conHora && mismoDia -> modificado // conserva el orden dentro del día
+                else -> fecha.toInstant().toEpochMilli()
+            }
+        } catch (e: DateTimeException) {
+            null // 31 de febrero y similares
+        }
+    }
+
+    /** Convierte "2021:07:15 18:30:00" y, si existe, la zona "-06:00". */
+    fun deExif(texto: String?, desfase: String?, zona: ZoneId = ZoneId.systemDefault()): Long? {
+        val n = Regex("""(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d).*""").matchEntire(texto.orEmpty().trim())
+            ?.groupValues?.drop(1)?.map { it.toInt() } ?: return null
+        return try {
+            val momento = LocalDateTime.of(n[0], n[1], n[2], n[3], n[4], n[5])
+            if (momento.year < 1980) return null // cámaras con el reloj sin configurar
+            val conZona = desfase?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                try {
+                    OffsetDateTime.of(momento, ZoneOffset.of(it)).toInstant()
+                } catch (e: DateTimeException) {
+                    null
+                }
+            }
+            (conZona ?: momento.atZone(zona).toInstant()).toEpochMilli()
+        } catch (e: DateTimeException) {
+            null
+        }
+    }
+
+    fun leerExif(contexto: Context, uri: Uri): Long? = try {
+        contexto.contentResolver.openInputStream(uri)?.use {
+            val exif = ExifInterface(it)
+            deExif(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), exif.getAttribute("OffsetTimeOriginal"))
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
+class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 1) {
+    class Entrada(val modificado: Long, val fecha: Long?)
+
+    override fun onCreate(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE fechas (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, fecha INTEGER)")
+
+    override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) = Unit
+
+    fun todas(): Map<Long, Entrada> {
+        val mapa = HashMap<Long, Entrada>()
+        readableDatabase.query("fechas", arrayOf("id", "modificado", "fecha"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) {
+                mapa[c.getLong(0)] = Entrada(c.getLong(1), if (c.isNull(2)) null else c.getLong(2))
+            }
+        }
+        return mapa
+    }
+
+    fun guardar(lote: List<Pair<Medio, Long?>>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            lote.forEach { (medio, fecha) ->
+                val fila = ContentValues().apply {
+                    put("id", medio.id)
+                    put("modificado", medio.modificado)
+                    put("fecha", fecha)
+                }
+                db.insertWithOnConflict("fechas", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+}

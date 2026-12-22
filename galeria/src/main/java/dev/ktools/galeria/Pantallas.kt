@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,23 +25,34 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -74,6 +87,9 @@ fun PantallaPrincipal(
     acciones: Acciones,
     parcial: Boolean,
     alCambiarAcceso: () -> Unit,
+    consulta: String?,
+    alBuscar: (String?) -> Unit,
+    alAbrirAjustes: () -> Unit,
 ) {
     val enPapelera = seccion == 2
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -93,6 +109,8 @@ fun PantallaPrincipal(
                     BotonIcono(Icons.Filled.Share, R.string.compartir) { acciones.compartir(elegidos) }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar) { acciones.borrar(elegidos) }
                 }
+            } else if (consulta != null) {
+                CampoBusqueda(consulta, alBuscar)
             } else {
                 if (albumAbierto != null) {
                     BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras) { alAbrirAlbum(null) }
@@ -103,7 +121,11 @@ fun PantallaPrincipal(
                     seccion == 1 -> stringResource(R.string.albumes)
                     else -> stringResource(R.string.fotos)
                 }
-                dev.ktools.core.TituloPuntos(titulo, Modifier.padding(horizontal = 8.dp))
+                dev.ktools.core.TituloPuntos(titulo, Modifier.weight(1f).padding(horizontal = 8.dp))
+                if (!enPapelera && albumAbierto == null) {
+                    BotonIcono(Icons.Filled.Search, R.string.buscar) { alBuscar("") }
+                }
+                BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
             }
         }
         if (parcial) {
@@ -118,11 +140,18 @@ fun PantallaPrincipal(
             when {
                 vm.cargando -> Unit
                 visibles.isEmpty() -> Text(
-                    stringResource(if (enPapelera) R.string.papelera_vacia else R.string.vacio),
-                    Modifier.align(Alignment.Center),
+                    stringResource(
+                        when {
+                            consulta != null && consulta.isBlank() -> R.string.buscar_ayuda
+                            consulta != null -> R.string.sin_resultados
+                            enPapelera -> R.string.papelera_vacia
+                            else -> R.string.vacio
+                        },
+                    ),
+                    Modifier.align(if (consulta != null) Alignment.TopCenter else Alignment.Center).padding(28.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                seccion == 1 && albumAbierto == null -> CuadriculaAlbumes(vm.albumes) { alAbrirAlbum(it) }
+                seccion == 1 && albumAbierto == null && consulta == null -> CuadriculaAlbumes(vm.albumes) { alAbrirAlbum(it) }
                 else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera)
             }
         }
@@ -132,6 +161,27 @@ fun PantallaPrincipal(
             if (hayPapelera) Pestana(R.string.papelera, enPapelera, Modifier.weight(1f)) { alCambiarSeccion(2) }
         }
     }
+}
+
+@Composable
+private fun RowScope.CampoBusqueda(consulta: String, alBuscar: (String?) -> Unit) {
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras) { alBuscar(null) }
+    TextField(
+        value = consulta,
+        onValueChange = alBuscar,
+        modifier = Modifier.weight(1f).focusRequester(foco),
+        placeholder = { Text(stringResource(R.string.buscar)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = MaterialTheme.colorScheme.secondary,
+            cursorColor = MaterialTheme.colorScheme.secondary,
+        ),
+    )
 }
 
 @Composable
@@ -252,7 +302,7 @@ private fun CuadriculaAlbumes(albumes: List<Album>, alAbrir: (Long) -> Unit) {
     ) {
         items(albumes, key = { it.id }) { album ->
             Column(Modifier.clickable { alAbrir(album.id) }) {
-                Miniatura(album.portada, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
+                Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
                 Text(
                     album.nombre, Modifier.padding(top = 8.dp),
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -267,15 +317,38 @@ private fun CuadriculaAlbumes(albumes: List<Album>, alAbrir: (Long) -> Unit) {
     }
 }
 
+/** Usa la primera foto del álbum que se pueda abrir. */
 @Composable
-fun Miniatura(medio: Medio, modifier: Modifier = Modifier, escala: ContentScale = ContentScale.Crop) {
+private fun Portada(album: Album, modifier: Modifier) {
+    var cual by remember(album.id, album.portadas) { mutableIntStateOf(0) }
+    Miniatura(album.portadas[cual], modifier, alFallar = { if (cual < album.portadas.lastIndex) cual++ })
+}
+
+@Composable
+fun Miniatura(
+    medio: Medio,
+    modifier: Modifier = Modifier,
+    escala: ContentScale = ContentScale.Crop,
+    alFallar: () -> Unit = {},
+) {
     val contexto = LocalContext.current
-    val mapa by produceState(Imagenes.miniaturaEnMemoria(medio), medio.uri, medio.fecha) {
-        value = Imagenes.miniatura(contexto, medio)
+    var mapa by remember(medio.uri, medio.modificado) { mutableStateOf(Imagenes.miniaturaEnMemoria(medio)) }
+    var fallo by remember(medio.uri, medio.modificado) { mutableStateOf(false) }
+    LaunchedEffect(medio.uri, medio.modificado) {
+        if (mapa != null) return@LaunchedEffect
+        val nueva = Imagenes.miniatura(contexto, medio)
+        mapa = nueva
+        if (nueva == null) {
+            fallo = true
+            alFallar()
+        }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         mapa?.let {
             Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = escala)
+        }
+        if (fallo) {
+            Icon(Icons.Filled.Warning, stringResource(R.string.danada), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

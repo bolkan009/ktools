@@ -48,7 +48,7 @@ def centro(n):
 
 def tocar(patron, cual=0, espera=10):
     r = buscar(patron, espera)
-    if len(r) <= cual:
+    if not r or len(r) <= cual:
         return False
     x, y = centro(r[cual]); sh(f"input tap {x} {y}"); time.sleep(1.2)
     return True
@@ -152,6 +152,39 @@ if len(r) > 3:
     else:
         foto("14-despues-de-borrar", 2)
 
+def buscar_fotos(texto):
+    tocar("Search|Buscar"); sh(f"input text {texto}"); time.sleep(2); sh("input keyevent 111"); time.sleep(1)
+
+
+buscar_fotos("trasladada"); foto("17-busqueda")
+r = buscar(FOTO, 5)
+anotar("fecha real de una foto copiada", [n.get("content-desc", "")[-10:] for n in r] == ["2021-07-15"], str([n.get("content-desc") for n in r]))
+if r:
+    x1, y1 = centro(r[0]); sh(f"input tap {x1} {y1}"); time.sleep(2)
+    anotar("abrir detalles", tocar("What this file reveals|Qué revela este archivo"))
+    if tocar("Check|Comprobar", espera=3): tocar("Allow|Permitir", espera=3)
+    foto("18-detalles", 2)
+    anotar("detalles avisan de la ubicación", bool(buscar(r"19\.41\d\d, -99\.13\d\d", 6)))
+    tocar("Close|Cerrar"); atras()
+tocar("Back|Atrás", espera=3)
+buscar_fotos("WA0007"); r = buscar(FOTO, 5)
+anotar("fecha tomada del nombre de WhatsApp", [n.get("content-desc", "")[-10:] for n in r] == ["2022-03-10"])
+tocar("Back|Atrás", espera=3)
+
+print(sh("locksettings set-pin 1234"))
+def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
+tocar("Settings|Ajustes"); foto("19-ajustes")
+anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()
+tocar("Close|Cerrar", espera=5)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+sh("input keyevent 4"); time.sleep(2)  # cancela la petición de PIN
+anotar("al volver está bloqueada", bool(buscar("Gallery locked|Galería bloqueada", 5)) and not buscar(TODO, 1))
+negra = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True) or b"x")).convert("L") if API != 29 else None
+anotar("no aparece en capturas", negra is None or max(negra.crop((0, 300, ancho, alto - 300)).getdata()) < 30)
+tocar("Unlock|Desbloquear"); pin()
+anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
+tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Close|Cerrar", espera=5)
+sh("locksettings clear --old 1234")
 sh("cmd uimode night no"); foto("16-claro", 4)
 errores = adb("logcat", "-d", "-b", "crash")
 anotar("sin cierres inesperados", APP not in errores and bool(sh(f"pidof {APP}").strip()))
