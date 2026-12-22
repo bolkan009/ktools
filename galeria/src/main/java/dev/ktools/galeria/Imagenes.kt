@@ -59,7 +59,9 @@ object Imagenes {
     fun decodificar(contexto: Context, medio: Medio, ladoMaximo: Int, porSoftware: Boolean = false): Bitmap? {
         val cr = contexto.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, medio.uri)) { decoder, info, _ ->
+            val archivo = medio.archivo()
+            val origen = if (archivo != null) ImageDecoder.createSource(archivo) else ImageDecoder.createSource(cr, medio.uri)
+            return ImageDecoder.decodeBitmap(origen) { decoder, info, _ ->
                 val mayor = max(info.size.width, info.size.height)
                 if (mayor > ladoMaximo) {
                     val escala = ladoMaximo.toFloat() / mayor
@@ -72,18 +74,18 @@ object Imagenes {
             }
         }
         val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        cr.openInputStream(medio.uri)?.use { BitmapFactory.decodeStream(it, null, medidas) }
+        medio.abrir(contexto)?.use { BitmapFactory.decodeStream(it, null, medidas) }
         val mayor = max(medidas.outWidth, medidas.outHeight)
         if (mayor <= 0) return null
         var muestra = 1
         while (mayor / muestra > ladoMaximo) muestra *= 2
         val opciones = BitmapFactory.Options().apply { inSampleSize = muestra }
-        val mapa = cr.openInputStream(medio.uri)?.use { BitmapFactory.decodeStream(it, null, opciones) } ?: return null
+        val mapa = medio.abrir(contexto)?.use { BitmapFactory.decodeStream(it, null, opciones) } ?: return null
         val giro = matrizOrientacion(orientacion(contexto, medio)) ?: return mapa
         return Bitmap.createBitmap(mapa, 0, 0, mapa.width, mapa.height, giro, true)
     }
 
-    fun orientacion(contexto: Context, medio: Medio): Int = Exif.leer(contexto, medio.uri)?.orientacion ?: 1
+    fun orientacion(contexto: Context, medio: Medio): Int = Exif.leer { medio.abrir(contexto) }?.orientacion ?: 1
 
     private fun matrizOrientacion(valor: Int): Matrix? {
         val m = Matrix()

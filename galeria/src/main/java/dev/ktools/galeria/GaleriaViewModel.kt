@@ -72,7 +72,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         lecturaFechas = viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 pendientes.chunked(100).forEach { lote ->
-                    indice.guardar(lote.map { ensureActive(); it to Fechas.leerExif(getApplication(), it.uri) })
+                    indice.guardar(lote.map { ensureActive(); it to Fechas.leerExif(getApplication(), it) })
                 }
             }
             lecturaFechas = null

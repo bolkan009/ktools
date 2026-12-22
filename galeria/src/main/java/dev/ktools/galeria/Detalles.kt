@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
-import android.os.Build
 import android.provider.MediaStore
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,12 +44,12 @@ private sealed interface Lugar {
 
 private class Revelado(val lugar: Lugar, val camara: String?)
 
-private fun puedeVerUbicacion(contexto: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+private fun puedeVerUbicacion(contexto: Context) = !hayPapelera ||
     contexto.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private fun leer(contexto: Context, medio: Medio): Revelado {
     val permitido = puedeVerUbicacion(contexto)
-    val uri = if (permitido && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(medio.uri)
+    val uri = if (permitido && hayPapelera) MediaStore.setRequireOriginal(medio.uri)
     else medio.uri
     var camara: String? = null
     val lugar = try {
@@ -64,7 +63,7 @@ private fun leer(contexto: Context, medio: Medio): Revelado {
                 lector.release()
             }
         } else {
-            val exif = Exif.leer(contexto, uri)
+            val exif = Exif.leer { medio.archivo()?.inputStream() ?: contexto.contentResolver.openInputStream(uri) }
             camara = listOfNotNull(exif?.marca, exif?.modelo).joinToString(" ") { it.trim() }.ifBlank { null }
             val punto = exif?.lugar
             when {

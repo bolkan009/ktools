@@ -55,7 +55,7 @@ object Compartir {
 
     // El nombre original suele llevar fecha y hora; por eso se usa uno neutro.
     private fun copiaLimpia(contexto: Context, medio: Medio, lote: File, numero: Int): File {
-        fun abrir() = contexto.contentResolver.openInputStream(medio.uri)?.buffered(64 * 1024)
+        fun abrir() = medio.abrir(contexto)?.buffered(64 * 1024)
             ?: throw IOException("No se pudo abrir")
 
         val inicio = ByteArray(8)

@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
+import java.io.File
+import java.io.InputStream
 import kotlin.math.abs
 
 data class Medio(
@@ -26,7 +28,18 @@ data class Medio(
     val alto: Int,
     /** Falta abrir el archivo para saber cuándo se tomó. */
     val fechaPendiente: Boolean,
-)
+    /** Solo en Android 10 y anteriores; ver [abrir]. */
+    val ruta: String?,
+) {
+    /**
+     * El servicio de fotos de Android 10 se traba para todas las apps si abre un JPEG cortado,
+     * así que ahí se lee el archivo directamente.
+     */
+    fun abrir(contexto: Context): InputStream? =
+        archivo()?.inputStream() ?: contexto.contentResolver.openInputStream(uri)
+
+    fun archivo(): File? = ruta?.let(::File)?.takeIf { it.canRead() }
+}
 
 data class Album(val id: Long, val nombre: String, val portadas: List<Medio>, val total: Int)
 
@@ -39,6 +52,7 @@ fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPap
         FileColumns._ID, FileColumns.MEDIA_TYPE, FileColumns.MIME_TYPE, FileColumns.DATE_MODIFIED,
         "datetaken", "duration", "bucket_id", "bucket_display_name",
         FileColumns.DISPLAY_NAME, FileColumns.SIZE, "width", "height",
+        "_data",
     )
     val filtro = "${FileColumns.MEDIA_TYPE} IN (${FileColumns.MEDIA_TYPE_IMAGE}, ${FileColumns.MEDIA_TYPE_VIDEO})"
     val coleccion = MediaStore.Files.getContentUri("external")
@@ -83,6 +97,7 @@ fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPap
                 ancho = c.getInt(10),
                 alto = c.getInt(11),
                 fechaPendiente = dudosa && !esVideo && guardada == null,
+                ruta = if (hayPapelera) null else c.getString(12),
             )
         }
     }

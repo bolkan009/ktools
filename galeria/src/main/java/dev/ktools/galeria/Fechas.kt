@@ -5,7 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.media.ExifInterface
-import android.net.Uri
+import java.io.InputStream
 import java.time.DateTimeException
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -61,15 +61,14 @@ object Fechas {
         }
     }
 
-    fun leerExif(contexto: Context, uri: Uri): Long? =
-        Exif.leer(contexto, uri)?.let { deExif(it.fecha, it.desfase) }
+    fun leerExif(contexto: Context, medio: Medio): Long? =
+        Exif.leer { medio.abrir(contexto) }?.let { deExif(it.fecha, it.desfase) }
 }
 
 object Exif {
     /** Usa el lector propio y, solo para formatos como HEIC, el de Android. Null si no se pudo abrir. */
-    fun leer(contexto: Context, uri: Uri): DatosExif? = try {
-        val cr = contexto.contentResolver
-        cr.openInputStream(uri)?.buffered()?.use { LectorExif.leer(it) } ?: cr.openInputStream(uri)?.use {
+    fun leer(abrir: () -> InputStream?): DatosExif? = try {
+        abrir()?.buffered()?.use { LectorExif.leer(it) } ?: abrir()?.use {
             val e = ExifInterface(it)
             val punto = FloatArray(2)
             val hay = e.getLatLong(punto)
