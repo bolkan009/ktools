@@ -1,0 +1,146 @@
+"""Maneja la app en un Android virtual, toma capturas y anota lo que falla."""
+import os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+import piexif
+
+API, MEDIOS, SALIDA = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+APP = "dev.ktools.galeria"
+os.makedirs(SALIDA, exist_ok=True)
+notas, fallos = [], 0
+
+
+def adb(*a, binario=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=120)
+    return r.stdout if binario else (r.stdout + r.stderr).decode(errors="replace")
+
+
+def sh(orden): return adb("shell", orden)
+
+
+def foto(nombre, espera=1.5):
+    time.sleep(espera)
+    open(f"{SALIDA}/{nombre}.png", "wb").write(adb("exec-out", "screencap", "-p", binario=True))
+
+
+def nodos():
+    for _ in range(4):
+        sh("rm -f /sdcard/v.xml; uiautomator dump /sdcard/v.xml")
+        t = sh("cat /sdcard/v.xml")
+        if "<hierarchy" in t:
+            return list(ET.fromstring(t[t.index("<?xml") if "<?xml" in t else t.index("<hierarchy"):].strip()).iter("node"))
+        time.sleep(1)
+    return []
+
+
+def buscar(patron, espera=10):
+    limite = time.time() + espera
+    while True:
+        r = [n for n in nodos() if re.fullmatch(patron, n.get("text") or "", re.I)
+             or re.fullmatch(patron, n.get("content-desc") or "", re.I)]
+        if r or time.time() > limite:
+            return r
+
+
+def centro(n):
+    a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (a + c) // 2, (b + d) // 2
+
+
+def tocar(patron, cual=0, espera=10):
+    r = buscar(patron, espera)
+    if len(r) <= cual:
+        return False
+    x, y = centro(r[cual]); sh(f"input tap {x} {y}"); time.sleep(1.2)
+    return True
+
+
+def anotar(que, bien, extra=""):
+    global fallos
+    fallos += not bien
+    notas.append(f"{'BIEN ' if bien else 'FALLA'} {que} {extra}".rstrip()); print(notas[-1], flush=True)
+
+
+def atras(): sh("input keyevent 4"); time.sleep(1.2)
+
+
+FOTO, TODO = r"(Photo|Foto), .*", r"(Photo|Foto|Video), .*"
+ancho, alto = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+sh("svc power stayon true; input keyevent 82")
+
+adb("push", f"{MEDIOS}/DCIM/Camera", "/sdcard/DCIM/"); adb("push", f"{MEDIOS}/Pictures/Viaje", "/sdcard/Pictures/")
+for f in sh("find /sdcard/DCIM/Camera /sdcard/Pictures/Viaje -type f").split():
+    sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{f}")
+time.sleep(5)
+anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
+if API >= 33:
+    sh(f"cmd locale set-app-locales {APP} --locales es-MX")
+sh("cmd uimode night yes"); adb("logcat", "-c")
+sh(f"am start -W -n {APP}/.MainActivity"); foto("01-permiso", 4)
+anotar("pantalla de permiso", tocar("Allow access|Permitir acceso")); foto("02-dialogo-sistema")
+anotar("aceptar permiso", tocar("Allow all|Allow|Permitir todo|Permitir"))
+if API < 33: tocar("Allow|Permitir", espera=2)
+total = len(buscar(TODO, 15)); foto("03-fotos", 4)
+anotar("cuadrícula con fotos", total > 5, f"({total} visibles)")
+
+anotar("abrir foto", tocar(FOTO)); foto("04-visor", 3)
+x, y = ancho // 2, alto // 2
+sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); foto("05-zoom", 2)
+sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); time.sleep(1.5)
+sh(f"input swipe {int(ancho*.85)} {y} {int(ancho*.1)} {y} 200"); foto("06-siguiente", 3)
+if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
+
+anotar("compartir abre el menú del sistema", tocar("Share|Compartir")); foto("07-compartir", 3)
+limpias = sh(f"run-as {APP} find cache/compartir -type f").split()
+limpias = [f for f in limpias if f.startswith("cache/")]
+anotar("se creó copia para compartir", bool(limpias), str(limpias))
+if limpias:
+    datos = adb("exec-out", "run-as", APP, "cat", limpias[0], binario=True)
+    open(f"{SALIDA}/compartida.jpg", "wb").write(datos)
+    e = piexif.load(datos)
+    anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e["GPS"] and b"SECRETA" not in datos,
+           f"({len(datos)} bytes)")
+sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+for _ in range(4):
+    if buscar("Albums|Álbumes", 2): break
+    atras(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+
+videos = [n for n in buscar(TODO) if (n.get("content-desc") or "").startswith("Video")]
+if videos:
+    cx, cy = centro(videos[0]); sh(f"input tap {cx} {cy}"); time.sleep(2)
+    anotar("reproducir video", tocar("Play|Reproducir")); foto("08-video-a", 1); foto("09-video-b", 1)
+    a, b = (open(f"{SALIDA}/{n}.png", "rb").read() for n in ("08-video-a", "09-video-b"))
+    anotar("el video avanza", a != b); atras()
+else: anotar("encontrar el video", False)
+
+anotar("abrir álbumes", tocar("Albums|Álbumes")); foto("10-albumes", 3)
+anotar("abrir álbum Viaje", tocar("Viaje")); foto("11-album", 3); atras()
+tocar("Photos|Fotos")
+
+r = buscar(FOTO)
+if len(r) > 3:
+    (ax, ay), (bx, by) = centro(r[1]), centro(r[2])
+    sh(f"input swipe {ax} {ay} {ax} {ay} 900"); time.sleep(1); sh(f"input tap {bx} {by}"); foto("12-seleccion")
+    anotar("seleccionar dos", bool(buscar("2", 3)))
+    anotar("tocar borrar", tocar("Delete|Borrar")); foto("13-confirmar", 2)
+    anotar("confirmar borrado", tocar("Allow|Permitir|Move to trash|Delete|Borrar")); time.sleep(3)
+    if API >= 30:
+        anotar("abrir papelera", tocar("Trash|Papelera")); foto("14-papelera", 3)
+        n = len(buscar(TODO)); anotar("papelera con 2 fotos", n == 2, f"({n})")
+        q = buscar(TODO)
+        if q:
+            cx, cy = centro(q[0]); sh(f"input swipe {cx} {cy} {cx} {cy} 900"); time.sleep(1)
+            anotar("tocar restaurar", tocar("Restore|Restaurar"))
+            anotar("confirmar restaurar", tocar("Allow|Permitir")); time.sleep(3); foto("15-restaurada")
+            n = len(buscar(TODO)); anotar("queda 1 en la papelera", n == 1, f"({n})")
+        tocar("Photos|Fotos")
+    else:
+        foto("14-despues-de-borrar", 2)
+
+sh("cmd uimode night no"); foto("16-claro", 4)
+errores = adb("logcat", "-d", "-b", "crash")
+anotar("sin cierres inesperados", APP not in errores and bool(sh(f"pidof {APP}").strip()))
+notas.append("\n" + "\n".join(l for l in sh(f"dumpsys meminfo {APP}").splitlines() if "TOTAL" in l)[:300])
+if APP in errores: notas.append(errores[:6000])
+open(f"{SALIDA}/resultado.txt", "w").write(f"Android API {API}\n" + "\n".join(notas) + "\n")
+sys.exit(1 if fallos else 0)

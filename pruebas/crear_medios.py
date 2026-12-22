@@ -1,0 +1,52 @@
+"""Crea fotos y videos inventados para probar la galería. No hay nada personal aquí."""
+import colorsys, datetime, os, random, subprocess, sys
+import piexif
+from PIL import Image, ImageDraw
+
+base = sys.argv[1]
+random.seed(7)
+hoy = datetime.datetime.now()
+camara, viaje = f"{base}/DCIM/Camera", f"{base}/Pictures/Viaje"
+os.makedirs(camara); os.makedirs(viaje)
+
+
+def paisaje(ancho, alto, tono):
+    im = Image.new("RGB", (ancho, alto)); d = ImageDraw.Draw(im)
+    def rgb(h, s, v): return tuple(int(c * 255) for c in colorsys.hsv_to_rgb(h % 1, s, v))
+    for y in range(alto):
+        d.line([(0, y), (ancho, y)], fill=rgb(tono + y / alto * 0.12, 0.35 + 0.3 * y / alto, 0.95 - 0.25 * y / alto))
+    r = min(ancho, alto) // 9; x, y = random.randint(r, ancho - r), int(alto * 0.25)
+    d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 244, 214))
+    for capa in range(3):
+        nivel = alto * (0.5 + 0.15 * capa); puntos = [(0, alto)]
+        for i in range(9): puntos.append((ancho * i / 8, nivel + random.uniform(-0.09, 0.09) * alto))
+        d.polygon(puntos + [(ancho, alto)], fill=rgb(tono + 0.5, 0.45, 0.55 - 0.15 * capa))
+    return im
+
+
+def exif(fecha, orientacion=1):
+    f = fecha.strftime("%Y:%m:%d %H:%M:%S").encode()
+    return piexif.dump({
+        "0th": {piexif.ImageIFD.Make: b"CAMARA-SECRETA", piexif.ImageIFD.Orientation: orientacion},
+        "Exif": {piexif.ExifIFD.DateTimeOriginal: f},
+        "GPS": {piexif.GPSIFD.GPSLatitudeRef: b"N", piexif.GPSIFD.GPSLatitude: ((19, 1), (25, 1), (0, 1)),
+                piexif.GPSIFD.GPSLongitudeRef: b"W", piexif.GPSIFD.GPSLongitude: ((99, 1), (8, 1), (0, 1))},
+    })
+
+
+for i in range(24):
+    fecha = hoy - datetime.timedelta(days=[0, 1, 1, 4, 9, 40][i % 6], minutes=i)
+    destino = viaje if i % 4 == 3 else camara
+    medida = (1200, 1600) if i % 3 == 0 else (2000, 1500)
+    paisaje(*medida, i / 24).save(f"{destino}/IMG_{i:03}.jpg", quality=88, exif=exif(fecha))
+# Girada: los píxeles van acostados y el EXIF dice cómo enderezarla. El lado rojo debe verse ARRIBA.
+g = Image.new("RGB", (1600, 1200), (40, 60, 90)); ImageDraw.Draw(g).rectangle([0, 0, 260, 1200], fill=(215, 25, 33))
+g.save(f"{camara}/GIRADA.jpg", exif=exif(hoy, 6))
+paisaje(9000, 1200, 0.6).save(f"{viaje}/PANORAMA.jpg", quality=85, exif=exif(hoy - datetime.timedelta(days=9)))
+paisaje(900, 900, 0.3).save(f"{viaje}/captura.png")
+paisaje(1200, 900, 0.8).save(f"{viaje}/foto.webp")
+open(f"{viaje}/DANADA.jpg", "wb").write(open(f"{camara}/IMG_000.jpg", "rb").read()[:900])
+subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=8", "-f", "lavfi",
+                "-i", "sine=440:d=8", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline",
+                "-c:a", "aac", "-metadata", f"creation_time={datetime.datetime.utcnow():%Y-%m-%dT%H:%M:%SZ}",
+                f"{camara}/VID_001.mp4"], check=True)

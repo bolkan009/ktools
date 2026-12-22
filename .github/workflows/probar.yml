@@ -1,0 +1,79 @@
+name: Probar en Android virtual
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
+permissions:
+  contents: read
+concurrency:
+  group: probar
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: bash ./gradlew :galeria:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: galeria/build/outputs/apk/debug/galeria-debug.apk }
+  probar:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 29, target: default }
+          - { api: 31, target: default }
+          - { api: 35, target: google_apis }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - name: Acelerar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Crear fotos inventadas
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          python3 -m venv venv && venv/bin/pip install -q pillow piexif
+          venv/bin/python pruebas/crear_medios.py medios
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK: apk/galeria-debug.apk
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: venv/bin/python pruebas/probar.py ${{ matrix.api }} medios capturas/api${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'capturas-${{ matrix.api }}', path: capturas }
+  guardar:
+    needs: probar
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'capturas-*', path: capturas, merge-multiple: true }
+      - name: Guardar en la rama "capturas"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan capturas
+          git rm -rqf --cached .
+          git add -f capturas
+          git commit -qm "Capturas de prueba"
+          git push -f origin capturas
