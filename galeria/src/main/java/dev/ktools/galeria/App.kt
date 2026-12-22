@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,6 +142,7 @@ private fun PantallaPermiso(mostrarAjustes: Boolean, alPedir: () -> Unit, alAbri
 private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boolean, alCambiarAcceso: () -> Unit) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
+    val foco = LocalFocusManager.current
     var seccion by rememberSaveable { mutableIntStateOf(0) }
     var albumAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
     var visorAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -287,7 +289,10 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
             elegidos = elegidos,
             seleccion = seleccion,
             alSeleccionar = { seleccion = it },
-            alAbrir = { visorAbierto = it.id },
+            alAbrir = {
+                foco.clearFocus() // cierra el teclado si se estaba buscando
+                visorAbierto = it.id
+            },
             acciones = acciones,
             parcial = parcial,
             alCambiarAcceso = alCambiarAcceso,

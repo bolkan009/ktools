@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -214,7 +216,8 @@ fun PantallaPrincipal(
 @Composable
 private fun RowScope.CampoBusqueda(consulta: String, alBuscar: (String?) -> Unit) {
     val foco = remember { FocusRequester() }
-    LaunchedEffect(Unit) { foco.requestFocus() }
+    val enfoque = LocalFocusManager.current
+    LaunchedEffect(Unit) { if (consulta.isEmpty()) foco.requestFocus() }
     BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras) { alBuscar(null) }
     TextField(
         value = consulta,
@@ -223,6 +226,7 @@ private fun RowScope.CampoBusqueda(consulta: String, alBuscar: (String?) -> Unit
         placeholder = { Text(stringResource(R.string.buscar)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { enfoque.clearFocus() }),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
@@ -384,11 +388,11 @@ private fun CuadriculaAlbumes(albumes: List<Album>, posicion: LazyGridState, alA
             Column(Modifier.animateItem().clip(RoundedCornerShape(24.dp)).clickable { alAbrir(album.id) }) {
                 Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
                 Text(
-                    album.nombre, Modifier.padding(top = 8.dp),
+                    album.nombre, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    album.total.toString(),
+                    album.total.toString(), Modifier.padding(start = 12.dp, bottom = 10.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
