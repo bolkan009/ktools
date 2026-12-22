@@ -14,9 +14,7 @@ $bytes = New-Object byte[] 24
 $azar.GetBytes($bytes)
 $clave = -join ($bytes | ForEach-Object { '{0:x2}' -f $_ })
 
-$rsa = [Security.Cryptography.RSA]::Create()
-$rsa.KeySize = 4096
-if ($rsa.KeySize -ne 4096) { $rsa = New-Object Security.Cryptography.RSACng 4096 }
+$rsa = New-Object Security.Cryptography.RSACng -ArgumentList 4096
 $peticion = New-Object Security.Cryptography.X509Certificates.CertificateRequest('CN=Ktools', $rsa,
     [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
 $ahora = [DateTimeOffset]::UtcNow
