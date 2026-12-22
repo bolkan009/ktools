@@ -80,8 +80,11 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** En Android 10 y anteriores el PIN se pide en otra pantalla: salir hacia ella no debe bloquear. */
+    var autenticando = false
+
     fun bloquear() {
-        if (bloqueoActivo && hayBloqueoDePantalla(getApplication())) bloqueada = true
+        if (!autenticando && bloqueoActivo && hayBloqueoDePantalla(getApplication())) bloqueada = true
     }
 
     fun desbloquear() {

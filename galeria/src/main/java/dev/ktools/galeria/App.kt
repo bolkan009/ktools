@@ -85,7 +85,7 @@ fun App(vm: GaleriaViewModel) {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (vm.bloqueada) {
-            PantallaBloqueo(vm::desbloquear)
+            PantallaBloqueo(vm)
         } else if (acceso) {
             Galeria(vm, parcial) { pedir.launch(Permisos.aPedir()) }
         } else {

@@ -3,7 +3,7 @@ package dev.ktools.galeria
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
@@ -70,9 +70,8 @@ private fun leer(contexto: Context, medio: Medio): Revelado {
                 camara = listOfNotNull(
                     exif.getAttribute(ExifInterface.TAG_MAKE), exif.getAttribute(ExifInterface.TAG_MODEL),
                 ).joinToString(" ") { t -> t.trim() }.ifBlank { null }
-                val punto = FloatArray(2)
-                if (exif.getLatLong(punto)) Lugar.Punto(String.format(Locale.ROOT, "%.4f, %.4f", punto[0], punto[1]))
-                else Lugar.Ninguno
+                exif.latLong?.let { p -> Lugar.Punto(String.format(Locale.ROOT, "%.4f, %.4f", p[0], p[1])) }
+                    ?: Lugar.Ninguno
             }
         }
     } catch (e: Exception) {

@@ -45,12 +45,13 @@ fun hayBloqueoDePantalla(contexto: Context): Boolean =
 
 /** Devuelve una función que pide huella, rostro o el PIN del teléfono. La app nunca ve esos datos. */
 @Composable
-fun recordarAutenticacion(alLograrlo: () -> Unit): () -> Unit {
+fun recordarAutenticacion(vm: GaleriaViewModel, alLograrlo: () -> Unit): () -> Unit {
     val contexto = LocalContext.current
     val titulo = stringResource(R.string.desbloquear_titulo)
     val lograrlo by rememberUpdatedState(alLograrlo)
     val clasico = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == android.app.Activity.RESULT_OK) lograrlo()
+        vm.autenticando = false
+        if (it.resultCode == android.app.Activity.RESULT_OK) lograrlo() else vm.bloquear()
     }
     return {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -67,14 +68,17 @@ fun recordarAutenticacion(alLograrlo: () -> Unit): () -> Unit {
             @Suppress("DEPRECATION") // es la forma que ofrece Android 10 y anteriores
             val pantalla: Intent? = contexto.getSystemService(KeyguardManager::class.java)
                 .createConfirmDeviceCredentialIntent(titulo, null)
-            if (pantalla != null) clasico.launch(pantalla)
+            if (pantalla != null) {
+                vm.autenticando = true
+                clasico.launch(pantalla)
+            }
         }
     }
 }
 
 @Composable
-fun PantallaBloqueo(alAbrir: () -> Unit) {
-    val pedir = recordarAutenticacion(alAbrir)
+fun PantallaBloqueo(vm: GaleriaViewModel) {
+    val pedir = recordarAutenticacion(vm, vm::desbloquear)
     val ciclo = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
         ciclo.currentStateFlow.first { it == Lifecycle.State.RESUMED }

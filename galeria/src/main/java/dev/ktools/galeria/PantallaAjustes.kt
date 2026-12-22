@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 fun PantallaAjustes(vm: GaleriaViewModel, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     // Tanto para activarlo como para quitarlo hay que demostrar que el teléfono es tuyo.
-    val cambiar = recordarAutenticacion { vm.cambiarBloqueo(!vm.bloqueoActivo) }
+    val cambiar = recordarAutenticacion(vm) { vm.cambiarBloqueo(!vm.bloqueoActivo) }
     val sinPin = stringResource(R.string.bloqueo_sin_pin)
     val nombreBloqueo = stringResource(R.string.bloqueo)
     AlertDialog(

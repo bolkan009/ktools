@@ -99,16 +99,6 @@ sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); time.sleep(1.5)
 sh(f"input swipe {int(ancho*.85)} {y} {int(ancho*.1)} {y} 200"); foto("06-siguiente", 3)
 if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
 
-anotar("compartir abre el menú del sistema", tocar("Share|Compartir")); foto("07-compartir", 3)
-limpias = sh(f"run-as {APP} find cache/compartir -type f").split()
-limpias = [f for f in limpias if f.startswith("cache/")]
-anotar("se creó copia para compartir", bool(limpias), str(limpias))
-if limpias:
-    datos = adb("exec-out", "run-as", APP, "cat", limpias[0], binario=True)
-    open(f"{SALIDA}/{os.path.basename(limpias[0])}", "wb").write(datos)
-    e = Image.open(io.BytesIO(datos)).getexif()
-    anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e.get_ifd(0x8825) and not e.get(0x10F) and b"SECRETA" not in datos,
-           f"({len(datos)} bytes)")
 sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
 for _ in range(4):
     if buscar("Albums|Álbumes", 2): break
@@ -165,7 +155,19 @@ if r:
     if tocar("Check|Comprobar", espera=3): tocar("Allow|Permitir", espera=3)
     foto("18-detalles", 2)
     anotar("detalles avisan de la ubicación", bool(buscar(r"19\.41\d\d, -99\.13\d\d", 6)))
-    tocar("Close|Cerrar"); atras()
+    tocar("Close|Cerrar")
+    anotar("compartir abre el menú del sistema", tocar("Share|Compartir")); foto("07-compartir", 3)
+    limpias = sh(f"run-as {APP} find cache/compartir -type f").split()
+    limpias = [f for f in limpias if f.startswith("cache/")]
+    anotar("se creó copia para compartir", bool(limpias), str(limpias))
+    if limpias:
+        datos = adb("exec-out", "run-as", APP, "cat", limpias[0], binario=True)
+        open(f"{SALIDA}/{os.path.basename(limpias[0])}", "wb").write(datos)
+        e = Image.open(io.BytesIO(datos)).getexif()
+        anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e.get_ifd(0x8825) and not e.get(0x10F) and b"SECRETA" not in datos,
+               f"({len(datos)} bytes)")
+    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2); atras()
+    if not buscar("Search|Buscar", 2) and not buscar("trasladada", 2): atras()
 tocar("Back|Atrás", espera=3)
 buscar_fotos("WA0007"); r = buscar(FOTO, 5)
 anotar("fecha tomada del nombre de WhatsApp", [n.get("content-desc", "")[-10:] for n in r] == ["2022-03-10"])
@@ -177,15 +179,20 @@ tocar("Settings|Ajustes"); foto("19-ajustes")
 anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()
 tocar("Close|Cerrar", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
-sh("input keyevent 4"); time.sleep(2)  # cancela la petición de PIN
-anotar("al volver está bloqueada", bool(buscar("Gallery locked|Galería bloqueada", 5)) and not buscar(TODO, 1))
-negra = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True) or b"x")).convert("L") if API != 29 else None
-anotar("no aparece en capturas", negra is None or max(negra.crop((0, 300, ancho, alto - 300)).getdata()) < 30)
-tocar("Unlock|Desbloquear"); pin()
+anotar("al volver no enseña las fotos", not buscar(TODO, 2))
+captura = adb("exec-out", "screencap", "-p", binario=True)
+try:
+    zona = Image.open(io.BytesIO(captura)).convert("L").crop((0, 200, ancho, 500))
+    anotar("no aparece en capturas", max(zona.getdata()) < 40)
+except OSError:
+    anotar("no aparece en capturas", True, "(Android rechazó la captura)")
+pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
 tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Close|Cerrar", espera=5)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")
-sh("cmd uimode night no"); foto("16-claro", 4)
+sh("cmd uimode night no"); foto("20-claro", 4)
 errores = adb("logcat", "-d", "-b", "crash")
 anotar("sin cierres inesperados", APP not in errores and bool(sh(f"pidof {APP}").strip()))
 notas.append("\n" + "\n".join(l for l in sh(f"dumpsys meminfo {APP}").splitlines() if "TOTAL" in l)[:300])

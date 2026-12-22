@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import java.time.DateTimeException
 import java.time.LocalDateTime
@@ -64,7 +64,7 @@ object Fechas {
     fun leerExif(contexto: Context, uri: Uri): Long? = try {
         contexto.contentResolver.openInputStream(uri)?.use {
             val exif = ExifInterface(it)
-            deExif(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), exif.getAttribute("OffsetTimeOriginal"))
+            deExif(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
         }
     } catch (e: Exception) {
         null
