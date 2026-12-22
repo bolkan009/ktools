@@ -2,8 +2,6 @@ package dev.ktools.galeria
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,7 +53,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 
 @Composable
@@ -67,14 +63,25 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
     var barras by remember { mutableStateOf(true) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
 
-    // El visor siempre es negro: iconos claros en la barra de estado mientras está abierto.
+    // El visor siempre es negro: iconos claros en las barras del sistema mientras está abierto.
     val vista = LocalView.current
     DisposableEffect(vista) {
         val ventana = (vista.context as? Activity)?.window
         val barra = ventana?.let { WindowCompat.getInsetsController(it, vista) }
         val antes = barra?.isAppearanceLightStatusBars
+        val antesAbajo = barra?.isAppearanceLightNavigationBars
+        @Suppress("DEPRECATION") // en Android 15+ no hace nada: allí la barra ya es transparente
+        val colorAntes = ventana?.navigationBarColor
         barra?.isAppearanceLightStatusBars = false
-        onDispose { if (antes != null) barra?.isAppearanceLightStatusBars = antes }
+        barra?.isAppearanceLightNavigationBars = false
+        @Suppress("DEPRECATION")
+        ventana?.navigationBarColor = android.graphics.Color.TRANSPARENT
+        onDispose {
+            if (antes != null) barra?.isAppearanceLightStatusBars = antes
+            if (antesAbajo != null) barra?.isAppearanceLightNavigationBars = antesAbajo
+            @Suppress("DEPRECATION")
+            if (colorAntes != null) ventana?.navigationBarColor = colorAntes
+        }
     }
 
     Box(
@@ -199,27 +206,12 @@ private fun PaginaVideo(medio: Medio, visible: Boolean) {
     var fallo by remember(medio.uri) { mutableStateOf(false) }
     LaunchedEffect(visible) { if (!visible) reproducir = false }
 
-    Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (reproducir) {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth(),
-                factory = { contexto ->
-                    VideoView(contexto).apply {
-                        val controles = MediaController(contexto)
-                        controles.setAnchorView(this)
-                        setMediaController(controles)
-                        setOnPreparedListener { start() }
-                        setOnCompletionListener { reproducir = false }
-                        setOnErrorListener { _, _, _ ->
-                            fallo = true
-                            reproducir = false
-                            true
-                        }
-                        setVideoURI(medio.uri)
-                    }
-                },
-                onRelease = { it.stopPlayback() },
-            )
+            Reproductor(medio) {
+                fallo = true
+                reproducir = false
+            }
         } else {
             Miniatura(medio, Modifier.fillMaxSize(), ContentScale.Fit)
             if (fallo) {

@@ -39,6 +39,8 @@ for i in range(24):
     destino = viaje if i % 4 == 3 else camara
     medida = (1200, 1600) if i % 3 == 0 else (2000, 1500)
     paisaje(*medida, i / 24).save(f"{destino}/IMG_{i:03}.jpg", quality=88, exif=exif(fecha))
+    os.utime(f"{destino}/IMG_{i:03}.jpg", (fecha.timestamp(),) * 2)
+# Android solo cree la fecha EXIF sin zona horaria si coincide con la del archivo.
 # Girada: los píxeles van acostados y el EXIF dice cómo enderezarla. El lado rojo debe verse ARRIBA.
 g = Image.new("RGB", (1600, 1200), (40, 60, 90)); ImageDraw.Draw(g).rectangle([0, 0, 260, 1200], fill=(215, 25, 33))
 g.save(f"{camara}/GIRADA.jpg", exif=exif(hoy, 6))
@@ -46,7 +48,7 @@ paisaje(9000, 1200, 0.6).save(f"{viaje}/PANORAMA.jpg", quality=85, exif=exif(hoy
 paisaje(900, 900, 0.3).save(f"{viaje}/captura.png")
 paisaje(1200, 900, 0.8).save(f"{viaje}/foto.webp")
 open(f"{viaje}/DANADA.jpg", "wb").write(open(f"{camara}/IMG_000.jpg", "rb").read()[:900])
-subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=8", "-f", "lavfi",
-                "-i", "sine=440:d=8", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline",
+subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=40", "-f", "lavfi",
+                "-i", "sine=440:d=40", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline",
                 "-c:a", "aac", "-metadata", f"creation_time={datetime.datetime.utcnow():%Y-%m-%dT%H:%M:%SZ}",
                 f"{camara}/VID_001.mp4"], check=True)

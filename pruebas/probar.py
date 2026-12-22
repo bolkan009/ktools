@@ -2,6 +2,7 @@
 import os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 import piexif
+from PIL import Image, ImageChops, ImageStat
 
 API, MEDIOS, SALIDA = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 APP = "dev.ktools.galeria"
@@ -60,6 +61,12 @@ def anotar(que, bien, extra=""):
     notas.append(f"{'BIEN ' if bien else 'FALLA'} {que} {extra}".rstrip()); print(notas[-1], flush=True)
 
 
+def centro_imagen(nombre):
+    """Solo el centro de la pantalla, para que el reloj no cuente como movimiento."""
+    im = Image.open(f"{SALIDA}/{nombre}.png").convert("RGB")
+    return im.crop((0, int(im.height * .44), im.width, int(im.height * .56)))
+
+
 def atras(): sh("input keyevent 4"); time.sleep(1.2)
 
 
@@ -83,6 +90,7 @@ if API < 33: tocar("Allow|Permitir", espera=2)
 total = len(buscar(TODO, 15)); foto("03-fotos", 4)
 anotar("cuadrícula con fotos", total > 5, f"({total} visibles)")
 
+anotar("agrupa por varios días", len(buscar("Yesterday|Ayer", 3)) == 1)
 anotar("abrir foto", tocar(FOTO)); foto("04-visor", 3)
 x, y = ancho // 2, alto // 2
 sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); foto("05-zoom", 2)
@@ -108,13 +116,19 @@ for _ in range(4):
 videos = [n for n in buscar(TODO) if (n.get("content-desc") or "").startswith("Video")]
 if videos:
     cx, cy = centro(videos[0]); sh(f"input tap {cx} {cy}"); time.sleep(2)
-    anotar("reproducir video", tocar("Play|Reproducir")); foto("08-video-a", 1); foto("09-video-b", 1)
-    a, b = (open(f"{SALIDA}/{n}.png", "rb").read() for n in ("08-video-a", "09-video-b"))
-    anotar("el video avanza", a != b); atras()
+    anotar("reproducir video", tocar("Play|Reproducir"))
+    foto("08-video-a", 2); foto("09-video-b", 1.5)
+    a, b = centro_imagen("08-video-a"), centro_imagen("09-video-b")
+    anotar("el video se ve", max(ImageStat.Stat(a).stddev) > 20)
+    anotar("el video avanza", ImageChops.difference(a, b).getbbox() is not None)
+    sh(f"input tap {ancho // 2} {alto // 3}"); foto("10-video-pausa-a", 1); foto("10-video-pausa-b", 1)
+    anotar("el video se pausa", ImageChops.difference(centro_imagen("10-video-pausa-a"),
+                                                       centro_imagen("10-video-pausa-b")).getbbox() is None)
+    atras()
 else: anotar("encontrar el video", False)
 
-anotar("abrir álbumes", tocar("Albums|Álbumes")); foto("10-albumes", 3)
-anotar("abrir álbum Viaje", tocar("Viaje")); foto("11-album", 3); atras()
+anotar("abrir álbumes", tocar("Albums|Álbumes")); foto("11-albumes", 3)
+anotar("abrir álbum Viaje", tocar("Viaje")); foto("11-album-abierto", 3); atras()
 tocar("Photos|Fotos")
 
 r = buscar(FOTO)
