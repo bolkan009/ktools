@@ -53,5 +53,5 @@ paisaje(1200, 900, 0.8).save(f"{viaje}/foto.webp")
 open(f"{viaje}/DANADA.jpg", "wb").write(open(f"{camara}/IMG_000.jpg", "rb").read()[:900])
 subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=40", "-f", "lavfi",
                 "-i", "sine=440:d=40", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline",
-                "-c:a", "aac", "-metadata", f"creation_time={datetime.datetime.utcnow():%Y-%m-%dT%H:%M:%SZ}",
+                "-c:a", "aac", "-metadata", "location=+19.4167-099.1333/", "-metadata", f"creation_time={datetime.datetime.utcnow():%Y-%m-%dT%H:%M:%SZ}",
                 f"{camara}/VID_001.mp4"], check=True)

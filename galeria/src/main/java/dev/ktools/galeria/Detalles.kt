@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.provider.MediaStore
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,19 +45,23 @@ private sealed interface Lugar {
 
 private class Revelado(val lugar: Lugar, val camara: String?)
 
-private fun puedeVerUbicacion(contexto: Context) = !hayPapelera ||
+// Si leemos el archivo directamente, Android no le quita nada.
+private fun puedeVerUbicacion(contexto: Context, medio: Medio) = medio.archivo() != null ||
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
     contexto.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private fun leer(contexto: Context, medio: Medio): Revelado {
-    val permitido = puedeVerUbicacion(contexto)
-    val uri = if (permitido && hayPapelera) MediaStore.setRequireOriginal(medio.uri)
+    val permitido = puedeVerUbicacion(contexto, medio)
+    val uri = if (permitido && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(medio.uri)
     else medio.uri
     var camara: String? = null
     val lugar = try {
         if (medio.esVideo) {
             val lector = MediaMetadataRetriever()
             try {
-                contexto.contentResolver.openFileDescriptor(uri, "r")!!.use { lector.setDataSource(it.fileDescriptor) }
+                val archivo = medio.archivo()
+                if (archivo != null) lector.setDataSource(archivo.path)
+                else contexto.contentResolver.openFileDescriptor(uri, "r")!!.use { lector.setDataSource(it.fileDescriptor) }
                 lector.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
                     ?.let { Lugar.Punto(it.trimEnd('/')) } ?: Lugar.Ninguno
             } finally {
