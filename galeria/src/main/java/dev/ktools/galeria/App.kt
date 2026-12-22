@@ -1,0 +1,261 @@
+package dev.ktools.galeria
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.ktools.core.TituloPuntos
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Lo que las pantallas pueden hacer con las fotos. */
+class Acciones(
+    val compartir: (List<Medio>) -> Unit,
+    val borrar: (List<Medio>) -> Unit,
+    val restaurar: (List<Medio>) -> Unit,
+    val borrarSiempre: (List<Medio>) -> Unit,
+)
+
+@Composable
+fun App(vm: GaleriaViewModel = viewModel()) {
+    val contexto = LocalContext.current
+    var acceso by remember { mutableStateOf(Permisos.hayAcceso(contexto)) }
+    var parcial by remember { mutableStateOf(Permisos.esParcial(contexto)) }
+    var intentos by rememberSaveable { mutableIntStateOf(0) }
+
+    fun revisar() {
+        acceso = Permisos.hayAcceso(contexto)
+        parcial = Permisos.esParcial(contexto)
+        if (acceso) vm.recargar()
+    }
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        intentos++
+        revisar()
+    }
+    // También cubre volver desde los ajustes del sistema.
+    LifecycleResumeEffect(Unit) {
+        revisar()
+        onPauseOrDispose { }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        if (acceso) {
+            Galeria(vm, parcial) { pedir.launch(Permisos.aPedir()) }
+        } else {
+            PantallaPermiso(
+                mostrarAjustes = intentos >= 2,
+                alPedir = { pedir.launch(Permisos.aPedir()) },
+                alAbrirAjustes = {
+                    contexto.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", contexto.packageName, null),
+                        ),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PantallaPermiso(mostrarAjustes: Boolean, alPedir: () -> Unit, alAbrirAjustes: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp, androidx.compose.ui.Alignment.CenterVertically),
+    ) {
+        TituloPuntos(stringResource(R.string.app_name), tamano = 40.sp)
+        Text(stringResource(R.string.permiso_titulo), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.permiso_texto),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = if (mostrarAjustes) alAbrirAjustes else alPedir) {
+            Text(stringResource(if (mostrarAjustes) R.string.abrir_ajustes else R.string.permitir))
+        }
+    }
+}
+
+@Composable
+private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () -> Unit) {
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var seccion by rememberSaveable { mutableIntStateOf(0) }
+    var albumAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
+    var visorAbierto by rememberSaveable { mutableStateOf<Long?>(null) }
+    var seleccion by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
+    var confirmarEnvio by remember { mutableStateOf<List<Medio>?>(null) }
+
+    fun avisar(texto: Int) = Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
+
+    val confirmacionSistema = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { resultado ->
+        if (resultado.resultCode == Activity.RESULT_OK) {
+            seleccion = emptySet()
+            vm.recargar()
+        }
+    }
+
+    fun enviar(medios: List<Medio>) {
+        alcance.launch {
+            try {
+                contexto.startActivity(Compartir.preparar(contexto, medios))
+                seleccion = emptySet()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisar(R.string.error_compartir)
+            }
+        }
+    }
+
+    // En Android 11+ el propio sistema pide confirmar cada una de estas acciones.
+    fun pedirAlSistema(medios: List<Medio>, papelera: Boolean?) {
+        if (!hayPapelera || medios.isEmpty()) return
+        val cr = contexto.contentResolver
+        val uris = medios.map { it.uri }
+        try {
+            val peticion = if (papelera == null) MediaStore.createDeleteRequest(cr, uris)
+            else MediaStore.createTrashRequest(cr, uris, papelera)
+            confirmacionSistema.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
+        } catch (e: Exception) {
+            avisar(R.string.error_borrar)
+        }
+    }
+
+    fun borrarSinPapelera(medios: List<Medio>) {
+        alcance.launch {
+            val completo = withContext(Dispatchers.IO) {
+                medios.map { m ->
+                    try {
+                        contexto.contentResolver.delete(m.uri, null, null) > 0
+                    } catch (e: Exception) {
+                        false
+                    }
+                }.all { it }
+            }
+            if (!completo) avisar(R.string.error_borrar)
+            seleccion = emptySet()
+            vm.recargar()
+        }
+    }
+
+    val acciones = remember(contexto) {
+        Acciones(
+            compartir = { if (it.all(Compartir::seLimpia)) enviar(it) else confirmarEnvio = it },
+            borrar = { if (hayPapelera) pedirAlSistema(it, true) else confirmarBorrado = it },
+            restaurar = { pedirAlSistema(it, false) },
+            borrarSiempre = { pedirAlSistema(it, null) },
+        )
+    }
+
+    val enPapelera = seccion == 2
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera) {
+        when {
+            enPapelera -> vm.papelera
+            albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
+            else -> vm.medios
+        }
+    }
+    val elegidos = remember(visibles, seleccion) { visibles.filter { it.id in seleccion } }
+
+    // Si se borra lo último del álbum abierto, se vuelve a la lista.
+    LaunchedEffect(visibles, vm.cargando) {
+        if (!vm.cargando && visibles.isEmpty()) {
+            albumAbierto = null
+            visorAbierto = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        PantallaPrincipal(
+            vm = vm,
+            seccion = seccion,
+            alCambiarSeccion = { seccion = it; albumAbierto = null; seleccion = emptySet() },
+            albumAbierto = albumAbierto,
+            alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
+            visibles = visibles,
+            elegidos = elegidos,
+            seleccion = seleccion,
+            alSeleccionar = { seleccion = it },
+            alAbrir = { visorAbierto = it.id },
+            acciones = acciones,
+            parcial = parcial,
+            alCambiarAcceso = alCambiarAcceso,
+        )
+        BackHandler(enabled = albumAbierto != null) { albumAbierto = null }
+        BackHandler(enabled = seleccion.isNotEmpty()) { seleccion = emptySet() }
+
+        val abierto = visorAbierto
+        if (abierto != null && visibles.isNotEmpty()) {
+            Visor(visibles, abierto, enPapelera, acciones) { visorAbierto = null }
+            BackHandler { visorAbierto = null }
+        }
+    }
+
+    confirmarBorrado?.let { medios ->
+        Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
+            borrarSinPapelera(medios)
+        }
+    }
+    confirmarEnvio?.let { medios ->
+        Dialogo(
+            R.string.sin_limpiar_titulo, R.string.sin_limpiar_texto, R.string.compartir_igual,
+            { confirmarEnvio = null },
+        ) { enviar(medios) }
+    }
+}
+
+@Composable
+private fun Dialogo(titulo: Int, texto: Int, aceptar: Int, alCerrar: () -> Unit, alAceptar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(titulo)) },
+        text = { Text(stringResource(texto)) },
+        confirmButton = {
+            TextButton(onClick = { alCerrar(); alAceptar() }) {
+                Text(stringResource(aceptar), color = MaterialTheme.colorScheme.secondary)
+            }
+        },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}

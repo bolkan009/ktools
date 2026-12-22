@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galería</string>
+    <string name="fotos">Fotos</string>
+    <string name="albumes">Álbumes</string>
+    <string name="papelera">Papelera</string>
+    <string name="hoy">Hoy</string>
+    <string name="ayer">Ayer</string>
+    <string name="vacio">No hay fotos aquí</string>
+    <string name="papelera_vacia">La papelera está vacía</string>
+    <string name="papelera_aviso">Android borra lo de la papelera de forma automática, normalmente a los 30 días.</string>
+    <string name="permiso_titulo">Tus fotos, solo tuyas</string>
+    <string name="permiso_texto">Esta app no tiene permiso de internet. Necesita acceso a tus fotos y videos solo para mostrártelos.</string>
+    <string name="permitir">Permitir acceso</string>
+    <string name="abrir_ajustes">Abrir ajustes</string>
+    <string name="parcial">Solo ves las fotos que elegiste. Cambiar</string>
+    <string name="atras">Atrás</string>
+    <string name="cerrar">Cerrar</string>
+    <string name="compartir">Compartir</string>
+    <string name="borrar">Borrar</string>
+    <string name="restaurar">Restaurar</string>
+    <string name="borrar_siempre">Borrar para siempre</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="borrar_aviso">En esta versión de Android no hay papelera. No podrás recuperarlo.</string>
+    <string name="sin_limpiar_titulo">Puede incluir tu ubicación</string>
+    <string name="sin_limpiar_texto">Los videos y GIF se comparten tal cual y pueden llevar datos ocultos, como dónde se grabaron. Las fotos sí se limpian.</string>
+    <string name="compartir_igual">Compartir igual</string>
+    <string name="error_compartir">No se pudo limpiar una foto, así que no se compartió nada</string>
+    <string name="error_borrar">No se pudo borrar</string>
+    <string name="error_abrir">No se pudo abrir</string>
+    <string name="video">Video</string>
+    <string name="foto">Foto</string>
+    <string name="reproducir">Reproducir</string>
+    <string name="seleccion">%1$d</string>
+</resources>

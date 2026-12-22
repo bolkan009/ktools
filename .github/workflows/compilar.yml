@@ -1,0 +1,33 @@
+name: Compilar APK
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Pruebas y compilación
+        run: bash ./gradlew :galeria:testDebugUnitTest :galeria:assembleDebug --no-daemon --stacktrace
+      - name: Comprobar que no hay permiso de internet
+        run: |
+          set -euo pipefail
+          apk=galeria/build/outputs/apk/debug/galeria-debug.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          permisos=$("$aapt2" dump permissions "$apk")
+          echo "$permisos"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$permisos"; then
+            echo "::error::El APK pide acceso a la red"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ktools-galeria-apk
+          path: galeria/build/outputs/apk/debug/galeria-debug.apk
