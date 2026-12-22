@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
+import kotlin.math.abs
 
 data class Medio(
     val id: Long,
@@ -61,8 +62,10 @@ fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPap
             val modificado = c.getLong(3) * 1000
             val nombre = c.getString(8).orEmpty()
             val guardada = fechas[id]?.takeIf { it.modificado == modificado }
+            // Android 10 y anteriores ponen la fecha del archivo como si fuera la de la foto.
+            val dudosa = tomada <= 0 || (!hayPapelera && abs(tomada - modificado) < 2000)
             val fecha = when {
-                tomada > 0 -> tomada
+                !dudosa -> tomada
                 else -> guardada?.fecha ?: Fechas.deNombre(nombre, modificado) ?: modificado
             }
             lista += Medio(
@@ -79,7 +82,7 @@ fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPap
                 bytes = c.getLong(9),
                 ancho = c.getInt(10),
                 alto = c.getInt(11),
-                fechaPendiente = tomada <= 0 && !esVideo && guardada == null,
+                fechaPendiente = dudosa && !esVideo && guardada == null,
             )
         }
     }

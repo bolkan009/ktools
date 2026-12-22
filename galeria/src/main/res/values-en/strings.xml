@@ -48,7 +48,7 @@
     <string name="que_revela">What this file reveals</string>
     <string name="ubicacion">Location</string>
     <string name="ubicacion_no">None</string>
-    <string name="ubicacion_desconocida">Could not be read</string>
+    <string name="ubicacion_desconocida">Could not check: it may contain one</string>
     <string name="ubicacion_oculta">Android hides this from us</string>
     <string name="comprobar">Check</string>
     <string name="ubicacion_se_quita">It is removed when you share it from this app.</string>

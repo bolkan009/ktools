@@ -48,7 +48,7 @@
     <string name="que_revela">Qué revela este archivo</string>
     <string name="ubicacion">Ubicación</string>
     <string name="ubicacion_no">No contiene</string>
-    <string name="ubicacion_desconocida">No se pudo leer</string>
+    <string name="ubicacion_desconocida">No se pudo comprobar: podría contenerla</string>
     <string name="ubicacion_oculta">Android nos oculta este dato</string>
     <string name="comprobar">Comprobar</string>
     <string name="ubicacion_se_quita">Se elimina cuando la compartes desde esta app.</string>

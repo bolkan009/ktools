@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import androidx.exifinterface.media.ExifInterface
 import android.os.Build
 import android.provider.MediaStore
 import android.util.LruCache
@@ -15,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import kotlin.math.max
 
 /** Carga imágenes solo con las funciones de Android, sin librerías externas. */
@@ -85,13 +83,7 @@ object Imagenes {
         return Bitmap.createBitmap(mapa, 0, 0, mapa.width, mapa.height, giro, true)
     }
 
-    fun orientacion(contexto: Context, medio: Medio): Int = try {
-        contexto.contentResolver.openInputStream(medio.uri)?.use {
-            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        } ?: ExifInterface.ORIENTATION_NORMAL
-    } catch (e: IOException) {
-        ExifInterface.ORIENTATION_NORMAL
-    }
+    fun orientacion(contexto: Context, medio: Medio): Int = Exif.leer(contexto, medio.uri)?.orientacion ?: 1
 
     private fun matrizOrientacion(valor: Int): Matrix? {
         val m = Matrix()

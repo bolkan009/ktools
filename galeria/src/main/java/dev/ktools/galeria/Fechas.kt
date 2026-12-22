@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import androidx.exifinterface.media.ExifInterface
+import android.media.ExifInterface
 import android.net.Uri
 import java.time.DateTimeException
 import java.time.LocalDateTime
@@ -61,10 +61,27 @@ object Fechas {
         }
     }
 
-    fun leerExif(contexto: Context, uri: Uri): Long? = try {
-        contexto.contentResolver.openInputStream(uri)?.use {
-            val exif = ExifInterface(it)
-            deExif(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL))
+    fun leerExif(contexto: Context, uri: Uri): Long? =
+        Exif.leer(contexto, uri)?.let { deExif(it.fecha, it.desfase) }
+}
+
+object Exif {
+    /** Usa el lector propio y, solo para formatos como HEIC, el de Android. Null si no se pudo abrir. */
+    fun leer(contexto: Context, uri: Uri): DatosExif? = try {
+        val cr = contexto.contentResolver
+        cr.openInputStream(uri)?.buffered()?.use { LectorExif.leer(it) } ?: cr.openInputStream(uri)?.use {
+            val e = ExifInterface(it)
+            val punto = FloatArray(2)
+            val hay = e.getLatLong(punto)
+            DatosExif(
+                orientacion = e.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1),
+                fecha = e.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+                desfase = e.getAttribute("OffsetTimeOriginal"),
+                marca = e.getAttribute(ExifInterface.TAG_MAKE),
+                modelo = e.getAttribute(ExifInterface.TAG_MODEL),
+                lugar = if (hay) doubleArrayOf(punto[0].toDouble(), punto[1].toDouble()) else null,
+                lugarIlegible = !hay && e.getAttribute(ExifInterface.TAG_GPS_LATITUDE) != null,
+            )
         }
     } catch (e: Exception) {
         null
