@@ -6,3 +6,6 @@ local.properties
 *.jks
 *.keystore
 __pycache__/
+*.p12
+*.pfx
+clave.txt

@@ -186,6 +186,35 @@ buscar_fotos("WA0007"); r = buscar(FOTO, 5)
 anotar("fecha tomada del nombre de WhatsApp", [n.get("content-desc", "")[-10:] for n in r] == ["2022-03-10"])
 tocar("Back|Atrás", espera=3)
 
+# Revisión de privacidad: borrar ubicaciones de los originales sin tocar nada más
+def original(ruta): return adb("exec-out", "cat", ruta, binario=True)
+T, V = "/sdcard/DCIM/Camera/TRASLADADA.jpg", "/sdcard/DCIM/Camera/VID_001.mp4"
+antes, video_antes = original(T), original(V)
+anotar("abrir Privacidad", tocar("Privacy|Privacidad")); foto("21-privacidad")
+if not tocar("Check my gallery|Revisar mi galería", espera=3):
+    tocar("Allow access|Permitir acceso", espera=2); tocar("Allow|Permitir", espera=3)
+    tocar("Check my gallery|Revisar mi galería", espera=3)
+hallado = buscar(r"\d+ (files reveal|archivos revelan).*", 25); foto("22-hallazgo")
+cuantos = int(hallado[0].get("text").split()[0]) if hallado else 0
+anotar("encuentra las fotos con ubicación", cuantos >= 25, f"({cuantos})")
+tocar("Erase all locations|Borrar todas las ubicaciones"); foto("23-confirmar-limpieza")
+anotar("confirmar limpieza", tocar("Clean|Limpiar"))
+if API >= 30: anotar("permiso de Android para modificar", tocar("Allow|Permitir"))
+fin = bool(buscar("No locations found|No encontré ubicaciones", 60)); foto("24-limpia")
+anotar("no queda ninguna ubicación", fin)
+despues, video_despues = original(T), original(V)
+a, d = Image.open(io.BytesIO(antes)), Image.open(io.BytesIO(despues))
+anotar("el original ya no tiene GPS", bool(a.getexif().get_ifd(0x8825)) and not d.getexif().get_ifd(0x8825))
+anotar("fecha y cámara intactas", d.getexif().get(0x10F) == a.getexif().get(0x10F) and
+       d.getexif().get_ifd(0x8769).get(0x9003) == a.getexif().get_ifd(0x8769).get(0x9003))
+anotar("imagen idéntica y mismo tamaño", ImageChops.difference(a.convert("RGB"), d.convert("RGB")).getbbox() is None and len(antes) == len(despues))
+anotar("video limpio y del mismo tamaño", b"loci" in video_antes and b"loci" not in video_despues and len(video_antes) == len(video_despues))
+notas.append("fecha del archivo tras limpiar: " + sh(f"stat -c %y {T}").strip())
+tocar("Photos|Fotos")
+buscar_fotos("trasladada"); r = buscar(FOTO, 5)
+anotar("conserva su día tras limpiar", [n.get("content-desc", "")[-10:] for n in r] == ["2021-07-15"])
+tocar("Back|Atrás", espera=3)
+
 print(sh("locksettings set-pin 1234"))
 def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
 tocar("Settings|Ajustes"); foto("19-ajustes")
@@ -208,6 +237,13 @@ sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); t
 anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")
 sh("cmd uimode night no"); foto("20-claro", 4)
+if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
+    adb("uninstall", APP); anotar("instalar versión final", "Success" in adb("install", os.environ["APK_FINAL"]))
+    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
+        sh(f"pm grant {APP} android.permission.{p}")
+    sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
+    anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
+    anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
 errores = adb("logcat", "-d", "-b", "crash")
 anotar("sin cierres inesperados", APP not in errores and bool(sh(f"pidof {APP}").strip()))
 notas.append("\n" + "\n".join(l for l in sh(f"dumpsys meminfo {APP}").splitlines() if "TOTAL" in l)[:300])

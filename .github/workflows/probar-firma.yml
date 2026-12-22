@@ -1,0 +1,34 @@
+name: Probar la firma en Windows
+# Crea una firma desechable en una máquina de Windows, firma con ella y la descarta.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['firma/**', 'galeria/build.gradle.kts', '.github/workflows/probar-firma.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Crear firma desechable (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          # Igual que lo hará una persona: descargado como texto y ejecutado
+          $s = [scriptblock]::Create((Get-Content firma/crear-firma.ps1 -Raw -Encoding UTF8))
+          & $s -Prueba -Carpeta "$env:RUNNER_TEMP\firma"
+          "FIRMA_ARCHIVO=$env:RUNNER_TEMP\firma\ktools.p12" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $c = Get-Content "$env:RUNNER_TEMP\firma\clave.txt" -Raw
+          "::add-mask::$c"
+          "FIRMA_CLAVE=$c" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Firmar y comprobar
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew.bat :galeria:assembleRelease --no-daemon
+          t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$t/apksigner.bat" verify --verbose --print-certs galeria/build/outputs/apk/release/galeria-release.apk
+          ls -l galeria/build/outputs/apk/release/

@@ -36,10 +36,12 @@ object RastroVideo {
             if (largo > MAXIMO) return null
             val datos = ByteArray(largo.toInt())
             if (entrada.llenar(datos) < datos.size) return null
-            if (SENALES.any { datos.contiene(it) }) return true
+            if (haySenales(datos)) return true
             if (tipo == "moov") vioMoov = true
         }
     }
+
+    fun haySenales(datos: ByteArray) = SENALES.any { datos.contiene(it) }
 
     private fun numero(d: ByteArray, desde: Int, cuantos: Int): Long {
         var n = 0L

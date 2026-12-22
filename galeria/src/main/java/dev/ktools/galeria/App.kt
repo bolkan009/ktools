@@ -46,12 +46,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+const val PRIVACIDAD = 3
+
+/** Android no acepta más de 2000 archivos por petición, y menos es más fácil de revisar. */
+private const val MAXIMO_POR_VEZ = 500
+
 /** Lo que las pantallas pueden hacer con las fotos. */
 class Acciones(
     val compartir: (List<Medio>) -> Unit,
     val borrar: (List<Medio>) -> Unit,
     val restaurar: (List<Medio>) -> Unit,
     val borrarSiempre: (List<Medio>) -> Unit,
+    val limpiar: (List<Medio>) -> Unit,
 )
 
 @Composable
@@ -135,6 +141,8 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
     var consulta by rememberSaveable { mutableStateOf<String?>(null) } // null: no se está buscando
     var ajustes by rememberSaveable { mutableStateOf(false) }
     var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
+    var confirmarLimpieza by remember { mutableStateOf<List<Medio>?>(null) }
+    var porLimpiar by remember { mutableStateOf<List<Medio>>(emptyList()) }
     var confirmarEnvio by remember { mutableStateOf<List<Medio>?>(null) }
 
     fun avisar(texto: Int) = Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
@@ -146,6 +154,31 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
             seleccion = emptySet()
             vm.recargar()
         }
+    }
+
+    fun limpiar(medios: List<Medio>) = vm.limpiarUbicacion(medios) { limpias, fallidas ->
+        val texto = if (fallidas == 0) contexto.resources.getQuantityString(R.plurals.limpias, limpias, limpias)
+        else contexto.getString(R.string.limpias_parcial, limpias, fallidas)
+        Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
+    }
+    val permisoEscritura = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { resultado ->
+        if (resultado.resultCode == Activity.RESULT_OK) {
+            seleccion = emptySet()
+            limpiar(porLimpiar)
+        }
+        porLimpiar = emptyList()
+    }
+    fun pedirLimpieza(medios: List<Medio>) {
+        if (!hayPapelera) {
+            seleccion = emptySet()
+            limpiar(medios)
+            return
+        }
+        porLimpiar = medios
+        val peticion = MediaStore.createWriteRequest(contexto.contentResolver, medios.map { it.uri })
+        permisoEscritura.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
     }
 
     fun enviar(medios: List<Medio>) {
@@ -198,6 +231,7 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
             borrar = { if (hayPapelera) pedirAlSistema(it, true) else confirmarBorrado = it },
             restaurar = { pedirAlSistema(it, false) },
             borrarSiempre = { pedirAlSistema(it, null) },
+            limpiar = { confirmarLimpieza = it.take(MAXIMO_POR_VEZ) },
         )
     }
 
@@ -213,10 +247,11 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
             value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo) }
         }
     }
-    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, consulta, encontrados) {
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, consulta, encontrados) {
         when {
             consulta != null -> encontrados
             enPapelera -> vm.papelera
+            seccion == PRIVACIDAD -> vm.conUbicacion
             albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
             else -> vm.medios
         }
@@ -266,6 +301,11 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
             borrarSinPapelera(medios)
         }
+    }
+    confirmarLimpieza?.let { medios ->
+        Dialogo(
+            R.string.limpiar_titulo, R.string.limpiar_aviso, R.string.limpiar, { confirmarLimpieza = null },
+        ) { pedirLimpieza(medios) }
     }
     confirmarEnvio?.let { medios ->
         Dialogo(

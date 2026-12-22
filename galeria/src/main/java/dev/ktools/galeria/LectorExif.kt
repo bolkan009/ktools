@@ -13,6 +13,8 @@ class DatosExif(
     val lugar: DoubleArray? = null,
     /** Hay rastro de una ubicación, pero no se pudo leer: nunca debe mostrarse como "no contiene". */
     val lugarIlegible: Boolean = false,
+    /** "Foto en movimiento": lleva un video dentro, que no se revisa. */
+    val movimiento: Boolean = false,
 )
 
 /**
@@ -38,14 +40,16 @@ object LectorExif {
     private class Hallado {
         var exif: DatosExif? = null
         var gpsEnXmp = false
+        var movimiento = false
         fun xmp(datos: ByteArray) {
-            if (String(datos, Charsets.ISO_8859_1).contains("GPSLatitude")) gpsEnXmp = true
+            val texto = String(datos, Charsets.ISO_8859_1)
+            if (texto.contains("GPSLatitude")) gpsEnXmp = true
+            if (texto.contains("MotionPhoto") || texto.contains("MicroVideo")) movimiento = true
         }
         fun resultado(): DatosExif {
             val e = exif ?: DatosExif()
-            return if (gpsEnXmp && e.lugar == null) {
-                DatosExif(e.orientacion, e.fecha, e.desfase, e.marca, e.modelo, null, true)
-            } else e
+            val ilegible = e.lugarIlegible || (gpsEnXmp && e.lugar == null)
+            return DatosExif(e.orientacion, e.fecha, e.desfase, e.marca, e.modelo, e.lugar, ilegible, movimiento)
         }
     }
 
@@ -106,7 +110,7 @@ object LectorExif {
 
     private class Campo(val tipo: Int, val cuantos: Int, val pos: Int)
 
-    private fun tiff(d: ByteArray): DatosExif {
+    internal fun tiff(d: ByteArray): DatosExif {
         val pequeno = when {
             d.empieza("II") -> true
             d.empieza("MM") -> false

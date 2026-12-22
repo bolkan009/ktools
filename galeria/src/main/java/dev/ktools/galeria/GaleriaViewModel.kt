@@ -5,6 +5,7 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -34,6 +37,19 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private val indice = IndiceFechas(app)
+    class Avance(val hechas: Int, val total: Int, val limpiando: Boolean)
+
+    /** Mientras se revisa o limpia la ubicación; null si no se está haciendo. */
+    var avance by mutableStateOf<Avance?>(null)
+        private set
+    private var revisiones by mutableStateOf<Map<Long, IndiceFechas.Revision>>(emptyMap())
+    private var trabajo: Job? = null
+
+    private fun estado(m: Medio): Estado? = revisiones[m.id]?.takeIf { it.modificado == m.modificado }?.estado
+    val conUbicacion by derivedStateOf { medios.filter { estado(it) == Estado.CON } }
+    val noComprobables by derivedStateOf { medios.count { estado(it) == Estado.NO_SE } }
+    val sinRevisar by derivedStateOf { medios.count { estado(it) == null } }
+
     private var carga: Job? = null
     private var lecturaFechas: Job? = null
 
@@ -57,6 +73,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
                 val lista = leerMedios(app, fechas)
                 Triple(lista, leerMedios(app, fechas, enPapelera = true), agruparAlbumes(lista))
             }
+            if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
             medios = todos
             papelera = borrados
             albumes = grupos
@@ -82,6 +99,60 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
 
     /** En Android 10 y anteriores el PIN se pide en otra pantalla: salir hacia ella no debe bloquear. */
     var autenticando = false
+
+    fun revisarPrivacidad() {
+        if (trabajo?.isActive == true) return
+        trabajo = viewModelScope.launch {
+            try {
+                revisarPendientes()
+            } finally {
+                avance = null
+            }
+        }
+    }
+
+    private suspend fun revisarPendientes() {
+        val pendientes = medios.filter { estado(it) == null }
+        val nuevas = HashMap(revisiones)
+        var hechas = 0
+        pendientes.chunked(60).forEach { lote ->
+            avance = Avance(hechas, pendientes.size, false)
+            val listos = withContext(Dispatchers.IO) {
+                lote.chunked(20).map { parte -> async { parte.map { it to Privacidad.revisar(getApplication(), it) } } }
+                    .awaitAll().flatten().also { indice.guardarRevisiones(it) }
+            }
+            listos.forEach { (m, e) -> nuevas[m.id] = IndiceFechas.Revision(m.modificado, e) }
+            hechas += lote.size
+        }
+        revisiones = nuevas
+    }
+
+    /** Llamar solo después de que la persona y, en Android 11+, el sistema lo hayan aprobado. */
+    fun limpiarUbicacion(lista: List<Medio>, alTerminar: (limpias: Int, fallidas: Int) -> Unit) {
+        if (trabajo?.isActive == true || lista.isEmpty()) return
+        trabajo = viewModelScope.launch {
+            var limpias = 0
+            try {
+                lista.forEachIndexed { i, medio ->
+                    avance = Avance(i, lista.size, true)
+                    val bien = withContext(Dispatchers.IO) {
+                        // Pase lo que pase, este archivo se vuelve a revisar desde cero.
+                        indice.olvidarRevisiones(listOf(medio))
+                        Privacidad.limpiar(getApplication(), medio)
+                    }
+                    if (bien) limpias++
+                }
+                delay(600) // deja que Android actualice su índice
+                medios = withContext(Dispatchers.IO) { leerMedios(getApplication(), indice.todas()) }
+                revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
+                revisarPendientes()
+            } finally {
+                avance = null
+            }
+            alTerminar(limpias, lista.size - limpias)
+            recargar()
+        }
+    }
 
     fun bloquear() {
         if (!autenticando && bloqueoActivo && hayBloqueoDePantalla(getApplication())) bloqueada = true

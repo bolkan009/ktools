@@ -88,13 +88,60 @@ object Exif {
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 1) {
+class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 2) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
-    override fun onCreate(db: SQLiteDatabase) =
+    override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE fechas (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, fecha INTEGER)")
+        crearUbicacion(db)
+    }
 
-    override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
+        if (vieja < 2) crearUbicacion(db)
+    }
+
+    // Guarda si hay ubicación o no, nunca cuál es.
+    private fun crearUbicacion(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE ubicacion (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, estado INTEGER NOT NULL)")
+
+    class Revision(val modificado: Long, val estado: Estado)
+
+    fun revisiones(): Map<Long, Revision> {
+        val mapa = HashMap<Long, Revision>()
+        readableDatabase.query("ubicacion", arrayOf("id", "modificado", "estado"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) {
+                val estado = Estado.entries.firstOrNull { it.codigo == c.getInt(2) } ?: continue
+                mapa[c.getLong(0)] = Revision(c.getLong(1), estado)
+            }
+        }
+        return mapa
+    }
+
+    fun guardarRevisiones(lote: List<Pair<Medio, Estado>>) = enLote {
+        lote.forEach { (medio, estado) ->
+            val fila = ContentValues().apply {
+                put("id", medio.id)
+                put("modificado", medio.modificado)
+                put("estado", estado.codigo)
+            }
+            it.insertWithOnConflict("ubicacion", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    fun olvidarRevisiones(medios: List<Medio>) = enLote { db ->
+        medios.forEach { db.delete("ubicacion", "id = ?", arrayOf(it.id.toString())) }
+    }
+
+    private fun enLote(accion: (SQLiteDatabase) -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            accion(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     fun todas(): Map<Long, Entrada> {
         val mapa = HashMap<Long, Entrada>()
@@ -106,21 +153,14 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
         return mapa
     }
 
-    fun guardar(lote: List<Pair<Medio, Long?>>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            lote.forEach { (medio, fecha) ->
-                val fila = ContentValues().apply {
-                    put("id", medio.id)
-                    put("modificado", medio.modificado)
-                    put("fecha", fecha)
-                }
-                db.insertWithOnConflict("fechas", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+    fun guardar(lote: List<Pair<Medio, Long?>>) = enLote { db ->
+        lote.forEach { (medio, fecha) ->
+            val fila = ContentValues().apply {
+                put("id", medio.id)
+                put("modificado", medio.modificado)
+                put("fecha", fecha)
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            db.insertWithOnConflict("fechas", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
 }

@@ -1,6 +1,9 @@
 package dev.ktools.galeria
 
+import android.Manifest
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,6 +95,7 @@ fun PantallaPrincipal(
     alAbrirAjustes: () -> Unit,
 ) {
     val enPapelera = seccion == 2
+    val contexto = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
@@ -105,6 +109,8 @@ fun PantallaPrincipal(
                 if (enPapelera) {
                     TextButton(onClick = { acciones.restaurar(elegidos) }) { Text(stringResource(R.string.restaurar)) }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar_siempre) { acciones.borrarSiempre(elegidos) }
+                } else if (seccion == PRIVACIDAD) {
+                    TextButton(onClick = { acciones.limpiar(elegidos) }) { Text(stringResource(R.string.limpiar)) }
                 } else {
                     BotonIcono(Icons.Filled.Share, R.string.compartir) { acciones.compartir(elegidos) }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar) { acciones.borrar(elegidos) }
@@ -117,12 +123,13 @@ fun PantallaPrincipal(
                 }
                 val titulo = when {
                     enPapelera -> stringResource(R.string.papelera)
+                    seccion == PRIVACIDAD -> stringResource(R.string.privacidad)
                     albumAbierto != null -> visibles.firstOrNull()?.album.orEmpty()
                     seccion == 1 -> stringResource(R.string.albumes)
                     else -> stringResource(R.string.fotos)
                 }
                 dev.ktools.core.TituloPuntos(titulo, Modifier.weight(1f).padding(horizontal = 8.dp))
-                if (!enPapelera && albumAbierto == null) {
+                if (seccion < 2 && albumAbierto == null) {
                     BotonIcono(Icons.Filled.Search, R.string.buscar) { alBuscar("") }
                 }
                 BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
@@ -136,9 +143,21 @@ fun PantallaPrincipal(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if (seccion == PRIVACIDAD && !vm.cargando) {
+            var falta by remember { mutableStateOf(Privacidad.hayQuePedirPermiso(contexto)) }
+            val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                falta = Privacidad.hayQuePedirPermiso(contexto)
+                if (!falta) vm.revisarPrivacidad()
+            }
+            ResumenPrivacidad(
+                vm, falta, visibles.size,
+                alPedirPermiso = { pedir.launch(Manifest.permission.ACCESS_MEDIA_LOCATION) },
+                alLimpiarTodas = { acciones.limpiar(visibles) },
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                vm.cargando -> Unit
+                vm.cargando || (seccion == PRIVACIDAD && visibles.isEmpty()) -> Unit
                 visibles.isEmpty() -> Text(
                     stringResource(
                         when {
@@ -159,6 +178,7 @@ fun PantallaPrincipal(
             Pestana(R.string.fotos, seccion == 0, Modifier.weight(1f)) { alCambiarSeccion(0) }
             Pestana(R.string.albumes, seccion == 1, Modifier.weight(1f)) { alCambiarSeccion(1) }
             if (hayPapelera) Pestana(R.string.papelera, enPapelera, Modifier.weight(1f)) { alCambiarSeccion(2) }
+            Pestana(R.string.privacidad, seccion == PRIVACIDAD, Modifier.weight(1f)) { alCambiarSeccion(PRIVACIDAD) }
         }
     }
 }

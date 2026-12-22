@@ -30,6 +30,7 @@ data class Medio(
     val fechaPendiente: Boolean,
     /** Solo en Android 10 y anteriores; ver [abrir]. */
     val ruta: String?,
+    val rutaVisible: String?,
 ) {
     /**
      * El servicio de fotos de Android 10 se traba para todas las apps si abre un JPEG cortado,
@@ -98,6 +99,7 @@ fun leerMedios(contexto: Context, fechas: Map<Long, IndiceFechas.Entrada>, enPap
                 alto = c.getInt(11),
                 fechaPendiente = dudosa && !esVideo && guardada == null,
                 ruta = if (hayPapelera) null else c.getString(12),
+                rutaVisible = c.getString(12),
             )
         }
     }

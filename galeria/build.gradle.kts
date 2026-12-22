@@ -1,8 +1,14 @@
+import java.security.KeyStore
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// La firma llega por variables de entorno. Nunca se guarda en el repositorio.
+val archivoFirma = System.getenv("FIRMA_ARCHIVO")?.let(::File)?.takeIf { it.isFile }
+val claveFirma: String? = System.getenv("FIRMA_CLAVE")
+
 android {
     namespace = "dev.ktools.galeria"
     compileSdk = 35
@@ -11,11 +17,26 @@ android {
         applicationId = "dev.ktools.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
+    }
+    signingConfigs {
+        if (archivoFirma != null && claveFirma != null) {
+            create("propia") {
+                storeFile = archivoFirma
+                storeType = "PKCS12"
+                storePassword = claveFirma
+                keyPassword = claveFirma
+                keyAlias = KeyStore.getInstance("PKCS12").run {
+                    archivoFirma.inputStream().use { load(it, claveFirma.toCharArray()) }
+                    aliases().nextElement()
+                }
+            }
+        }
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("propia")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

@@ -58,4 +58,29 @@
     <string name="archivo">File</string>
     <string name="album">Album</string>
     <string name="tamano">Size</string>
+    <string name="privacidad">Privacy</string>
+    <string name="privacidad_intro">Find out how many photos and videos store the place where they were taken. Everything is checked on your phone.</string>
+    <string name="privacidad_permiso">Android hides the location in your photos. Allow access so it can be found and erased.</string>
+    <string name="revisar">Check my gallery</string>
+    <string name="revisando">Checking %1$d of %2$d</string>
+    <string name="limpiando">Cleaning %1$d of %2$d</string>
+    <string name="privacidad_bien">No locations found</string>
+    <string name="limpiar">Clean</string>
+    <string name="limpiar_todas">Erase all locations</string>
+    <string name="limpiar_titulo">Erase location</string>
+    <string name="limpiar_aviso">It will be erased from the original files and cannot be undone. The picture, date and camera do not change. Copies you already shared or uploaded to a cloud keep it.</string>
+    <string name="limpias_parcial">Cleaned: %1$d. Could not clean: %2$d</string>
+    <string name="movimiento">This is a motion photo: the video inside it is not checked.</string>
+    <plurals name="con_ubicacion">
+        <item quantity="one">%d file reveals where it was taken</item>
+        <item quantity="other">%d files reveal where they were taken</item>
+    </plurals>
+    <plurals name="no_comprobables">
+        <item quantity="one">%d file could not be checked</item>
+        <item quantity="other">%d files could not be checked</item>
+    </plurals>
+    <plurals name="limpias">
+        <item quantity="one">Location erased from %d file</item>
+        <item quantity="other">Location erased from %d files</item>
+    </plurals>
 </resources>

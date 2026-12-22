@@ -58,4 +58,32 @@
     <string name="archivo">Archivo</string>
     <string name="album">Álbum</string>
     <string name="tamano">Tamaño</string>
+    <string name="privacidad">Privacidad</string>
+    <string name="privacidad_intro">Descubre cuántas fotos y videos llevan guardado el lugar donde se tomaron. Todo se revisa en tu teléfono.</string>
+    <string name="privacidad_permiso">Android oculta la ubicación de tus fotos. Permite verla para poder encontrarla y borrarla.</string>
+    <string name="revisar">Revisar mi galería</string>
+    <string name="revisando">Revisando %1$d de %2$d</string>
+    <string name="limpiando">Limpiando %1$d de %2$d</string>
+    <string name="privacidad_bien">No encontré ubicaciones</string>
+    <string name="limpiar">Limpiar</string>
+    <string name="limpiar_todas">Borrar todas las ubicaciones</string>
+    <string name="limpiar_titulo">Borrar la ubicación</string>
+    <string name="limpiar_aviso">Se borrará de los archivos originales y no se puede deshacer. La imagen, la fecha y la cámara no cambian. Las copias que ya compartiste o subiste a la nube la conservan.</string>
+    <string name="limpias_parcial">Limpias: %1$d. No se pudo con: %2$d</string>
+    <string name="movimiento">Es una foto en movimiento: el video que lleva dentro no se revisa.</string>
+    <plurals name="con_ubicacion">
+        <item quantity="one">%d archivo revela dónde se tomó</item>
+        <item quantity="many">%d archivos revelan dónde se tomaron</item>
+        <item quantity="other">%d archivos revelan dónde se tomaron</item>
+    </plurals>
+    <plurals name="no_comprobables">
+        <item quantity="one">%d archivo no se pudo comprobar</item>
+        <item quantity="many">%d archivos no se pudieron comprobar</item>
+        <item quantity="other">%d archivos no se pudieron comprobar</item>
+    </plurals>
+    <plurals name="limpias">
+        <item quantity="one">Ubicación borrada de %d archivo</item>
+        <item quantity="many">Ubicación borrada de %d archivos</item>
+        <item quantity="other">Ubicación borrada de %d archivos</item>
+    </plurals>
 </resources>

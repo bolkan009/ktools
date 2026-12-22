@@ -1,11 +1,6 @@
 package dev.ktools.galeria
 
 import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.media.MediaMetadataRetriever
-import android.os.Build
-import android.provider.MediaStore
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,59 +28,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
-
-private sealed interface Lugar {
-    data object Leyendo : Lugar
-    data object Oculto : Lugar // Android no nos deja verlo sin otro permiso
-    data object Ninguno : Lugar
-    data object Desconocido : Lugar
-    data class Punto(val texto: String) : Lugar
-}
-
-private class Revelado(val lugar: Lugar, val camara: String?)
-
-// Si leemos el archivo directamente, Android no le quita nada.
-private fun puedeVerUbicacion(contexto: Context, medio: Medio) = medio.archivo() != null ||
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-    contexto.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-private fun leer(contexto: Context, medio: Medio): Revelado {
-    val permitido = puedeVerUbicacion(contexto, medio)
-    val uri = if (permitido && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(medio.uri)
-    else medio.uri
-    var camara: String? = null
-    val lugar = try {
-        if (medio.esVideo) {
-            val lector = MediaMetadataRetriever()
-            try {
-                val archivo = medio.archivo()
-                if (archivo != null) lector.setDataSource(archivo.path)
-                else contexto.contentResolver.openFileDescriptor(uri, "r")!!.use { lector.setDataSource(it.fileDescriptor) }
-                lector.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
-                    ?.let { Lugar.Punto(it.trimEnd('/')) }
-                    ?: (archivo?.inputStream() ?: contexto.contentResolver.openInputStream(uri))?.buffered()
-                        ?.use { if (RastroVideo.revisar(it) == false) Lugar.Ninguno else Lugar.Desconocido }
-                    ?: Lugar.Desconocido
-            } finally {
-                lector.release()
-            }
-        } else {
-            val exif = Exif.leer { medio.archivo()?.inputStream() ?: contexto.contentResolver.openInputStream(uri) }
-            camara = listOfNotNull(exif?.marca, exif?.modelo).joinToString(" ") { it.trim() }.ifBlank { null }
-            val punto = exif?.lugar
-            when {
-                punto != null -> Lugar.Punto(String.format(Locale.ROOT, "%.4f, %.4f", punto[0], punto[1]))
-                exif == null || exif.lugarIlegible -> Lugar.Desconocido
-                else -> Lugar.Ninguno
-            }
-        }
-    } catch (e: Exception) {
-        Lugar.Desconocido
-    }
-    // Sin permiso, "no hay ubicación" no es de fiar: Android la borra de lo que leemos.
-    return Revelado(if (!permitido) Lugar.Oculto else lugar, camara)
-}
 
 /** Muestra los datos del archivo y, sobre todo, qué revela sobre ti. */
 @Composable
@@ -93,8 +35,8 @@ fun Detalles(medio: Medio, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     var intento by remember { mutableIntStateOf(0) }
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { intento++ }
-    val datos by produceState(Revelado(Lugar.Leyendo, null), medio.uri, intento) {
-        value = withContext(Dispatchers.IO) { leer(contexto, medio) }
+    val datos by produceState(Revelado(Lugar.Leyendo), medio.uri, intento) {
+        value = withContext(Dispatchers.IO) { Privacidad.leer(contexto, medio) }
     }
     val fecha = remember(medio) {
         Instant.ofEpochMilli(medio.fecha).atZone(ZoneId.systemDefault())
@@ -125,6 +67,9 @@ fun Detalles(medio: Medio, alCerrar: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                }
+                if (datos.movimiento) {
+                    Text(stringResource(R.string.movimiento), style = MaterialTheme.typography.bodySmall)
                 }
                 datos.camara?.let { Dato(R.string.camara, it) }
                 Dato(R.string.fecha, fecha)
