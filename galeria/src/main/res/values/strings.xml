@@ -86,4 +86,9 @@
         <item quantity="many">Ubicación borrada de %d archivos</item>
         <item quantity="other">Ubicación borrada de %d archivos</item>
     </plurals>
+    <string name="tema">Tema</string>
+    <string name="negro_puro">Negro puro</string>
+    <string name="negro_puro_texto">En modo oscuro, usa fondo negro. Ahorra batería en pantallas OLED.</string>
+    <string name="titulos_puntos">Títulos de puntos</string>
+    <string name="por_fila">Fotos por fila</string>
 </resources>

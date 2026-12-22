@@ -5,16 +5,19 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlin.math.max
+import java.io.IOException
 
 /** Carga imágenes solo con las funciones de Android, sin librerías externas. */
 object Imagenes {
@@ -40,6 +43,21 @@ object Imagenes {
 
     suspend fun completa(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
         intentar { decodificar(contexto, medio, LADO_VISOR) }
+    }
+
+    /** GIF o WebP con movimiento, o null si es una imagen fija. Requiere Android 9. */
+    suspend fun animada(contexto: Context, medio: Medio): Drawable? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || medio.mime !in setOf("image/gif", "image/webp")) return null
+        return withContext(Dispatchers.IO) {
+            try {
+                val archivo = medio.archivo()
+                val origen = if (archivo != null) ImageDecoder.createSource(archivo)
+                else ImageDecoder.createSource(contexto.contentResolver, medio.uri)
+                ImageDecoder.decodeDrawable(origen).takeIf { it is Animatable }
+            } catch (e: IOException) {
+                null
+            }
+        }
     }
 
     @Suppress("DEPRECATION")

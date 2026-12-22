@@ -2,6 +2,15 @@ package dev.ktools.galeria
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.drawable.Animatable2
+import android.graphics.drawable.Drawable
+import android.widget.ImageView
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -38,10 +47,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,11 +61,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.launch
 
 @Composable
 fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acciones, alCerrar: () -> Unit) {
@@ -79,6 +95,7 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
         @Suppress("DEPRECATION")
         ventana?.navigationBarColor = android.graphics.Color.TRANSPARENT
         onDispose {
+            barra?.show(WindowInsetsCompat.Type.systemBars())
             if (antes != null) barra?.isAppearanceLightStatusBars = antes
             if (antesAbajo != null) barra?.isAppearanceLightNavigationBars = antesAbajo
             @Suppress("DEPRECATION")
@@ -86,14 +103,47 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
         }
     }
 
+    // Sin botones a la vista, también se esconden las barras del teléfono.
+    val conBotones = barras || actual.esVideo
+    LaunchedEffect(conBotones) {
+        val ventana = (vista.context as? Activity)?.window ?: return@LaunchedEffect
+        val barra = WindowCompat.getInsetsController(ventana, vista)
+        barra.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (conBotones) barra.show(WindowInsetsCompat.Type.systemBars()) else barra.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    val alcance = rememberCoroutineScope()
+    val entrada = remember { Animatable(0f) }
+    val bajada = remember { Animatable(0f) }
+    val limite = with(LocalDensity.current) { 110.dp.toPx() }
+    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+    fun cerrar() {
+        alcance.launch {
+            entrada.animateTo(0f, tween(150))
+            alCerrar()
+        }
+    }
+    BackHandler { cerrar() }
+
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize()
+            .drawBehind { drawRect(Color.Black, alpha = entrada.value * (1f - bajada.value / size.height).coerceIn(0f, 1f)) }
+            .arrastrarAbajo(
+                alMover = { paso -> alcance.launch { bajada.snapTo((bajada.value + paso).coerceAtLeast(0f)) } },
+                alSoltar = { if (bajada.value > limite) cerrar() else alcance.launch { bajada.animateTo(0f) } },
+            )
             // Evita que los toques lleguen a la cuadrícula de abajo.
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         HorizontalPager(
             state = paginas,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val tamano = (0.92f + 0.08f * entrada.value) * (1f - 0.35f * (bajada.value / size.height).coerceIn(0f, 1f))
+                alpha = entrada.value
+                scaleX = tamano
+                scaleY = tamano
+                translationY = bajada.value
+            },
             pageSpacing = 16.dp,
             key = { medios.getOrNull(it)?.id ?: -it.toLong() },
         ) { pagina ->
@@ -101,12 +151,12 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
             val visible = paginas.settledPage == pagina
             if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible) { barras = !barras }
         }
-        if (barras || actual.esVideo) {
+        AnimatedVisibility(conBotones && bajada.value == 0f, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).statusBarsPadding().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White, alCerrar)
+                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White) { cerrar() }
                 Spacer(Modifier.weight(1f))
                 BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
                 if (enPapelera) {
@@ -137,6 +187,10 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
         val completa = Imagenes.completa(contexto, medio)
         if (completa != null) mapa = completa else fallo = true
     }
+
+    var animada by remember(medio.uri) { mutableStateOf<Drawable?>(null) }
+    LaunchedEffect(medio.uri) { animada = Imagenes.animada(contexto, medio) }
+    LaunchedEffect(animada, visible) { (animada as? Animatable2)?.let { if (visible) it.start() else it.stop() } }
 
     var escala by remember(medio.uri) { mutableFloatStateOf(1f) }
     var mover by remember(medio.uri) { mutableStateOf(Offset.Zero) }
@@ -187,16 +241,19 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        mapa?.let {
+        val zoom = Modifier.fillMaxSize().graphicsLayer {
+            scaleX = escala
+            scaleY = escala
+            translationX = mover.x
+            translationY = mover.y
+        }
+        val movil = animada
+        val fija = mapa
+        if (movil != null) {
+            AndroidView({ ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }, zoom) { it.setImageDrawable(movil) }
+        } else if (fija != null) {
             Image(
-                remember(it) { it.asImageBitmap() },
-                stringResource(R.string.foto),
-                Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = escala
-                    scaleY = escala
-                    translationX = mover.x
-                    translationY = mover.y
-                },
+                remember(fija) { fija.asImageBitmap() }, stringResource(R.string.foto), zoom,
                 contentScale = ContentScale.Fit,
             )
         }

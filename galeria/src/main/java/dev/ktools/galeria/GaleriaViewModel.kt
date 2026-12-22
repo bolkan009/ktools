@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -19,6 +20,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Cuántas fotos caben por fila. */
+val COLUMNAS = 2..6
 
 class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     var cargando by mutableStateOf(true)
@@ -35,6 +39,14 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var bloqueada by mutableStateOf(bloqueoActivo && hayBloqueoDePantalla(app))
         private set
+
+    var columnas by mutableIntStateOf(Ajustes.columnas(app))
+        private set
+
+    fun cambiarColumnas(cuantas: Int) {
+        columnas = cuantas.coerceIn(COLUMNAS)
+        Ajustes.guardarColumnas(getApplication(), columnas)
+    }
 
     private val indice = IndiceFechas(app)
     class Avance(val hechas: Int, val total: Int, val limpiando: Boolean)

@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.first
 object Ajustes {
     private fun prefs(contexto: Context) = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
     fun bloqueo(contexto: Context) = prefs(contexto).getBoolean("bloqueo", false)
+    fun columnas(contexto: Context) = prefs(contexto).getInt("columnas", 3).coerceIn(COLUMNAS)
+    fun guardarColumnas(contexto: Context, cuantas: Int) = prefs(contexto).edit().putInt("columnas", cuantas).apply()
     fun guardarBloqueo(contexto: Context, activo: Boolean) =
         prefs(contexto).edit().putBoolean("bloqueo", activo).apply()
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tema_puntos">Puntos</string>
+    <string name="tema_medianoche">Medianoche</string>
+    <string name="tema_bosque">Bosque</string>
+    <string name="tema_arena">Arena</string>
+    <string name="tema_lila">Lila</string>
+    <string name="tema_cerezo">Cerezo</string>
+    <string name="tema_telefono">Del teléfono</string>
+    <string name="modo_automatico">Automático</string>
+    <string name="modo_claro">Claro</string>
+    <string name="modo_oscuro">Oscuro</string>
+</resources>

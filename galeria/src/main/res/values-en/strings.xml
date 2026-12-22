@@ -83,4 +83,9 @@
         <item quantity="one">Location erased from %d file</item>
         <item quantity="other">Location erased from %d files</item>
     </plurals>
+    <string name="tema">Theme</string>
+    <string name="negro_puro">Pure black</string>
+    <string name="negro_puro_texto">In dark mode, uses a black background. Saves battery on OLED screens.</string>
+    <string name="titulos_puntos">Dotted titles</string>
+    <string name="por_fila">Photos per row</string>
 </resources>

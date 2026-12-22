@@ -1,13 +1,24 @@
 package dev.ktools.core
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -15,55 +26,174 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
-private val Rojo = Color(0xFFD71921)
 private val FuentePuntos = FontFamily(Font(R.font.doto, FontWeight.Black))
+private val TitulosDePuntos = staticCompositionLocalOf { true }
 
-private val Oscuro = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    secondary = Rojo,
-    onSecondary = Color.White,
-    tertiary = Rojo,
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color.Black,
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1B1B1D),
-    onSurfaceVariant = Color(0xFFB4B4B8),
-    surfaceContainerHigh = Color(0xFF1B1B1D),
-    outline = Color(0xFF6A6A6E),
-)
+/** Colores de un tema. Todos los textos cumplen un contraste mínimo de 4.5:1 (WCAG AA). */
+class Tonos(
+    fondo: Long, tarjeta: Long, texto: Long, suave: Long,
+    acento: Long, sobreAcento: Long, acentoTexto: Long, boton: Long, sobreBoton: Long,
+) {
+    val fondo = Color(fondo)
+    val tarjeta = Color(tarjeta)
+    val texto = Color(texto)
+    val suave = Color(suave)
+    val acento = Color(acento)
+    val sobreAcento = Color(sobreAcento)
+    val acentoTexto = Color(acentoTexto)
+    val boton = Color(boton)
+    val sobreBoton = Color(sobreBoton)
+}
 
-private val Claro = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
-    secondary = Rojo,
-    onSecondary = Color.White,
-    tertiary = Rojo,
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color.White,
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF0F0F1),
-    onSurfaceVariant = Color(0xFF55555A),
-    surfaceContainerHigh = Color(0xFFF0F0F1),
-    outline = Color(0xFF8A8A8E),
-)
+/** El nombre de cada tema se guarda en los ajustes: no cambiarlos. */
+enum class Tema(val nombre: Int, val claro: Tonos?, val oscuro: Tonos?) {
+    PUNTOS(
+        R.string.tema_puntos,
+        Tonos(0xFFFFFFFF, 0xFFF0F0F2, 0xFF0A0A0A, 0xFF5A5A60, 0xFFD71921, 0xFFFFFFFF, 0xFFC4141C, 0xFF0A0A0A, 0xFFFFFFFF),
+        Tonos(0xFF000000, 0xFF1A1A1C, 0xFFFFFFFF, 0xFFB4B4BA, 0xFFD71921, 0xFFFFFFFF, 0xFFFF6B66, 0xFFFFFFFF, 0xFF000000),
+    ),
+    MEDIANOCHE(
+        R.string.tema_medianoche,
+        Tonos(0xFFF5F8FF, 0xFFE4EBFA, 0xFF0E1A33, 0xFF4C5A78, 0xFF2F5FD0, 0xFFFFFFFF, 0xFF2450B8, 0xFF2F5FD0, 0xFFFFFFFF),
+        Tonos(0xFF0A1020, 0xFF18223A, 0xFFE8EEFF, 0xFFA3B0CE, 0xFF7FA6FF, 0xFF0A1020, 0xFF93B4FF, 0xFF7FA6FF, 0xFF0A1020),
+    ),
+    BOSQUE(
+        R.string.tema_bosque,
+        Tonos(0xFFF6F9F4, 0xFFE3ECDF, 0xFF14211A, 0xFF4B5E50, 0xFF2E7D4F, 0xFFFFFFFF, 0xFF24683F, 0xFF2E7D4F, 0xFFFFFFFF),
+        Tonos(0xFF0B130E, 0xFF18251C, 0xFFE6F1E8, 0xFFA2B5A6, 0xFF7CCB97, 0xFF0B130E, 0xFF8AD6A4, 0xFF7CCB97, 0xFF0B130E),
+    ),
+    ARENA(
+        R.string.tema_arena,
+        Tonos(0xFFFBF6EE, 0xFFF0E6D6, 0xFF2A1E14, 0xFF6B5746, 0xFFB5522B, 0xFFFFFFFF, 0xFF9C4320, 0xFFB5522B, 0xFFFFFFFF),
+        Tonos(0xFF17110C, 0xFF281E16, 0xFFF7EBDD, 0xFFC4AE99, 0xFFF09A6C, 0xFF17110C, 0xFFF5A67C, 0xFFF09A6C, 0xFF17110C),
+    ),
+    LILA(
+        R.string.tema_lila,
+        Tonos(0xFFFAF6FD, 0xFFECE2F5, 0xFF22162E, 0xFF62516F, 0xFF8045B5, 0xFFFFFFFF, 0xFF6F38A2, 0xFF8045B5, 0xFFFFFFFF),
+        Tonos(0xFF120C18, 0xFF231930, 0xFFF2E8FA, 0xFFB8A6C8, 0xFFC99BF0, 0xFF120C18, 0xFFD2AAF4, 0xFFC99BF0, 0xFF120C18),
+    ),
+    CEREZO(
+        R.string.tema_cerezo,
+        Tonos(0xFFFFF6F8, 0xFFFAE3E9, 0xFF301820, 0xFF74525D, 0xFFBF3B66, 0xFFFFFFFF, 0xFFA82E56, 0xFFBF3B66, 0xFFFFFFFF),
+        Tonos(0xFF170C10, 0xFF2A181F, 0xFFFBE8ED, 0xFFC9A5B0, 0xFFFF8FB0, 0xFF170C10, 0xFFFF9DBA, 0xFFFF8FB0, 0xFF170C10),
+    ),
+
+    /** Colores del fondo de pantalla. Android 12 o posterior. */
+    TELEFONO(R.string.tema_telefono, null, null);
+
+    companion object {
+        val disponibles: List<Tema>
+            get() = entries.filter { it != TELEFONO || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+    }
+}
+
+enum class Modo(val nombre: Int) {
+    AUTOMATICO(R.string.modo_automatico),
+    CLARO(R.string.modo_claro),
+    OSCURO(R.string.modo_oscuro),
+}
+
+/** Apariencia elegida. Se guarda solo en el teléfono. */
+class Apariencia(contexto: Context) {
+    private val prefs = contexto.applicationContext.getSharedPreferences("apariencia", Context.MODE_PRIVATE)
+
+    var tema by mutableStateOf(
+        Tema.disponibles.firstOrNull { it.name == prefs.getString("tema", null) } ?: Tema.PUNTOS,
+    )
+        private set
+    var modo by mutableStateOf(Modo.entries.firstOrNull { it.name == prefs.getString("modo", null) } ?: Modo.AUTOMATICO)
+        private set
+    var negroPuro by mutableStateOf(prefs.getBoolean("negro", false))
+        private set
+    var titulosDePuntos by mutableStateOf(prefs.getBoolean("puntos", true))
+        private set
+
+    fun elegir(nuevo: Tema) {
+        tema = nuevo
+        prefs.edit().putString("tema", nuevo.name).apply()
+    }
+
+    fun elegir(nuevo: Modo) {
+        modo = nuevo
+        prefs.edit().putString("modo", nuevo.name).apply()
+    }
+
+    fun usarNegroPuro(si: Boolean) {
+        negroPuro = si
+        prefs.edit().putBoolean("negro", si).apply()
+    }
+
+    fun usarPuntos(si: Boolean) {
+        titulosDePuntos = si
+        prefs.edit().putBoolean("puntos", si).apply()
+    }
+
+    @Composable
+    fun esOscura(): Boolean = when (modo) {
+        Modo.AUTOMATICO -> isSystemInDarkTheme()
+        Modo.CLARO -> false
+        Modo.OSCURO -> true
+    }
+}
+
+fun colores(contexto: Context, tema: Tema, oscuro: Boolean, negroPuro: Boolean): ColorScheme {
+    val tonos = if (oscuro) tema.oscuro else tema.claro
+    val base = when {
+        tonos != null -> esquema(tonos, oscuro)
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> esquema((if (oscuro) Tema.PUNTOS.oscuro else Tema.PUNTOS.claro)!!, oscuro)
+        else -> {
+            val d = if (oscuro) dynamicDarkColorScheme(contexto) else dynamicLightColorScheme(contexto)
+            d.copy(secondary = d.primary, onSecondary = d.onPrimary, tertiary = d.primary, onTertiary = d.onPrimary)
+        }
+    }
+    return if (oscuro && negroPuro) base.copy(background = Color.Black, surface = Color.Black) else base
+}
+
+private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
+    val borde = lerp(t.fondo, t.suave, 0.7f)
+    return (if (oscuro) darkColorScheme() else lightColorScheme()).copy(
+        primary = t.boton,
+        onPrimary = t.sobreBoton,
+        primaryContainer = t.tarjeta,
+        onPrimaryContainer = t.texto,
+        secondary = t.acento,
+        onSecondary = t.sobreAcento,
+        secondaryContainer = t.tarjeta,
+        onSecondaryContainer = t.texto,
+        tertiary = t.acentoTexto,
+        background = t.fondo,
+        onBackground = t.texto,
+        surface = t.fondo,
+        onSurface = t.texto,
+        surfaceVariant = t.tarjeta,
+        onSurfaceVariant = t.suave,
+        surfaceContainerLowest = t.fondo,
+        surfaceContainerLow = t.tarjeta,
+        surfaceContainer = t.tarjeta,
+        surfaceContainerHigh = t.tarjeta,
+        surfaceContainerHighest = t.tarjeta,
+        outline = borde,
+        outlineVariant = lerp(t.fondo, t.suave, 0.3f),
+    )
+}
 
 /** Tema compartido por todas las apps de Ktools. */
 @Composable
-fun KtoolsTema(oscuro: Boolean = isSystemInDarkTheme(), contenido: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (oscuro) Oscuro else Claro, content = contenido)
+fun KtoolsTema(esquema: ColorScheme, titulosDePuntos: Boolean, contenido: @Composable () -> Unit) {
+    CompositionLocalProvider(TitulosDePuntos provides titulosDePuntos) {
+        MaterialTheme(colorScheme = esquema, content = contenido)
+    }
 }
 
-/** Título con tipografía de puntos. Solo para encabezados: en texto corrido cansa la vista. */
+/** Título con tipografía de puntos, si la persona la dejó activada. Solo para encabezados. */
 @Composable
 fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
+    val puntos = TitulosDePuntos.current
     Text(
         text = texto,
         modifier = modifier,
-        fontFamily = FuentePuntos,
-        fontWeight = FontWeight.Black,
+        fontFamily = if (puntos) FuentePuntos else null,
+        fontWeight = if (puntos) FontWeight.Black else FontWeight.SemiBold,
         fontSize = tamano,
         lineHeight = tamano * 1.15f,
         maxLines = 1,

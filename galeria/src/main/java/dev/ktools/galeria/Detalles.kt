@@ -93,7 +93,7 @@ private fun Dato(etiqueta: Int, valor: String, alerta: Boolean = false) {
         Text(
             valor,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (alerta) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+            color = if (alerta) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

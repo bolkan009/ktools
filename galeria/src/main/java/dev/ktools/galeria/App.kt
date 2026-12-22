@@ -11,6 +11,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.ktools.core.Apariencia
 import dev.ktools.core.TituloPuntos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +68,7 @@ class Acciones(
 )
 
 @Composable
-fun App(vm: GaleriaViewModel) {
+fun App(vm: GaleriaViewModel, apariencia: Apariencia) {
     val contexto = LocalContext.current
 
     // Con el bloqueo activo, tampoco se ve en "recientes" ni en capturas de pantalla.
@@ -93,7 +100,7 @@ fun App(vm: GaleriaViewModel) {
         if (vm.bloqueada) {
             PantallaBloqueo(vm)
         } else if (acceso) {
-            Galeria(vm, parcial) { pedir.launch(Permisos.aPedir()) }
+            Galeria(vm, apariencia, parcial) { pedir.launch(Permisos.aPedir()) }
         } else {
             PantallaPermiso(
                 mostrarAjustes = intentos >= 2,
@@ -131,7 +138,7 @@ private fun PantallaPermiso(mostrarAjustes: Boolean, alPedir: () -> Unit, alAbri
 }
 
 @Composable
-private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () -> Unit) {
+private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boolean, alCambiarAcceso: () -> Unit) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     var seccion by rememberSaveable { mutableIntStateOf(0) }
@@ -292,11 +299,14 @@ private fun Galeria(vm: GaleriaViewModel, parcial: Boolean, alCambiarAcceso: () 
         val abierto = visorAbierto
         if (abierto != null && visibles.isNotEmpty()) {
             Visor(visibles, abierto, enPapelera, acciones) { visorAbierto = null }
-            BackHandler { visorAbierto = null }
         }
     }
 
-    if (ajustes) PantallaAjustes(vm) { ajustes = false }
+    AnimatedVisibility(
+        ajustes,
+        enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
+        exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
+    ) { PantallaAjustes(vm, apariencia) { ajustes = false } }
     confirmarBorrado?.let { medios ->
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
             borrarSinPapelera(medios)
@@ -323,7 +333,7 @@ private fun Dialogo(titulo: Int, texto: Int, aceptar: Int, alCerrar: () -> Unit,
         text = { Text(stringResource(texto)) },
         confirmButton = {
             TextButton(onClick = { alCerrar(); alAceptar() }) {
-                Text(stringResource(aceptar), color = MaterialTheme.colorScheme.secondary)
+                Text(stringResource(aceptar), color = MaterialTheme.colorScheme.tertiary)
             }
         },
         dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },

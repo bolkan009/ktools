@@ -4,6 +4,11 @@ import android.Manifest
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,15 +27,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
@@ -58,8 +67,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +80,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ktools.core.TituloPuntos
+import kotlin.math.roundToInt
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -96,6 +109,11 @@ fun PantallaPrincipal(
 ) {
     val enPapelera = seccion == 2
     val contexto = LocalContext.current
+    // Cada lista recuerda por dónde iba.
+    val posiciones = remember { HashMap<String, LazyGridState>() }
+    val posicion = posiciones.getOrPut(if (consulta != null) "buscar" else "$seccion/$albumAbierto") { LazyGridState() }
+    val aparecer = remember(seccion, albumAbierto) { Animatable(0f) }
+    LaunchedEffect(aparecer) { aparecer.animateTo(1f, tween(260)) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
@@ -103,7 +121,7 @@ fun PantallaPrincipal(
         ) {
             if (elegidos.isNotEmpty()) {
                 BotonIcono(Icons.Filled.Close, R.string.cerrar) { alSeleccionar(emptySet()) }
-                dev.ktools.core.TituloPuntos(
+                TituloPuntos(
                     stringResource(R.string.seleccion, elegidos.size), Modifier.weight(1f),
                 )
                 if (enPapelera) {
@@ -128,7 +146,7 @@ fun PantallaPrincipal(
                     seccion == 1 -> stringResource(R.string.albumes)
                     else -> stringResource(R.string.fotos)
                 }
-                dev.ktools.core.TituloPuntos(titulo, Modifier.weight(1f).padding(horizontal = 8.dp))
+                TituloPuntos(titulo, Modifier.weight(1f).padding(horizontal = 8.dp))
                 if (seccion < 2 && albumAbierto == null) {
                     BotonIcono(Icons.Filled.Search, R.string.buscar) { alBuscar("") }
                 }
@@ -155,7 +173,12 @@ fun PantallaPrincipal(
                 alLimpiarTodas = { acciones.limpiar(visibles) },
             )
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                alpha = aparecer.value
+                translationY = (1f - aparecer.value) * 18.dp.toPx()
+            },
+        ) {
             when {
                 vm.cargando || (seccion == PRIVACIDAD && visibles.isEmpty()) -> Unit
                 visibles.isEmpty() -> Text(
@@ -170,11 +193,16 @@ fun PantallaPrincipal(
                     Modifier.align(if (consulta != null) Alignment.TopCenter else Alignment.Center).padding(28.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                seccion == 1 && albumAbierto == null && consulta == null -> CuadriculaAlbumes(vm.albumes) { alAbrirAlbum(it) }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera)
+                seccion == 1 && albumAbierto == null && consulta == null -> CuadriculaAlbumes(vm.albumes, posicion) { alAbrirAlbum(it) }
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.columnas, posicion) {
+                    vm.cambiarColumnas(vm.columnas + it)
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
             Pestana(R.string.fotos, seccion == 0, Modifier.weight(1f)) { alCambiarSeccion(0) }
             Pestana(R.string.albumes, seccion == 1, Modifier.weight(1f)) { alCambiarSeccion(1) }
             if (hayPapelera) Pestana(R.string.papelera, enPapelera, Modifier.weight(1f)) { alCambiarSeccion(2) }
@@ -206,21 +234,25 @@ private fun RowScope.CampoBusqueda(consulta: String, alBuscar: (String?) -> Unit
 
 @Composable
 private fun Pestana(texto: Int, activa: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val color by animateColorAsState(
+        if (activa) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "pestana",
+    )
+    val punto by animateDpAsState(if (activa) 6.dp else 0.dp, label = "punto")
     Column(
-        modifier.clickable(onClick = alTocar).semantics { selected = activa }.padding(vertical = 14.dp),
+        modifier.clickable(onClick = alTocar).semantics { selected = activa }.padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             stringResource(texto),
             style = MaterialTheme.typography.labelLarge,
-            color = if (activa) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Box(
-            Modifier.padding(horizontal = 1.dp).clip(RoundedCornerShape(50))
-                .background(if (activa) MaterialTheme.colorScheme.secondary else Color.Transparent)
-                .padding(3.dp),
-        )
+        Box(Modifier.size(6.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(punto).clip(CircleShape).background(MaterialTheme.colorScheme.secondary))
+        }
     }
 }
 
@@ -237,67 +269,94 @@ private fun CuadriculaFotos(
     alSeleccionar: (Set<Long>) -> Unit,
     alAbrir: (Medio) -> Unit,
     enPapelera: Boolean,
+    columnas: Int,
+    posicion: LazyGridState,
+    alPellizcar: (Int) -> Unit,
 ) {
     val zona = remember { ZoneId.systemDefault() }
     val porDia = remember(medios) {
         medios.groupBy { Instant.ofEpochMilli(it.fecha).atZone(zona).toLocalDate() }.toList()
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(104.dp),
-        modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        if (enPapelera) {
-            item(key = "aviso", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    stringResource(R.string.papelera_aviso), Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val extra = if (enPapelera) 1 else 0
+    val inicios = remember(porDia, extra) {
+        var indice = extra
+        porDia.map { (dia, lista) -> (indice to dia).also { indice += lista.size + 1 } }
+    }
+    val ancho = LocalConfiguration.current.screenWidthDp
+    Box(Modifier.fillMaxSize().pellizcar(alPellizcar)) {
+        LazyVerticalGrid(
+            // En horizontal y en tabletas caben más con el mismo tamaño.
+            columns = GridCells.Fixed((columnas * ancho / 400f).roundToInt().coerceAtLeast(columnas)),
+            state = posicion,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (enPapelera) {
+                item(key = "aviso", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        stringResource(R.string.papelera_aviso), Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        porDia.forEach { (dia, delDia) ->
-            item(key = dia.toString(), span = { GridItemSpan(maxLineSpan) }, contentType = "dia") {
-                Text(
-                    textoDia(dia),
-                    Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            items(delDia, key = { it.id }, contentType = { "medio" }) { medio ->
-                val elegida = medio.id in seleccion
-                fun alternar() = alSeleccionar(if (elegida) seleccion - medio.id else seleccion + medio.id)
-                val tipo = stringResource(if (medio.esVideo) R.string.video else R.string.foto)
-                Box(
-                    Modifier.aspectRatio(1f)
-                        .semantics { contentDescription = "$tipo, $dia"; selected = elegida }
-                        .combinedClickable(
-                            onLongClick = { alternar() },
-                            onClick = { if (seleccion.isEmpty()) alAbrir(medio) else alternar() },
-                        ),
-                ) {
-                    Miniatura(medio, Modifier.fillMaxSize())
-                    if (medio.esVideo) {
-                        Text(
-                            DateUtils.formatElapsedTime(medio.duracion / 1000),
-                            Modifier.align(Alignment.BottomEnd).padding(4.dp)
-                                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
+            porDia.forEach { (dia, delDia) ->
+                item(key = dia.toString(), span = { GridItemSpan(maxLineSpan) }, contentType = "dia") {
+                    Text(
+                        textoDia(dia),
+                        Modifier.animateItem().padding(start = 12.dp, top = 22.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                items(delDia, key = { it.id }, contentType = { "medio" }) { medio ->
+                    val elegida = medio.id in seleccion
+                    fun alternar() = alSeleccionar(if (elegida) seleccion - medio.id else seleccion + medio.id)
+                    val tipo = stringResource(if (medio.esVideo) R.string.video else R.string.foto)
+                    val encogida by animateFloatAsState(if (elegida) 0.86f else 1f, label = "elegida")
+                    Box(
+                        Modifier.animateItem().aspectRatio(1f)
+                            .semantics { contentDescription = "$tipo, $dia"; selected = elegida }
+                            .combinedClickable(
+                                onLongClick = { alternar() },
+                                onClick = { if (seleccion.isEmpty()) alAbrir(medio) else alternar() },
+                            ),
+                    ) {
+                        Miniatura(
+                            medio,
+                            Modifier.fillMaxSize().graphicsLayer {
+                                scaleX = encogida
+                                scaleY = encogida
+                                shape = RoundedCornerShape(if (elegida) 14.dp else 5.dp)
+                                clip = true
+                            },
                         )
-                    }
-                    if (elegida) {
-                        Box(
-                            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
-                                .border(4.dp, MaterialTheme.colorScheme.secondary),
-                        )
+                        if (medio.esVideo) {
+                            Text(
+                                DateUtils.formatElapsedTime(medio.duracion / 1000),
+                                Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        if (elegida) {
+                            Icon(
+                                Icons.Filled.Check, null,
+                                Modifier.padding(5.dp).size(26.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondary)
+                                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape).padding(5.dp),
+                                tint = MaterialTheme.colorScheme.onSecondary,
+                            )
+                        }
                     }
                 }
             }
         }
+        Deslizador(posicion, inicios, extra + medios.size + porDia.size)
     }
 }
 
@@ -312,17 +371,18 @@ private fun textoDia(dia: LocalDate): String {
 }
 
 @Composable
-private fun CuadriculaAlbumes(albumes: List<Album>, alAbrir: (Long) -> Unit) {
+private fun CuadriculaAlbumes(albumes: List<Album>, posicion: LazyGridState, alAbrir: (Long) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
+        state = posicion,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         items(albumes, key = { it.id }) { album ->
-            Column(Modifier.clickable { alAbrir(album.id) }) {
-                Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
+            Column(Modifier.animateItem().clip(RoundedCornerShape(24.dp)).clickable { alAbrir(album.id) }) {
+                Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
                 Text(
                     album.nombre, Modifier.padding(top = 8.dp),
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -354,6 +414,8 @@ fun Miniatura(
     val contexto = LocalContext.current
     var mapa by remember(medio.uri, medio.modificado) { mutableStateOf(Imagenes.miniaturaEnMemoria(medio)) }
     var fallo by remember(medio.uri, medio.modificado) { mutableStateOf(false) }
+    // Lo que ya estaba en memoria aparece al instante; lo demás, con un fundido corto.
+    val opacidad = remember(medio.uri, medio.modificado) { Animatable(if (mapa != null) 1f else 0f) }
     LaunchedEffect(medio.uri, medio.modificado) {
         if (mapa != null) return@LaunchedEffect
         val nueva = Imagenes.miniatura(contexto, medio)
@@ -362,10 +424,11 @@ fun Miniatura(
             fallo = true
             alFallar()
         }
+        opacidad.animateTo(1f, tween(180))
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         mapa?.let {
-            Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = escala)
+            Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize().graphicsLayer { alpha = opacidad.value }, contentScale = escala)
         }
         if (fallo) {
             Icon(Icons.Filled.Warning, stringResource(R.string.danada), tint = MaterialTheme.colorScheme.onSurfaceVariant)

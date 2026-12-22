@@ -215,11 +215,44 @@ buscar_fotos("trasladada"); r = buscar(FOTO, 5)
 anotar("conserva su día tras limpiar", [n.get("content-desc", "")[-10:] for n in r] == ["2021-07-15"])
 tocar("Back|Atrás", espera=3)
 
+# Gestos y apariencia
+tocar("Photos|Fotos")
+if tocar(FOTO):
+    sh(f"input swipe {ancho//2} {alto//3} {ancho//2} {int(alto*.75)} 250"); time.sleep(1.5)
+    anotar("deslizar hacia abajo cierra la foto", bool(buscar("Settings|Ajustes", 4)))
+    if not buscar("Settings|Ajustes", 1): atras()
+buscar_fotos("MOVIDO")
+if tocar(FOTO, espera=5):
+    colores = []
+    for n in range(4):
+        foto(f"26-gif-{n}", 0.35); colores.append(centro_imagen(f"26-gif-{n}").resize((1, 1)).getpixel((0, 0)))
+    anotar("el GIF se mueve", len(set(colores)) > 1, str(colores)); atras()
+    for n in range(1, 4): os.remove(f"{SALIDA}/26-gif-{n}.png")
+tocar("Back|Atrás", espera=3)
+antes_n = len(buscar(TODO))
+tocar("Settings|Ajustes"); foto("27-apariencia"); tocar("5"); tocar("Back|Atrás")
+foto("28-cinco-por-fila"); n = len(buscar(TODO)); anotar("más fotos por fila", n > antes_n, f"({antes_n} -> {n})")
+tocar("Settings|Ajustes"); tocar("3"); tocar("Back|Atrás")
+sh(f"input swipe {ancho//2} {alto//2} {ancho//2} {alto//2 - 300} 150; input swipe {ancho - 25} {int(alto*.2)} {ancho - 25} {int(alto*.7)} 900 & sleep 1.0; screencap -p /sdcard/d.png")
+open(f"{SALIDA}/29-deslizador.png", "wb").write(adb("exec-out", "cat", "/sdcard/d.png", binario=True))
+anotar("el asa lleva a fechas antiguas", not buscar("Today|Hoy", 2))
+for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Light|Claro"), ("Sand|Arena", "Light|Claro"),
+                   ("Lilac|Lila", "Dark|Oscuro"), ("Cherry|Cerezo", "Light|Claro"), ("From phone|Del teléfono", "Dark|Oscuro")):
+    nombre = tema.split("|")[1].split()[-1].lower()
+    tocar("Settings|Ajustes")
+    if not buscar(tema, 1): sh(f"input swipe {int(ancho*.9)} {int(alto*.22)} {int(ancho*.1)} {int(alto*.22)} 300"); time.sleep(1)
+    if tocar(tema, espera=2):
+        anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5)
+    else: tocar("Back|Atrás")
+sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); foto("32-tema-recordado")
+tocar("Settings|Ajustes"); sh(f"input swipe {int(ancho*.1)} {int(alto*.22)} {int(ancho*.95)} {int(alto*.22)} 300"); time.sleep(1)
+anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
+
 print(sh("locksettings set-pin 1234"))
 def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
 tocar("Settings|Ajustes"); foto("19-ajustes")
 anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()
-tocar("Close|Cerrar", espera=5)
+tocar("Back|Atrás", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
 anotar("al volver no enseña las fotos", not buscar(TODO, 2))
 captura = adb("exec-out", "screencap", "-p", binario=True)
@@ -232,7 +265,7 @@ pin()
 if not buscar(TODO, 4):  # el emulador a veces va lento
     tocar("Unlock|Desbloquear", espera=3); pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
-tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Close|Cerrar", espera=5)
+tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Back|Atrás", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
 anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")
