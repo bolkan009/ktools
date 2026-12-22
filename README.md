@@ -12,7 +12,8 @@ abierto. La primera es la **Galería**.
 ## Galería 0.2
 
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
-- **Qué revela este archivo:** muestra si una foto lleva tu ubicación, la cámara y la fecha
+- **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
+  Si no se puede comprobar, lo dice en vez de darte falsa tranquilidad
 - Comparte fotos sin ubicación ni datos ocultos
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
 - Búsqueda por nombre, álbum, tipo y fecha: `viaje julio 2021`
