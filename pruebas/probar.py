@@ -88,7 +88,7 @@ sh(f"am start -W -n {APP}/.MainActivity"); foto("01-permiso", 4)
 anotar("pantalla de permiso", tocar("Allow access|Permitir acceso")); foto("02-dialogo-sistema")
 anotar("aceptar permiso", tocar("Allow all|Allow|Permitir todo|Permitir"))
 if API < 33: tocar("Allow|Permitir", espera=2)
-total = len(buscar(TODO, 15)); foto("03-fotos", 4)
+total = len(buscar(TODO, 45)); foto("03-fotos", 4)
 anotar("cuadrícula con fotos", total > 5, f"({total} visibles)")
 
 anotar("agrupa por varios días", len(buscar("Yesterday|Ayer", 3)) == 1)

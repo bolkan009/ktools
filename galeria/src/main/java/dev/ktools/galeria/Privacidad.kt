@@ -131,7 +131,8 @@ object Privacidad {
         else {
             val archivo = medio.archivo()
             val fd = if (archivo != null) ParcelFileDescriptor.open(archivo, ParcelFileDescriptor.MODE_READ_WRITE)
-            else contexto.contentResolver.openFileDescriptor(uriOriginal(contexto, medio), "rw")!!
+            // El permiso de escritura es para esta dirección exacta, no para la de "original".
+            else contexto.contentResolver.openFileDescriptor(medio.uri, "rw")!!
             fd.use { escribir(it, parches) }
             // Sin esto, otras galerías podrían mover la foto a "hoy". Si Android no lo permite, no es grave.
             medio.rutaVisible?.let { ruta -> runCatching { File(ruta).setLastModified(medio.modificado) } }

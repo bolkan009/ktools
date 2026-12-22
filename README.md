@@ -9,11 +9,13 @@ abierto. La primera es la **Galería**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Galería 0.2
+## Galería 0.3
 
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
 - **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
   Si no se puede comprobar, lo dice en vez de darte falsa tranquilidad
+- **Privacidad:** revisa toda tu galería, dice cuántas fotos y videos llevan tu ubicación y la borra de los
+  originales. Solo cambia esos bytes: la imagen queda idéntica, con su fecha y su cámara
 - Comparte fotos sin ubicación ni datos ocultos
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
 - Búsqueda por nombre, álbum, tipo y fecha: `viaje julio 2021`
@@ -26,8 +28,10 @@ abierto. La primera es la **Galería**.
 - Las fotos JPEG y PNG se limpian sin perder calidad. Los demás formatos, como HEIC y WebP, se convierten a JPEG.
 - **Los videos y GIF se comparten sin limpiar.** La app avisa antes de hacerlo.
 - El bloqueo impide abrir la app, pero **no cifra tus fotos**: otras apps con permiso pueden seguir leyéndolas.
-- Permiso de ubicación de fotos (`ACCESS_MEDIA_LOCATION`): solo se pide si tocas *Comprobar* en los detalles.
-- Guarda en el teléfono únicamente tus ajustes y un índice de fechas.
+- Permiso de ubicación de fotos (`ACCESS_MEDIA_LOCATION`): solo se pide en la pestaña
+  Privacidad o si tocas *Comprobar* en los detalles.
+- La limpieza funciona con JPEG, MP4 y MOV. En las fotos en movimiento avisa de que no revisa el video interno.
+- Guarda en el teléfono únicamente tus ajustes, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
 - Dependencias: solo AndroidX, Jetpack Compose y las corrutinas de Kotlin.
 
 ## Probar
