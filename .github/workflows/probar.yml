@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 17, cache: gradle }
       - name: Compilar versión de prueba y versión final (con firma desechable)
         run: |
           export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
