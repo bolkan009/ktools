@@ -8,7 +8,9 @@
 - [x] 0.6 Editor, limpiar HEIC y AVIF, copia de ajustes
 - [x] 0.7 Mover, crear y ocultar álbumes, etiquetas, copias repetidas, orden
 - [x] 0.8 Bóveda cifrada, lector de QR, presentación, abrir y elegir fotos para otras apps
-- [ ] 0.9 Uso en teléfonos reales: corregir lo que aparezca, accesibilidad y galerías muy grandes
+- [x] 0.9 Fluidez con galerías grandes, limpieza rápida, prestar el teléfono, fotos en movimiento, tapar y enderezar,
+  informe de fallos local
+- [ ] 0.10 Lo que aparezca en teléfonos reales, collage, texto sobre fotos y accesibilidad
 - [ ] 1.0 Nombre definitivo, firma propia, compilaciones reproducibles y F-Droid
 - [ ] Después: búsqueda por contenido con IA local y opcional
 

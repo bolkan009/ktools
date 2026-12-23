@@ -11,7 +11,7 @@ abierto. La primera es la **Galería**.
 
 **[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
 
-## Galería 0.8
+## Galería 0.9
 
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
 - **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
@@ -22,6 +22,11 @@ abierto. La primera es la **Galería**.
 - **Bóveda:** cifra fotos y videos con una contraseña en la carpeta que elijas. Sigue ahí si desinstalas la app, y
   copiar esa carpeta es tu copia de seguridad
 - **Editor:** recorta, gira, refleja y ajusta brillo, contraste y color. Guarda una copia, nunca toca el original
+- **Limpieza rápida:** repasa un mes deslizando, a la izquierda para borrar y a la derecha para conservar. Se puede
+  deshacer, nada se borra hasta que lo confirmas y recuerda lo que ya revisaste
+- **Prestar teléfono:** enseña solo las fotos que elijas. Para salir hace falta tu huella, rostro o PIN
+- **Tapar** caras, placas o datos con negro sólido en una copia, y enderezar fotos torcidas
+- **Fotos en movimiento:** reproduce el video que llevan dentro (formato de Google y Samsung; Huawei, sin comprobar)
 - **Orden:** mover fotos entre álbumes, crear y ocultar álbumes, etiquetas y copias exactas repetidas
 - Leer códigos QR de una foto, presentación y fondo de pantalla
 - Otras apps pueden abrir fotos con la Galería o pedirle una, que se entrega sin ubicación ni datos ocultos
@@ -33,6 +38,8 @@ abierto. La primera es la **Galería**.
 - Gestos: pellizca para cambiar cuántas fotos caben por fila, desliza hacia abajo para cerrar una foto y arrastra el
   asa lateral para saltar entre meses
 - Búsqueda por nombre, álbum, etiqueta, tipo y fecha: `viaje julio 2021`
+- Filtro de solo favoritos, también dentro de cada álbum
+- **Informe de fallos** que se queda en tu teléfono, sin nombres de archivos. Tú decides si lo compartes
 - Papelera en Android 11 o posterior. En versiones anteriores el borrado es definitivo, y la app lo avisa
 - Funciona sin servicios de Google, desde Android 8
 
@@ -44,13 +51,15 @@ abierto. La primera es la **Galería**.
   conservar otros datos, como la fecha. Si algo no se puede limpiar, la app avisa antes de compartirlo.
 - El bloqueo impide abrir la app, pero **no cifra tus fotos**: otras apps con permiso pueden seguir leyéndolas. Ocultar
   un álbum tampoco las protege. Para eso está la bóveda.
+- **Prestar teléfono** protege mejor si aceptas fijar la app cuando Android lo pida. Sin eso, la otra persona puede salir
+  a la pantalla de inicio y abrir otras apps.
 - La bóveda usa AES-256-GCM y PBKDF2 con 600 000 vueltas. **Si olvidas la contraseña, nadie puede recuperar las
   fotos.** Antes de ofrecerte borrar el original, comprueba que la copia cifrada se puede leer. Nadie externo ha
   auditado este código todavía: guarda otra copia de lo que no puedas perder.
 - Permiso de ubicación de fotos (`ACCESS_MEDIA_LOCATION`): solo se pide en la pestaña
   Privacidad o si tocas *Comprobar* en los detalles.
 - Borrar la ubicación de los originales funciona con JPEG, HEIC, AVIF, MP4 y MOV. En las fotos en movimiento avisa de que no revisa el video interno.
-- Guarda en el teléfono únicamente tus ajustes, favoritos y etiquetas, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
+- Guarda en el teléfono únicamente tus ajustes, favoritos y etiquetas, qué fotos decidiste conservar, los últimos cierres inesperados, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
 - Dependencias: AndroidX, Jetpack Compose, las corrutinas de Kotlin y ZXing (Apache 2.0) para leer QR.
 
 ## Probar
