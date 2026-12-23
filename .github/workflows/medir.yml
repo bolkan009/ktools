@@ -1,6 +1,8 @@
 name: Medir fluidez
-# Compara esta rama con una versión publicada, con 6000 fotos. Se activa a mano.
+# Compara esta rama con una versión publicada, con 6000 fotos.
 on:
+  push:
+    paths: ['pruebas/medir.py', '.github/workflows/medir.yml']
   workflow_dispatch:
     inputs:
       anterior: { default: v0.8.0-prueba, description: 'Versión con la que se compara' }
@@ -15,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - name: Preparar las dos versiones
-        env: { GH_TOKEN: '${{ github.token }}', ANTERIOR: '${{ inputs.anterior }}' }
+        env: { GH_TOKEN: '${{ github.token }}', ANTERIOR: "${{ inputs.anterior || 'v0.8.0-prueba' }}" }
         run: |
           set -euo pipefail
           bash ./gradlew :galeria:assembleDebug --no-daemon
