@@ -290,7 +290,9 @@ anotar("sacar devuelve lo mismo", esperar(lambda: hay("Documents/con gps.jpg"), 
 sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
 hasta("Agregar ubicación"); time.sleep(3); foto("31-selector")
 if not buscar("Documents", 2):  # Android 10 empieza en Descargas
-    tocar("Mostrar raíces|Show roots"); foto("31-selector-raices"); tocar(r"Android SDK.*|AOSP.*|sdk_.*|Memoria interna|Almacenamiento interno")
+    tocar("Mostrar raíces|Show roots"); foto("31-selector-raices")
+    if not buscar(r"Android SDK.*|AOSP.*|sdk_.*", 2): atras(); tocar("Más opciones"); tocar("(?i)mostrar.*interno.*|show internal.*"); tocar("Mostrar raíces|Show roots")
+    tocar(r"Android SDK.*|AOSP.*|sdk_.*|Memoria interna|Almacenamiento interno")
 tocar("Documents"); tocar("Destino"); tocar("(?i)(usar esta carpeta|use this folder|permitir acceso a.*|allow access to.*)"); tocar("(?i)(permitir|allow)")
 sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
 anotar("la ubicación se queda en Inicio", hasta("Destino")); foto("33-ubicacion")

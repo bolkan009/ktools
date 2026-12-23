@@ -1,5 +1,7 @@
 package dev.ktools.archivos
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -128,8 +130,9 @@ private fun Puerta(vm: ArchivosViewModel, s: SitioCifrado) {
         ) {
             DibujoPuntos("cifrado", Modifier.size(64.dp))
             Text(stringResource(R.string.cifrada_pide), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Si se desactivara al abrir, el foco saltaría a "Atrás" y el mismo Enter de un teclado físico lo pulsaría.
             OutlinedTextField(
-                clave, { clave = it; s.error = null }, Modifier.fillMaxWidth(), enabled = !s.abriendo, singleLine = true, isError = s.error != null,
+                clave, { clave = it; s.error = null }, Modifier.fillMaxWidth(), readOnly = s.abriendo, singleLine = true, isError = s.error != null,
                 label = { Text(stringResource(R.string.contrasena)) }, visualTransformation = PasswordVisualTransformation(),
                 supportingText = s.error?.let { { Text(vm.explicar(it)) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
@@ -267,10 +270,15 @@ fun LazyListScope.sitiosEnInicio(vm: ArchivosViewModel, cifradas: List<File>, al
     item { Fila("descargas", stringResource(R.string.traer), stringResource(R.string.traer_detalle), alTocar = alTraer) }
 }
 
+/** Android 10 y anteriores esconden la memoria interna y las tarjetas en el selector si no se pide verlas. */
+private class ElegirCarpeta : ActivityResultContracts.OpenDocumentTree() {
+    override fun createIntent(context: Context, input: Uri?): Intent = super.createIntent(context, input).putExtra("android.content.extra.SHOW_ADVANCED", true)
+}
+
 /** Abre el selector de carpetas de Android. */
 @Composable
 fun recordarAgregarUbicacion(vm: ArchivosViewModel): () -> Unit {
-    val selector = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if (it != null) vm.agregarUbicacion(it) }
+    val selector = rememberLauncherForActivityResult(ElegirCarpeta()) { if (it != null) vm.agregarUbicacion(it) }
     return { runCatching { selector.launch(null) }.onFailure { vm.avisar(Motivo.OTRO) } }
 }
 
