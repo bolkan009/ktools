@@ -53,6 +53,7 @@ paisaje(1200, 900, 0.45).save(f"{camara}/TRASLADADA.jpg", exif=exif(datetime.dat
 paisaje(1200, 900, 0.15).save(f"{camara}/IMG-20220310-WA0007.jpg")
 paisaje(9000, 1200, 0.6).save(f"{viaje}/PANORAMA.jpg", quality=85, exif=exif(hoy - datetime.timedelta(days=9)))
 paisaje(900, 900, 0.3).save(f"{viaje}/captura.png")
+os.utime(f"{viaje}/captura.png", (hoy.timestamp() - 5 * 86400,) * 2)  # tampoco entre las primeras: luego se mueve de álbum
 paisaje(1200, 900, 0.8).save(f"{viaje}/foto.webp")
 open(f"{viaje}/DANADA.jpg", "wb").write(open(f"{camara}/IMG_000.jpg", "rb").read()[:900])
 subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=40", "-f", "lavfi",

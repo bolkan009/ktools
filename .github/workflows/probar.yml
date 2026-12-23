@@ -1,6 +1,8 @@
 name: Probar en Android virtual
 on:
   workflow_dispatch:
+    inputs:
+      publicar: { type: boolean, default: false, description: 'Publicar el APK como versión de prueba si todo pasa' }
   push:
     branches: [main]
     paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
@@ -83,3 +85,29 @@ jobs:
           git add -f capturas
           git commit -qm "Capturas de prueba"
           git push -f origin capturas
+  descarga:
+    needs: probar
+    if: inputs.publicar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - name: Publicar el mismo APK que se probó
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -euo pipefail
+          v=$(grep -oP 'versionName = "\K[^"]+' galeria/build.gradle.kts)
+          mv apk/galeria-debug.apk "Ktools-Galeria-$v-prueba.apk"
+          sha256sum "Ktools-Galeria-$v-prueba.apk" > "Ktools-Galeria-$v-prueba.apk.sha256"
+          cat > notas.md <<'FIN'
+          **Versión de prueba**, con firma temporal. Para Android 8 o posterior.
+
+          Si tienes una versión anterior, desinstálala primero: tus fotos y tu bóveda no se borran, pero los favoritos sí.
+          Desde la 0.8 puedes guardarlos en *Ajustes → Copia de ajustes*.
+
+          Bóveda: si olvidas la contraseña, nadie puede recuperar las fotos. Guarda otra copia de lo que no puedas perder.
+          FIN
+          gh release create "v$v-prueba" "Ktools-Galeria-$v-prueba.apk" "Ktools-Galeria-$v-prueba.apk.sha256" --prerelease --target "$GITHUB_SHA" --title "Galería $v (prueba)" --notes-file notas.md

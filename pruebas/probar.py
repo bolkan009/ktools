@@ -314,7 +314,7 @@ def escribir(campo, texto):
     tocar(campo); sh(f"input text {texto}"); time.sleep(1)
 
 
-def archivos(patron): return [l for l in sh(f"find /sdcard/DCIM /sdcard/Pictures /sdcard/Documents -name '{patron}'").split() if l.startswith("/sdcard")]
+def archivos(patron): return [l for l in sh(f"find /sdcard/DCIM /sdcard/Pictures /sdcard/Documents -name '{patron}' 2>/dev/null").split() if l.startswith("/sdcard")]
 
 
 al_inicio(); antes = original(T)
@@ -338,7 +338,8 @@ if abrir_archivo("WA0007"):
     menu("Tags|Etiquetas"); escribir("New tag|Etiqueta nueva", "playa"); foto("42-etiquetas"); tocar("Done|Listo")
 al_inicio(); buscar_fotos("playa"); anotar("buscar por etiqueta", len(buscar(FOTO, 6)) == 1)
 al_inicio()
-if abrir_archivo("captura"):
+abierta = abrir_archivo("captura"); anotar("encontrar la foto que se va a mover", abierta)
+if abierta:
     menu("Move to another album|Mover a otro álbum"); escribir("New album|Álbum nuevo", "Probar"); foto("43-mover")
     tocar("Create and move|Crear y mover")
     if API >= 30: tocar("Allow|Permitir")
@@ -412,7 +413,7 @@ al_inicio()
 tocar("Settings|Ajustes")
 for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.8)} {ancho//2} {int(alto*.3)} 250"); time.sleep(1)
 foto("57-ajustes-abajo"); tocar("Save|Guardar"); time.sleep(3); foto("58-guardar-copia"); tocar("Save|SAVE|Guardar", -1); time.sleep(3)
-copia_ajustes = [l for l in sh("find /sdcard -name 'ktools-ajustes*' 2>/dev/null").split() if l.startswith("/sdcard")]
+copia_ajustes = [l for l in sh("find /sdcard/ -name 'ktools-ajustes*' 2>/dev/null").split() if l.startswith("/sdcard")]
 anotar("guardar copia de ajustes", bool(copia_ajustes) and b'"e":"playa"' in original(copia_ajustes[0]), str(copia_ajustes))
 al_inicio()
 

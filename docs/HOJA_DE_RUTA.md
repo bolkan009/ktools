@@ -5,9 +5,11 @@
 - [x] 0.3 Revisión de privacidad: encontrar y borrar ubicaciones en grupo, también en videos; firma propia
 - [x] 0.4 Temas de color, gestos, transiciones, desplazamiento rápido por fecha y GIF animados
 - [x] 0.5 Compartir videos y GIF sin datos ocultos; favoritos
-- [ ] Siguiente: limpiar HEIC, recortar, conservar ajustes y favoritos entre versiones
-- [ ] Bóveda cifrada con copia de seguridad
-- [ ] 1.0 Firma propia, compilaciones reproducibles y F-Droid
+- [x] 0.6 Editor, limpiar HEIC y AVIF, copia de ajustes
+- [x] 0.7 Mover, crear y ocultar álbumes, etiquetas, copias repetidas, orden
+- [x] 0.8 Bóveda cifrada, lector de QR, presentación, abrir y elegir fotos para otras apps
+- [ ] 0.9 Uso en teléfonos reales: corregir lo que aparezca, accesibilidad y galerías muy grandes
+- [ ] 1.0 Nombre definitivo, firma propia, compilaciones reproducibles y F-Droid
 - [ ] Después: búsqueda por contenido con IA local y opcional
 
 ## La serie Ktools
