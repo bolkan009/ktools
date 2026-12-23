@@ -175,6 +175,39 @@
     <string name="desbloquear">Unlock</string>
     <string name="desbloquear_titulo">Unlock Files</string>
     <string name="acerca">Ktools Files. Free software (GPLv3), with no internet permission and no telemetry.</string>
+    <string name="abrir">Open</string>
+    <string name="cifradas">Encrypted folders</string>
+    <string name="nueva_cifrada">New encrypted folder</string>
+    <string name="nueva_cifrada_detalle">Only your password opens what is inside</string>
+    <string name="nueva_cifrada_texto">Whatever you move here is encrypted and the original is removed. Names are encrypted too. If you forget the password, nobody can recover it.</string>
+    <string name="nombre_cifrada">Private</string>
+    <string name="cifrada_pide">Enter the password for this folder</string>
+    <string name="cifrada_vacia">Nothing here yet. In your folders, select files, tap Move and come back here to store them.</string>
+    <string name="cerrar_cifrada">Lock</string>
+    <string name="sacar">Take out</string>
+    <string name="sacar_texto">It is saved unencrypted in “%1$s” and removed from the encrypted folder.</string>
+    <string name="guardando_cifrado">Encrypting and checking</string>
+    <string name="ubicaciones">Other apps</string>
+    <string name="agregar_ubicacion">Add location</string>
+    <string name="agregar_ubicacion_detalle">A folder from Nextcloud, Termux, a USB drive…</string>
+    <string name="quitar_ubicacion">Remove from Home</string>
+    <string name="actualizar">Refresh</string>
+    <string name="traer">Bring files from another app</string>
+    <string name="traer_detalle">For clouds that don’t share folders</string>
+    <string name="ajena_no_responde">The other app isn’t responding or withdrew access. Open it, or remove this location and add it again.</string>
+    <string name="sin_ubicacion">Remove location when sharing</string>
+    <string name="sin_ubicacion_texto">For photos and videos. A copy is sent and the original doesn’t change.</string>
+    <string name="ubicacion_dudosa">These may reveal where they were taken</string>
+    <string name="ubicacion_dudosa_texto">The location couldn’t be removed, or its absence couldn’t be confirmed.</string>
+    <string name="compartir_igual">Share anyway</string>
+    <string name="preparando">Removing location</string>
+    <string name="camara">Camera</string>
+    <string name="tomada">Taken</string>
+    <string name="ubicacion">Location</string>
+    <string name="ubicacion_no">None</string>
+    <string name="ubicacion_si">It has one, but it couldn’t be read</string>
+    <string name="ubicacion_no_se">Can’t be checked in this format</string>
+    <string name="en_movimiento">This is a motion photo with a video inside. Sharing it without location removes the video.</string>
     <plurals name="elementos">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
@@ -218,5 +251,21 @@
     <plurals name="borrar_aviso">
         <item quantity="one">%d item will be deleted. This can’t be undone.</item>
         <item quantity="other">%d items will be deleted. This can’t be undone.</item>
+    </plurals>
+    <plurals name="movidos_cifrados">
+        <item quantity="one">%d moved and encrypted</item>
+        <item quantity="other">%d moved and encrypted</item>
+    </plurals>
+    <plurals name="copiados_cifrados">
+        <item quantity="one">%d encrypted copy</item>
+        <item quantity="other">%d encrypted copies</item>
+    </plurals>
+    <plurals name="sacados">
+        <item quantity="one">%d taken out unencrypted</item>
+        <item quantity="other">%d taken out unencrypted</item>
+    </plurals>
+    <plurals name="limpias">
+        <item quantity="one">Location removed from %d copy</item>
+        <item quantity="other">Location removed from %d copies</item>
     </plurals>
 </resources>

@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.media.ThumbnailUtils
 import android.net.Uri
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 object Permisos {
@@ -79,6 +81,11 @@ class Ajustes(contexto: Context) {
         private set
     var bloqueo by mutableStateOf(p.getBoolean("bloqueo", false))
         private set
+    var sinUbicacion by mutableStateOf(p.getBoolean("sin_ubicacion", true))
+        private set
+    /** Dónde están las carpetas cifradas que se crearon o abrieron. */
+    var cifradas by mutableStateOf(p.getStringSet("cifradas", null).orEmpty().toSet())
+        private set
     var diasPapelera by mutableIntStateOf(p.getInt("papelera", 30))
         private set
     var favoritos by mutableStateOf(p.getStringSet("favoritos", null).orEmpty().toSet())
@@ -90,6 +97,8 @@ class Ajustes(contexto: Context) {
     fun mostrarOcultos(si: Boolean) { ocultos = si; p.edit().putBoolean("ocultos", si).apply() }
     fun usarDosPaneles(si: Boolean) { dosPaneles = si; p.edit().putBoolean("paneles", si).apply() }
     fun bloquear(si: Boolean) { bloqueo = si; p.edit().putBoolean("bloqueo", si).apply() }
+    fun quitarUbicacion(si: Boolean) { sinUbicacion = si; p.edit().putBoolean("sin_ubicacion", si).apply() }
+    fun recordarCifradas(rutas: Set<String>) { cifradas = rutas; p.edit().putStringSet("cifradas", rutas).apply() }
     fun caducarEn(dias: Int) { diasPapelera = dias; p.edit().putInt("papelera", dias).apply() }
 
     fun cambiarFavoritos(nuevos: Set<String>) {
@@ -145,6 +154,10 @@ object Abrir {
         false
     }
 
+    /** Un archivo de otra app o de una carpeta cifrada. */
+    fun documento(contexto: Context, uri: Uri, tipo: String): Boolean =
+        runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, tipo).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.isSuccess
+
     fun compartir(contexto: Context, archivos: List<File>): Boolean {
         val uris = try {
             ArrayList(archivos.map { uri(contexto, it) })
@@ -170,6 +183,19 @@ object Abrir {
     }
 }
 
+/** Las coordenadas de un video tal como las lee Android, o null. */
+fun lugarDeVideo(f: File): String? {
+    val lector = MediaMetadataRetriever()
+    return try {
+        lector.setDataSource(f.path)
+        lector.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)?.trimEnd('/')
+    } catch (e: RuntimeException) {
+        null
+    } finally {
+        lector.release()
+    }
+}
+
 object Miniaturas {
     private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(clave: String, b: Bitmap) = b.byteCount
@@ -182,19 +208,26 @@ object Miniaturas {
     fun guardada(e: Entrada): Bitmap? = memoria.get(clave(e))
 
     suspend fun cargar(contexto: Context, e: Entrada): Bitmap? = guardada(e) ?: withContext(Dispatchers.IO) {
-        turnos.withPermit {
-            try {
-                when (e.tipo) {
-                    Tipo.IMAGEN -> imagen(e.archivo)
-                    Tipo.VIDEO -> video(e.archivo)
-                    else -> icono(contexto, e.ruta)
-                }
-            } catch (x: Exception) {
-                null
-            } catch (x: OutOfMemoryError) {
-                null
-            }
-        }?.also { memoria.put(clave(e), it) }
+        turnos.withPermit { crear(contexto, e) }?.also { memoria.put(clave(e), it) }
+    }
+
+    private fun crear(contexto: Context, e: Entrada): Bitmap? = try {
+        when (e.tipo) {
+            Tipo.IMAGEN -> imagen(e.archivo)
+            Tipo.VIDEO -> video(e.archivo)
+            else -> icono(contexto, e.ruta)
+        }
+    } catch (x: Exception) {
+        null
+    } catch (x: OutOfMemoryError) {
+        null
+    }
+
+    /** Para guardarla cifrada junto a su archivo. Vacía si no tiene. */
+    fun enJpeg(contexto: Context, f: File): ByteArray {
+        val e = Entrada.de(f)
+        val b = (if (e.tipo == Tipo.IMAGEN || e.tipo == Tipo.VIDEO) guardada(e) ?: crear(contexto, e) else null) ?: return ByteArray(0)
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
     }
 
     private fun imagen(f: File): Bitmap? {

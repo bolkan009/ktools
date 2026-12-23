@@ -126,7 +126,7 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
         ) {
             if (elegidas.none { it.esCarpeta }) {
                 BotonIcono(Icons.Filled.Share, R.string.compartir) {
-                    if (!Abrir.compartir(contexto, archivos.take(500))) vm.aviso = Aviso(contexto.getString(R.string.error_otro))
+                    vm.compartir(archivos.take(500))
                 }
             }
             BotonIcono(Icons.Filled.Delete, R.string.a_papelera) { vm.tirar(archivos) }
@@ -172,6 +172,7 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
         if (ruta != null) {
             MenuMas(Icons.Filled.Add, R.string.crear) {
                 Opcion(R.string.nueva_carpeta) { alPedir(Hoja.Nueva) }
+                Opcion(R.string.nueva_cifrada) { alPedir(Hoja.NuevaCifrada(File(ruta))) }
                 Opcion(R.string.nuevo_archivo) { alPedir(Hoja.ArchivoNuevo) }
                 if (!dos) Opcion(R.string.nueva_pestana) { vm.nuevaPestana() }
             }
@@ -389,10 +390,11 @@ private fun ResumenDuplicados(p: Panel) {
 fun Imagen(e: Entrada, modifier: Modifier, redondeo: Dp) {
     val contexto = LocalContext.current
     val mapa by produceState(Miniaturas.guardada(e), e) { if (value == null && Miniaturas.tiene(e)) value = Miniaturas.cargar(contexto, e) }
+    val cifrada by produceState(false, e) { if (e.esCarpeta) value = withContext(Dispatchers.IO) { Boveda.es(e.archivo) } }
     Box(modifier.clip(RoundedCornerShape(redondeo)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val m = mapa
         if (m != null) Image(m.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (e.tipo == Tipo.APK) ContentScale.Fit else ContentScale.Crop)
-        else DibujoPuntos(dibujo(e.tipo), Modifier.fillMaxSize(.52f))
+        else DibujoPuntos(if (cifrada) "cifrado" else dibujo(e.tipo), Modifier.fillMaxSize(.52f))
     }
 }
 
@@ -447,7 +449,7 @@ fun FilaEntrada(
 }
 
 @Composable
-private fun Marca(modifier: Modifier) = Box(
+fun Marca(modifier: Modifier) = Box(
     modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary),
     contentAlignment = Alignment.Center,
 ) { Icon(Icons.Filled.Check, stringResource(R.string.elegido), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondary) }

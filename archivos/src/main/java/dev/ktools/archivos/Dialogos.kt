@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 @Composable
 fun Dialogo(titulo: String, texto: String, aceptar: Int, alCerrar: () -> Unit, alAceptar: () -> Unit) = AlertDialog(
@@ -105,6 +106,15 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
                 fin(Motivo.NOMBRE)
             }
         }
+        is Hoja.NuevaCifrada -> DialogoNuevaCifrada(vm, hoja.padre, alCerrar)
+        is Hoja.Sacar -> hoja.s.carpeta.parentFile!!.let { destino ->
+            Dialogo(stringResource(R.string.sacar), stringResource(R.string.sacar_texto, destino.path.removePrefix(vm.volumenes[0].raiz).ifEmpty { vm.volumenes[0].nombre }), R.string.sacar, alCerrar) {
+                alCerrar()
+                vm.sacarCifrados(hoja.s, destino)
+            }
+        }
+        is Hoja.NuevaAjena -> DialogoNombre(vm, R.string.nueva_carpeta, "", R.string.crear, alCerrar) { n, fin -> vm.crearAjena(hoja.s, n, fin) }
+        is Hoja.RenombrarAjeno -> DialogoNombre(vm, R.string.renombrar, hoja.d.nombre, R.string.renombrar, alCerrar) { n, fin -> vm.renombrarAjeno(hoja.s, hoja.d, n, fin) }
         is Hoja.Detalles -> DialogoDetalles(vm, hoja.lista, alCerrar)
         is Hoja.Clave -> DialogoClave(vm, hoja, alCerrar)
         is Hoja.AbrirComo -> DialogoAbrirComo(hoja.f, alCerrar)
@@ -208,6 +218,51 @@ private fun DialogoClave(vm: ArchivosViewModel, h: Hoja.Clave, alCerrar: () -> U
 }
 
 @Composable
+private fun DialogoNuevaCifrada(vm: ArchivosViewModel, padre: File, alCerrar: () -> Unit) {
+    val propuesto = stringResource(R.string.nombre_cifrada)
+    var nombre by remember { mutableStateOf(propuesto) }
+    var clave by remember { mutableStateOf("") }
+    var otra by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<Motivo?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) alCerrar() },
+        properties = SIN_CIERRE_ACCIDENTAL,
+        title = { Text(stringResource(R.string.nueva_cifrada)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.nueva_cifrada_texto))
+                val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                OutlinedTextField(
+                    nombre, { nombre = it; error = null }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.nombre)) },
+                    isError = error != null, supportingText = error?.let { { Text(vm.explicar(it)) } },
+                )
+                OutlinedTextField(
+                    clave, { clave = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena)) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones,
+                    supportingText = { Text(stringResource(R.string.contrasena_minimo)) },
+                )
+                OutlinedTextField(
+                    otra, { otra = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena_otra)) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones, isError = otra.isNotEmpty() && otra != clave,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !ocupado && nombre.isNotBlank() && clave.length >= 8 && clave == otra, onClick = {
+                ocupado = true
+                vm.crearCifrada(padre, nombre.trim(), clave.toCharArray()) {
+                    ocupado = false
+                    error = it
+                    if (it == null) alCerrar()
+                }
+            }) { Text(stringResource(R.string.crear), color = MaterialTheme.colorScheme.tertiary) }
+        },
+        dismissButton = { TextButton(enabled = !ocupado, onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+@Composable
 private fun DialogoAbrirComo(f: File, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     AlertDialog(
@@ -228,6 +283,18 @@ private fun DialogoAbrirComo(f: File, alCerrar: () -> Unit) {
     )
 }
 
+/** Lo que la foto o el video revela. */
+private class Oculto(val camara: String?, val tomada: String?, val lugar: String?, val ubicacion: Fotos.Ubicacion, val movimiento: Boolean)
+
+private fun leerOculto(f: File): Oculto {
+    val d = Fotos.datos(f)
+    val lugar = d?.lugar?.let { String.format(Locale.ROOT, "%.5f, %.5f", it[0], it[1]) } ?: if (Tipo.de(f.name) == Tipo.VIDEO) lugarDeVideo(f) else null
+    return Oculto(
+        listOfNotNull(d?.marca, d?.modelo).joinToString(" ").ifBlank { null }, d?.fecha, lugar,
+        if (lugar != null) Fotos.Ubicacion.CON else Fotos.revisar(f), d?.movimiento == true,
+    )
+}
+
 private class Cuenta(val archivos: Int, val bytes: Long)
 
 @Composable
@@ -243,6 +310,9 @@ private fun DialogoDetalles(vm: ArchivosViewModel, lista: List<Entrada>, alCerra
             Cuenta(n, bytes)
         }
     }
+    val oculto by produceState<Oculto?>(null, una) {
+        if (una != null && (una.tipo == Tipo.IMAGEN || una.tipo == Tipo.VIDEO)) value = withContext(Dispatchers.IO) { leerOculto(una.archivo) }
+    }
     var huella by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = alCerrar,
@@ -257,6 +327,21 @@ private fun DialogoDetalles(vm: ArchivosViewModel, lista: List<Entrada>, alCerra
                         Dato(R.string.fecha, DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(una.fecha)))
                         if (!una.esCarpeta) Dato(R.string.tipo, Abrir.mime(una.nombre))
                         Dato(R.string.ruta, una.ruta)
+                        oculto?.let { o ->
+                            o.camara?.let { Dato(R.string.camara, it) }
+                            o.tomada?.let { Dato(R.string.tomada, it) }
+                            Dato(
+                                R.string.ubicacion,
+                                o.lugar ?: stringResource(
+                                    when (o.ubicacion) {
+                                        Fotos.Ubicacion.SIN -> R.string.ubicacion_no
+                                        Fotos.Ubicacion.CON -> R.string.ubicacion_si
+                                        Fotos.Ubicacion.NO_SE -> R.string.ubicacion_no_se
+                                    },
+                                ),
+                            )
+                            if (o.movimiento) Text(stringResource(R.string.en_movimiento), style = MaterialTheme.typography.bodySmall)
+                        }
                         huella?.let { Dato(R.string.huella, it) }
                     }
                 }

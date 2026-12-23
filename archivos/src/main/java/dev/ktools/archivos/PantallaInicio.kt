@@ -57,12 +57,17 @@ fun nombreDe(t: Tipo) = when (t) {
 private val CATEGORIAS = listOf(Tipo.IMAGEN, Tipo.VIDEO, Tipo.AUDIO, Tipo.DOCUMENTO, Tipo.COMPRIMIDO, Tipo.APK)
 
 @Composable
-fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alAbrir: (Entrada) -> Unit) {
+fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alPedir: (Hoja) -> Unit, alAbrir: (Entrada) -> Unit) {
     val contexto = LocalContext.current
     val ancha = LocalConfiguration.current.screenWidthDp >= 600
     val favoritos by produceState(emptyList<Entrada>(), vm.ajustes.favoritos, vm.indice) {
         value = withContext(Dispatchers.IO) { vm.ajustes.favoritos.map(::File).filter { it.exists() }.map(Entrada::de).sortedWith { a, b -> compararNombres(a.nombre, b.nombre) } }
     }
+    val cifradas by produceState(emptyList<File>(), vm.ajustes.cifradas, vm.indice) {
+        value = withContext(Dispatchers.IO) { vm.ajustes.cifradas.map(::File).filter(Boveda::es).sortedWith { a, b -> compararNombres(a.name, b.name) } }
+    }
+    val agregar = recordarAgregarUbicacion(vm)
+    val traer = recordarTraer(vm)
     Column(Modifier.fillMaxSize()) {
         Cabecera(stringResource(R.string.app_name)) { BotonesInicio(vm, alAjustes) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -117,6 +122,7 @@ fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alAbrir: (Entra
                     FilaEntrada(e, false, false, Vista.LISTA, null, { alAbrir(e) }, { vm.abrir(Origen.Recientes) }, Modifier.animateItem())
                 }
             }
+            sitiosEnInicio(vm, cifradas, agregar, traer, alPedir)
         }
     }
 }

@@ -71,6 +71,10 @@ sealed interface Hoja {
     data class Comprimir(val lista: List<Entrada>) : Hoja
     data class Detalles(val lista: List<Entrada>) : Hoja
     data class Clave(val f: File, val cifrar: Boolean) : Hoja
+    data class NuevaCifrada(val padre: File) : Hoja
+    data class Sacar(val s: SitioCifrado) : Hoja
+    data class NuevaAjena(val s: SitioAjeno) : Hoja
+    data class RenombrarAjeno(val s: SitioAjeno, val d: Documento) : Hoja
     data class AbrirComo(val f: File) : Hoja
     data class Fallos(val lista: List<Pair<String, Motivo>>) : Hoja
 }
@@ -78,10 +82,11 @@ sealed interface Hoja {
 @Composable
 fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
     val contexto = LocalContext.current
-    // Con el bloqueo activo tampoco se ve en "recientes" ni en capturas de pantalla.
+    // Con el bloqueo activo, o en una carpeta cifrada, tampoco se ve en "recientes" ni en capturas de pantalla.
     val ventana = (contexto as? Activity)?.window
-    LaunchedEffect(vm.ajustes.bloqueo) {
-        if (vm.ajustes.bloqueo) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    val oculta = vm.ajustes.bloqueo || vm.sitio is SitioCifrado
+    LaunchedEffect(oculta) {
+        if (oculta) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     var acceso by remember { mutableStateOf(Permisos.hay(contexto)) }
@@ -136,6 +141,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
     fun abrir(e: Entrada) {
         val f = e.archivo
         when {
+            e.esCarpeta && Boveda.es(f) -> vm.entrarCifrada(f)
             e.esCarpeta -> vm.abrir(Origen.Carpeta(e.ruta))
             extension(e.nombre) in setOf("zip", "jar", "cbz") -> zip = f
             e.tipo == Tipo.CIFRADO -> hoja = Hoja.Clave(f, cifrar = false)
@@ -158,10 +164,13 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
     BackHandler(enabled = vm.puedeVolver) { vm.atras() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.weight(1f)) {
-            when (vm.seccion) {
-                INICIO -> PantallaInicio(vm, { ajustes = true }, ::abrir)
-                CARPETAS -> PantallaCarpetas(vm, ::abrir, { hoja = it }) { ajustes = true }
-                PAPELERA -> PantallaPapelera(vm)
+            val s = vm.sitio
+            when {
+                s is SitioCifrado -> PantallaCifrada(vm, s) { hoja = it }
+                s is SitioAjeno -> PantallaAjena(vm, s) { hoja = it }
+                vm.seccion == INICIO -> PantallaInicio(vm, { ajustes = true }, { hoja = it }, ::abrir)
+                vm.seccion == CARPETAS -> PantallaCarpetas(vm, ::abrir, { hoja = it }) { ajustes = true }
+                vm.seccion == PAPELERA -> PantallaPapelera(vm)
                 else -> PantallaEspacio(vm)
             }
         }
@@ -169,7 +178,10 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         BarraAviso(vm) { hoja = Hoja.Fallos(it) }
         BarraPegar(vm)
         val p = vm.panel
-        if (vm.seccion == CARPETAS && p.seleccion.isNotEmpty()) {
+        val sitio = vm.sitio
+        if (sitio != null && sitio.seleccion.isNotEmpty()) {
+            BarraSitio(vm, sitio) { hoja = it }
+        } else if (sitio == null && vm.seccion == CARPETAS && p.seleccion.isNotEmpty()) {
             BarraInferior {
                 AccionBarra(R.string.copiar) { vm.tomar(mover = false) }
                 AccionBarra(R.string.mover) { vm.tomar(mover = true) }
@@ -196,6 +208,18 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
     }
     texto?.let { f -> PantallaTexto(f, { hoja = Hoja.AbrirComo(f) }) { cambio -> texto = null; if (cambio) vm.refrescar(cambio = true) } }
     hoja?.let { Hojas(vm, it) { hoja = null } }
+    vm.paraEnviar?.let { l ->
+        LaunchedEffect(l) {
+            vm.paraEnviar = null
+            if (!Abrir.compartir(contexto, l)) vm.avisar(Motivo.OTRO)
+        }
+    }
+    vm.dudosos?.let { d ->
+        Dialogo(stringResource(R.string.ubicacion_dudosa), d.nombres.take(5).joinToString("\n") + "\n\n" + stringResource(R.string.ubicacion_dudosa_texto), R.string.compartir_igual, { vm.dudosos = null }) {
+            vm.dudosos = null
+            vm.paraEnviar = d.archivos
+        }
+    }
     vm.conflicto?.let { DialogoConflicto(it, { vm.conflicto = null }, vm::pegar) }
 }
 
@@ -297,7 +321,7 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
 @Composable
 private fun BarraPegar(vm: ArchivosViewModel) {
     val p = vm.portapapeles ?: return
-    if (Tareas.actual != null) return
+    if (Tareas.actual != null || (vm.sitio as? SitioCifrado)?.let { it.boveda == null } == true) return
     Tarjeta {
         Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -305,13 +329,13 @@ private fun BarraPegar(vm: ArchivosViewModel) {
                 Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             TextButton(onClick = { vm.portapapeles = null }) { Text(stringResource(R.string.cancelar)) }
-            val listo = vm.seccion == CARPETAS && vm.panel.carpeta != null
+            val listo = vm.puedePegar
             Button(onClick = { if (listo) vm.pegar() else vm.irASeccion(CARPETAS) }) {
                 Text(
                     stringResource(
                         when {
                             !listo -> R.string.elegir_carpeta
-                            p.recibidos.isNotEmpty() -> R.string.guardar_aqui
+                            p.recibidos.isNotEmpty() || vm.sitio is SitioCifrado && !p.mover -> R.string.guardar_aqui
                             p.mover -> R.string.mover_aqui
                             else -> R.string.copiar_aqui
                         },

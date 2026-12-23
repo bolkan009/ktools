@@ -212,6 +212,7 @@ object Motor {
 
     fun motivo(e: Throwable) = when {
         e is ErrorArchivo -> e.motivo
+        e.cause is java.security.GeneralSecurityException -> Motivo.CONTRASENA // no se pudo descifrar
         e is java.nio.file.NoSuchFileException || e is java.io.FileNotFoundException -> Motivo.NO_EXISTE
         "ENOSPC" in e.message.orEmpty() || "No space" in e.message.orEmpty() -> Motivo.SIN_ESPACIO
         else -> Motivo.OTRO

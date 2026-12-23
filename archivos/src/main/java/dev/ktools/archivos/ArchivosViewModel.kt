@@ -1,6 +1,7 @@
 package dev.ktools.archivos
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.OpenableColumns
@@ -20,6 +21,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 const val INICIO = 0
 const val CARPETAS = 1
@@ -46,9 +48,14 @@ class Panel(inicial: Origen) {
     val elegidas: List<Entrada> get() = entradas.filter { it.ruta in seleccion }
 }
 
-class Portapapeles(val archivos: List<File>, val mover: Boolean, val recibidos: List<Uri> = emptyList()) {
-    val cuantos get() = if (recibidos.isEmpty()) archivos.size else recibidos.size
+class Portapapeles(
+    val archivos: List<File>, val mover: Boolean, val recibidos: List<Uri> = emptyList(), val ajenos: List<Documento> = emptyList(),
+) {
+    val cuantos get() = archivos.size + recibidos.size + ajenos.size
 }
+
+/** Lo que se iba a compartir y los nombres de lo que quizá diga dónde se tomó. */
+class Dudosos(val archivos: List<File>, val nombres: List<String>)
 
 /** Mensaje breve. Con [deshacer], ofrece devolver a su sitio lo que se acaba de tirar. */
 class Aviso(val texto: String, val deshacer: List<Papelera.Tirado> = emptyList(), val fallos: List<Pair<String, Motivo>> = emptyList())
@@ -82,6 +89,17 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     private var trabajoIndice: Job? = null
     private var caducada = false
 
+    /** Una carpeta cifrada o de otra app, abierta en lugar de la sección. */
+    var sitio by mutableStateOf<Sitio?>(null)
+        private set
+    private val ajenas = Ubicaciones(app)
+    var ubicaciones by mutableStateOf<List<Ubicacion>>(emptyList())
+        private set
+    var paraEnviar by mutableStateOf<List<File>?>(null)
+    var dudosos by mutableStateOf<Dudosos?>(null)
+    private var salida = 0L
+    private var cierre: Job? = null
+
     // --- Bloqueo ---
     var bloqueada by mutableStateOf(ajustes.bloqueo)
         private set
@@ -92,6 +110,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
 
     init {
         File(app.cacheDir, "abiertos").deleteRecursively()
+        leerUbicaciones()
     }
 
     /** Al abrir la app, al volver a ella y después de cada operación. */
@@ -109,6 +128,11 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                 leer(p, silencioso = true)
             }
             leerPapelera()
+            when (val s = sitio) {
+                is SitioCifrado -> leerCifrada(s)
+                is SitioAjeno -> leerAjeno(s)
+                null -> {}
+            }
             if (cambio || indice == null || SystemClock.elapsedRealtime() - fechaIndice > 5 * 60_000) indexar()
         }
     }
@@ -144,6 +168,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // --- Navegar ---
     fun irASeccion(n: Int) {
+        salirDelSitio()
         val p = panel
         p.seleccion = emptySet()
         // Tocar "Archivos" lleva a las carpetas, no a la última lista que se abrió desde Inicio.
@@ -158,6 +183,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun abrir(origen: Origen, p: Panel = panel) {
+        salirDelSitio()
         if (origen == p.origen && seccion == CARPETAS) return
         p.historial += p.origen to seccion
         p.origen = origen
@@ -169,6 +195,26 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** true si había algo a lo que volver. */
     fun atras(): Boolean {
+        when (val s = sitio) {
+            is SitioCifrado -> {
+                if (s.seleccion.isNotEmpty()) s.seleccion = emptySet()
+                else if (s.prefijo.isEmpty()) salirDelSitio()
+                else s.prefijo = s.prefijo.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+                return true
+            }
+            is SitioAjeno -> {
+                if (s.seleccion.isNotEmpty()) {
+                    s.seleccion = emptySet()
+                } else if (s.pila.size == 1) {
+                    salirDelSitio()
+                } else {
+                    s.pila.removeAt(s.pila.lastIndex)
+                    leerAjeno(s, desdeCero = true)
+                }
+                return true
+            }
+            null -> {}
+        }
         val p = panel
         if (p.seleccion.isNotEmpty() && seccion == CARPETAS) {
             p.seleccion = emptySet()
@@ -197,7 +243,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    val puedeVolver: Boolean get() = seccion != INICIO
+    val puedeVolver: Boolean get() = seccion != INICIO || sitio != null
 
     fun activar(i: Int) {
         if (i == activo) return
@@ -339,6 +385,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         },
     )
 
+    fun avisar(m: Motivo) { aviso = Aviso(explicar(m)) }
+
     private fun <T> operar(titulo: Int, total: () -> Long, accion: (Control) -> T, bien: (T) -> Aviso?) {
         val empezo = Tareas.lanzar(app, titulo, total, accion) { r ->
             aviso = when {
@@ -370,9 +418,22 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         irASeccion(CARPETAS)
     }
 
+    /** Si lo que hay para pegar puede ir a donde se está ahora. */
+    val puedePegar: Boolean get() = when (val s = sitio) {
+        is SitioCifrado -> s.boveda != null && portapapeles?.archivos?.isNotEmpty() == true
+        is SitioAjeno -> s.actual.aceptaNuevos && portapapeles?.archivos?.isNotEmpty() == true
+        null -> seccion == CARPETAS && panel.carpeta != null
+    }
+
     fun pegar(respuesta: Conflicto? = null) {
-        val destino = File(panel.carpeta ?: return)
         val p = portapapeles ?: return
+        when (val s = sitio) {
+            is SitioCifrado -> return cifrarEn(s, p)
+            is SitioAjeno -> return subirA(s, p)
+            null -> {}
+        }
+        val destino = File(panel.carpeta ?: return)
+        if (p.ajenos.isNotEmpty()) return bajarA(destino, p.ajenos)
         if (p.recibidos.isNotEmpty()) return guardarRecibidos(p.recibidos, destino)
         if (respuesta == null) {
             val repetidos = p.archivos.count { it.parentFile != destino && Motor.existe(File(destino, it.name)) }
@@ -495,6 +556,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         val despues = if (archivos.size == 1) listOf(Motor.renombrar(archivos[0], nombres[0])) else Motor.renombrarVarios(archivos, nombres)
         // Un favorito sigue siéndolo con su nombre nuevo.
         val cambios = archivos.map { it.path }.zip(despues.map { it.path }).toMap()
+        if (ajustes.cifradas.any { it in cambios }) ajustes.recordarCifradas(ajustes.cifradas.mapTo(HashSet()) { cambios[it] ?: it })
         if (ajustes.favoritos.any { it in cambios }) ajustes.cambiarFavoritos(ajustes.favoritos.mapTo(HashSet()) { cambios[it] ?: it })
         antes + despues
     }, alTerminar)
@@ -537,7 +599,278 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         panel.seleccion = emptySet()
     }
 
+    // --- Carpetas cifradas ---
+    private fun salirDelSitio() {
+        (sitio as? SitioCifrado)?.boveda?.cerrar()
+        sitio = null
+    }
+
+    fun entrarCifrada(f: File) {
+        salirDelSitio()
+        sitio = SitioCifrado(f)
+    }
+
+    /** Vuelve a pedir la contraseña. */
+    fun cerrarCifrada() { (sitio as? SitioCifrado)?.let { entrarCifrada(it.carpeta) } }
+
+    fun abrirCifrada(s: SitioCifrado, contrasena: CharArray) {
+        s.abriendo = true
+        viewModelScope.launch {
+            try {
+                val (b, todos) = withContext(Dispatchers.IO) { Boveda.abrir(s.carpeta, contrasena).let { it to it.listar() } }
+                if (sitio !== s) return@launch b.cerrar() // se salió antes de terminar
+                s.todos = todos
+                s.boveda = b
+                ajustes.recordarCifradas(ajustes.cifradas + s.carpeta.path)
+            } catch (e: IOException) {
+                s.error = Motor.motivo(e)
+            } finally {
+                contrasena.fill(' ')
+                s.abriendo = false
+            }
+        }
+    }
+
+    fun crearCifrada(padre: File, nombre: String, contrasena: CharArray, alTerminar: (Motivo?) -> Unit) {
+        viewModelScope.launch {
+            val f = File(padre, nombre)
+            val motivo = try {
+                if (!Motor.nombreValido(nombre)) throw ErrorArchivo(Motivo.NOMBRE)
+                val b = withContext(Dispatchers.IO) { Boveda.crear(f, contrasena) }
+                ajustes.recordarCifradas(ajustes.cifradas + f.path)
+                salirDelSitio()
+                sitio = SitioCifrado(f).also { it.boveda = b }
+                refrescar(cambio = true)
+                null
+            } catch (e: IOException) {
+                Motor.motivo(e)
+            } finally {
+                contrasena.fill(' ')
+            }
+            alTerminar(motivo)
+        }
+    }
+
+    private fun leerCifrada(s: SitioCifrado) {
+        val b = s.boveda?.copia() ?: return
+        viewModelScope.launch {
+            val todos = withContext(Dispatchers.IO) { b.listar() }
+            b.cerrar()
+            s.todos = todos
+            val hay = s.visibles.mapTo(HashSet()) { it.ruta }
+            s.seleccion = s.seleccion.filterTo(HashSet()) { it in hay }
+        }
+    }
+
+    private fun cifrarEn(s: SitioCifrado, p: Portapapeles) {
+        val b = s.boveda?.copia() ?: return
+        val prefijo = s.prefijo
+        operar(if (p.mover) R.string.guardando_cifrado else R.string.cifrando, { p.archivos.sumOf(Motor::tamano) }, { c ->
+            try {
+                b.guardar(p.archivos, prefijo, p.mover, c, Abrir::mime) { Miniaturas.enJpeg(app, it) }.also { Abrir.avisarCambios(app, it.cambios) }
+            } finally {
+                b.cerrar()
+            }
+        }) { r ->
+            portapapeles = null
+            resumir(r, if (p.mover) R.plurals.movidos_cifrados else R.plurals.copiados_cifrados)
+        }
+    }
+
+    fun sacarCifrados(s: SitioCifrado, destino: File) {
+        val b = s.boveda?.copia() ?: return
+        val elegidos = s.elegidos
+        val todos = s.todos
+        s.seleccion = emptySet()
+        operar(R.string.descifrando, { elegidos.sumOf { e -> Boveda.deElemento(e, todos).sumOf { it.tamano } } }, { c ->
+            try {
+                b.sacar(elegidos, todos, destino, c).also { Abrir.avisarCambios(app, it.cambios) }
+            } finally {
+                b.cerrar()
+            }
+        }) { resumir(it, R.plurals.sacados) }
+    }
+
+    fun borrarCifrados(s: SitioCifrado, elegidos: List<Boveda.Elemento>) {
+        val b = s.boveda ?: return
+        val todos = s.todos
+        s.seleccion = emptySet()
+        operar(R.string.borrando, { 0L }, { b.borrar(elegidos, todos) }) { resumir(it, R.plurals.borrados) }
+    }
+
+    /** Lo enseña en otra app sin escribirlo descifrado. */
+    fun verCifrado(contexto: Context, e: Boveda.Elemento): Boolean {
+        val b = (sitio as? SitioCifrado)?.boveda ?: return false
+        return Abrir.documento(contexto, ProveedorCifrado.prestar(app, b, e), Abrir.mime(e.nombre))
+    }
+
+    /** La carpeta cifrada se cierra sola un minuto después de salir de la app: da tiempo a mirar una foto y volver. */
+    fun alSalir() {
+        if (sitio !is SitioCifrado) return
+        salida = SystemClock.elapsedRealtime()
+        cierre = viewModelScope.launch {
+            delay(MINUTO)
+            cerrarCifrada()
+        }
+    }
+
+    fun alVolver() {
+        cierre?.cancel()
+        cierre = null
+        // Android puede haber congelado la app antes de que se cumpliera el minuto.
+        if (salida > 0 && SystemClock.elapsedRealtime() - salida >= MINUTO) cerrarCifrada()
+        salida = 0
+        ProveedorCifrado.olvidar()
+    }
+
+    // --- Ubicaciones de otras apps ---
+    private fun leerUbicaciones() {
+        viewModelScope.launch {
+            ubicaciones = withContext(Dispatchers.IO) {
+                ajenas.todas().map { u ->
+                    val deLaApp = ajenas.app(u)
+                    // Si la otra app no responde, la ubicación se sigue viendo para poder quitarla.
+                    val nombre = runCatching { ajenas.raiz(u).nombre }.getOrNull()
+                    Ubicacion(u, nombre ?: deLaApp.ifEmpty { u.authority.orEmpty() }, deLaApp)
+                }
+            }
+        }
+    }
+
+    fun agregarUbicacion(arbol: Uri) {
+        try {
+            ajenas.agregar(arbol)
+            leerUbicaciones()
+        } catch (e: SecurityException) {
+            avisar(Motivo.OTRO)
+        }
+    }
+
+    fun quitarUbicacion(arbol: Uri) {
+        ajenas.quitar(arbol)
+        salirDelSitio()
+        leerUbicaciones()
+    }
+
+    fun entrarUbicacion(u: Ubicacion) {
+        viewModelScope.launch {
+            try {
+                val raiz = withContext(Dispatchers.IO) { ajenas.raiz(u.arbol) }
+                salirDelSitio()
+                sitio = SitioAjeno(raiz).also { leerAjeno(it) }
+            } catch (e: IOException) {
+                aviso = Aviso(texto(R.string.ajena_no_responde))
+                leerUbicaciones()
+            }
+        }
+    }
+
+    fun entrarAjeno(s: SitioAjeno, d: Documento) {
+        s.pila += d
+        leerAjeno(s, desdeCero = true)
+    }
+
+    fun leerAjeno(s: SitioAjeno, desdeCero: Boolean = false) {
+        if (desdeCero) {
+            s.hijos = null
+            s.error = null
+        }
+        val d = s.actual
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ajenas.hijos(d) } }
+            if (s.actual !== d) return@launch // ya se está en otra carpeta
+            s.hijos = r.getOrNull()
+            s.error = r.exceptionOrNull()?.let(Motor::motivo)
+            val hay = s.hijos.orEmpty().mapTo(HashSet()) { it.id }
+            s.seleccion = s.seleccion.filterTo(HashSet()) { it in hay }
+        }
+    }
+
+    fun tomarAjenos(s: SitioAjeno) {
+        portapapeles = Portapapeles(emptyList(), false, ajenos = s.elegidos)
+        irASeccion(CARPETAS)
+    }
+
+    private fun bajarA(destino: File, docs: List<Documento>) = operar(
+        R.string.copiando, { docs.sumOf(ajenas::tamano) }, { c -> ajenas.bajar(docs, destino, c).also { Abrir.avisarCambios(app, it.cambios) } },
+    ) { r ->
+        portapapeles = null
+        resumir(r, R.plurals.copiados)
+    }
+
+    private fun subirA(s: SitioAjeno, p: Portapapeles) {
+        val destino = s.actual
+        operar(if (p.mover) R.string.moviendo else R.string.copiando, { p.archivos.sumOf(Motor::tamano) }, { c ->
+            ajenas.subir(p.archivos, destino, c, papelera.takeIf { p.mover }).also { Abrir.avisarCambios(app, it.cambios) }
+        }) { r ->
+            portapapeles = null
+            resumir(r, if (p.mover) R.plurals.movidos else R.plurals.copiados)
+        }
+    }
+
+    fun borrarAjenos(docs: List<Documento>) {
+        sitio?.seleccion = emptySet()
+        operar(R.string.borrando, { 0L }, { c -> ajenas.borrar(docs, c) }) { resumir(it, R.plurals.borrados) }
+    }
+
+    fun crearAjena(s: SitioAjeno, nombre: String, alTerminar: (Motivo?) -> Unit) = enAjeno(s, alTerminar) { ajenas.crearCarpeta(s.actual, nombre) }
+    fun renombrarAjeno(s: SitioAjeno, d: Documento, nombre: String, alTerminar: (Motivo?) -> Unit) =
+        enAjeno(s, alTerminar) { ajenas.renombrar(d, s.actual, nombre) }
+
+    private fun enAjeno(s: SitioAjeno, alTerminar: (Motivo?) -> Unit, accion: () -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching(accion) }
+            if (r.isSuccess) {
+                s.seleccion = emptySet()
+                leerAjeno(s)
+            }
+            alTerminar(r.exceptionOrNull()?.let(Motor::motivo))
+        }
+    }
+
+    // --- Compartir ---
+    /** Si hay fotos o videos que dicen dónde se tomaron, se comparte una copia que no lo dice. Los originales no cambian. */
+    fun compartir(archivos: List<File>) {
+        val fotos = archivos.filter { Tipo.de(it.name) == Tipo.IMAGEN || Tipo.de(it.name) == Tipo.VIDEO }
+        if (!ajustes.sinUbicacion || fotos.isEmpty()) {
+            paraEnviar = archivos
+            return
+        }
+        val carpeta = File(app.cacheDir, "compartir")
+        val empezo = Tareas.lanzar(app, R.string.preparando, { 0L }, { c ->
+            // Las copias viejas ya las leyó la app que las recibió.
+            carpeta.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 60 * MINUTO }?.forEach { it.deleteRecursively() }
+            val lote = File(carpeta, System.nanoTime().toString())
+            val sinSeguridad = ArrayList<String>()
+            var limpias = 0
+            try {
+                val lista = archivos.mapIndexed { i, f ->
+                    c.avanzar(0, f.name)
+                    if (Fotos.revisar(f) == Fotos.Ubicacion.SIN) return@mapIndexed f
+                    val copia = File(File(lote, i.toString()).apply { mkdirs() }, f.name)
+                    if (Fotos.copiaSinUbicacion(f, copia, c)) copia.also { limpias++ } else f.also { sinSeguridad += f.name }
+                }
+                Triple(lista, sinSeguridad, limpias)
+            } catch (e: Throwable) {
+                lote.deleteRecursively() // también si se cancela a la mitad
+                throw e
+            }
+        }) { r ->
+            when {
+                r == null -> aviso = Aviso(texto(R.string.cancelada))
+                r.isFailure -> avisar(Motor.motivo(r.exceptionOrNull()!!))
+                else -> {
+                    val (lista, sinSeguridad, limpias) = r.getOrThrow()
+                    if (sinSeguridad.isNotEmpty()) dudosos = Dudosos(lista, sinSeguridad) else paraEnviar = lista
+                    if (limpias > 0) aviso = Aviso(cuantos(R.plurals.limpias, limpias))
+                }
+            }
+        }
+        if (!empezo) aviso = Aviso(texto(R.string.ocupada))
+    }
+
     private companion object {
+        const val MINUTO = 60_000L
         const val MAXIMO = 2000
     }
 }

@@ -58,6 +58,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) vm.bloquear()
+        if (!isChangingConfigurations) {
+            vm.bloquear()
+            vm.alSalir()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.alVolver()
     }
 }

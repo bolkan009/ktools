@@ -55,6 +55,13 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Enseña a otra app un archivo cifrado, sin escribirlo descifrado, solo cuando la persona lo abre. -->
+        <provider
+            android:name=".ProveedorCifrado"
+            android:authorities="${applicationId}.cifrado"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.compartir"

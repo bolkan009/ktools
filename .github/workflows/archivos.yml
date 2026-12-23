@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, archivos]
-    paths: ['archivos/**', 'core/**', 'pruebas/probar_archivos.py', '.github/workflows/archivos.yml']
+    paths: ['archivos/**', 'core/**', 'galeria/src/main/java/dev/ktools/galeria/{LectorExif,LimpiadorMetadatos,BorradorUbicacion,RastroVideo,Heif,Cifrado}.kt', 'pruebas/probar_archivos.py', '.github/workflows/archivos.yml']
 permissions:
   contents: read
 concurrency:
@@ -56,7 +56,7 @@ jobs:
   probar:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

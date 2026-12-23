@@ -9,6 +9,15 @@ plugins {
 val archivoFirma = System.getenv("FIRMA_ARCHIVO")?.let(::File)?.takeIf { it.isFile }
 val claveFirma: String? = System.getenv("FIRMA_CLAVE")
 
+// La limpieza de fotos y el cifrado de la bóveda son los mismos de la Galería, ya probados allí. Se toman de su código para no tener dos copias.
+val deLaGaleria = tasks.register<Sync>("deLaGaleria") {
+    from("../galeria/src/main/java") {
+        listOf("LectorExif", "LimpiadorMetadatos", "BorradorUbicacion", "RastroVideo", "Heif", "Cifrado").forEach { include("dev/ktools/galeria/$it.kt") }
+    }
+    into(layout.buildDirectory.dir("deLaGaleria"))
+}
+tasks.named("preBuild") { dependsOn(deLaGaleria) }
+
 android {
     namespace = "dev.ktools.archivos"
     compileSdk = 35
@@ -17,8 +26,8 @@ android {
         applicationId = "dev.ktools.archivos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
@@ -42,6 +51,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+    sourceSets["main"].java.srcDir(layout.buildDirectory.dir("deLaGaleria"))
     buildFeatures { compose = true }
     // No incrusta en el APK la lista de dependencias cifrada para Google.
     dependenciesInfo {

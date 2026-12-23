@@ -1,5 +1,5 @@
 """Maneja Archivos en un Android virtual, comprueba el disco después de cada acción y toma capturas."""
-import io, os, re, subprocess, sys, tempfile, time, zipfile
+import hashlib, io, os, re, subprocess, sys, tempfile, time, zipfile
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
@@ -91,6 +91,20 @@ def rellenar(cual, texto):
 
 
 def atras(): sh("input keyevent 4"); time.sleep(1)
+def bajar(): sh("input swipe 500 1700 500 500 300"); time.sleep(1)
+
+
+def hasta(patron, veces=5):
+    """Baja por la pantalla hasta ver algo y lo toca."""
+    for _ in range(veces):
+        if buscar(patron, 1): return tocar(patron)
+        bajar()
+    return tocar(patron)
+
+
+def huella(ruta): return sh(f"sha256sum '{SD}/{ruta}'").split()[0]
+
+
 def ir(ruta):
     """Vuelve a la raíz tocando Archivos y baja carpeta a carpeta."""
     sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(2)
@@ -111,6 +125,10 @@ def dibujo(i, w=900, h=700):
     d.polygon([(0, 600), (260, 470), (500, 620), (760, 480), (w, 590), (w, h), (0, h)], fill=(50, 62, 36))
     b = io.BytesIO(); im.save(b, "JPEG", quality=92); return b.getvalue()
 for i in range(6): crear(f"Pictures/Viaje/foto {i + 1}.jpg", dibujo(i))
+im = Image.open(io.BytesIO(dibujo(3))); ex = im.getexif(); ex[0x010F] = "Ktools"; ex[0x0110] = "Prueba 1"
+ex.get_ifd(0x8825).update({1: "N", 2: (19.0, 26.0, 0.0), 3: "W", 4: (99.0, 8.0, 0.0)})
+b = io.BytesIO(); im.save(b, "JPEG", quality=92, exif=ex); CON_GPS = b.getvalue()
+crear("DCIM/con gps.jpg", CON_GPS)
 crear("Download/copia de foto.jpg", dibujo(0))
 crear("Download/Factura luz.pdf", b"%PDF-1.4\n" + os.urandom(240_000))
 crear("Download/Contrato.docx", os.urandom(86_000))
@@ -232,6 +250,53 @@ if fila:
     sh(f"am start -a android.intent.action.SEND -t audio/flac --eu android.intent.extra.STREAM content://media/external/audio/media/{fila[1]} --grant-read-uri-permission -n {APP}/.MainActivity"); time.sleep(2)
     anotar("recibir de otra app", bool(buscar("Guardar aquí"))); foto("22-recibir"); tocar("Guardar aquí")
     anotar("se guardó", esperar(lambda: ".flac" in sh(f"ls {SD}/*.flac {SD}/Pictures/Viaje/*.flac") or ".mp3" in sh(f"ls {SD}/*.mp3 {SD}/Pictures/Viaje/*.mp3")))
+
+# --- 0.2: datos ocultos y compartir sin ubicación ---
+ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Más opciones"); tocar("Detalles")
+anotar("los detalles dicen dónde se tomó", bool(buscar(r"19\.43333, -99\.13333"))); foto("27-datos-ocultos"); tocar("Cerrar", -1)
+mantener(r"con gps\.jpg") if not buscar("Compartir", 2) else None
+tocar("Compartir"); time.sleep(3); foto("28-compartir")
+adb("root"); time.sleep(3); adb("wait-for-device")
+copia = adb("exec-out", f"cat /data/data/{APP}/cache/compartir/*/0/*.jpg", binario=True)
+try:
+    c, o = Image.open(io.BytesIO(copia)), Image.open(io.BytesIO(CON_GPS))
+    anotar("lo compartido no dice dónde", not {k for k in c.getexif().get_ifd(0x8825) if k} and c.getexif().get(0x010F) == "Ktools" and c.tobytes() == o.tobytes())
+except Exception as e: anotar("lo compartido no dice dónde", False, str(e))
+anotar("el original no cambia", huella("DCIM/con gps.jpg") == hashlib.sha256(CON_GPS).hexdigest()); atras()
+
+# --- 0.2: carpeta cifrada. Android no deja capturarla por dentro: esas fotos salen negras a propósito. ---
+def abrir_privado(clave="clave1234"):
+    tocar("Memoria interna"); tocar("Documents"); tocar("Privado"); rellenar(0, clave); sh("input keyevent 66"); time.sleep(3)
+
+
+ir(["Documents"]); tocar("Crear"); tocar("Nueva carpeta cifrada"); rellenar(1, "clave1234"); rellenar(2, "clave1234"); foto("29-nueva-cifrada")
+sh("input keyevent 111"); time.sleep(1); tocar("Crear", -1)
+anotar("crear carpeta cifrada", bool(buscar("Aún no hay nada.*", 25)) and hay("Documents/Privado/boveda.ktools"))
+antes = huella("DCIM/con gps.jpg")
+ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado("incorrecta")
+anotar("otra contraseña no abre", bool(buscar("Contraseña incorrecta.*")))
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado(); tocar("Mover aquí")
+anotar("mover cifra y quita el original", esperar(lambda: not hay("DCIM/con gps.jpg"), 25) and ".kta" in sh(f"ls {SD}/Documents/Privado"))
+anotar("dentro se ve su nombre", bool(buscar(r"con gps\.jpg")))
+anotar("fuera no se ve", "con gps" not in sh(f"grep -rl 'con gps' {SD}/Documents/Privado; ls {SD}/Documents/Privado"))
+tocar(r"con gps\.jpg"); time.sleep(4); foto("30-ver-cifrado"); encima = sh("dumpsys window | grep mCurrentFocus"); print("   se abrió en:", encima.strip(), flush=True)
+if APP not in encima: atras()
+sh("input keyevent 3"); time.sleep(66); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2)
+anotar("se cierra sola al minuto", bool(buscar("Escribe la contraseña de esta carpeta")))
+rellenar(0, "clave1234"); sh("input keyevent 66"); time.sleep(3); mantener(r"con gps\.jpg"); tocar("Sacar"); tocar("Sacar", -1)
+anotar("sacar devuelve lo mismo", esperar(lambda: hay("Documents/con gps.jpg"), 25) and huella("Documents/con gps.jpg") == antes and ".kta" not in sh(f"ls {SD}/Documents/Privado"))
+
+# --- 0.2: ubicaciones de otras apps, con la que Android trae de fábrica ---
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
+hasta("Agregar ubicación"); time.sleep(3); foto("31-selector")
+tocar("Documents"); tocar("Destino"); tocar("(?i)(usar esta carpeta|use this folder)"); tocar("(?i)(permitir|allow)")
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
+anotar("la ubicación se queda en Inicio", hasta("Destino")); foto("33-ubicacion")
+anotar("ver dentro de la ubicación", bool(buscar(r"notas\.txt")))
+ir(["Download"]); mantener(r"Factura luz\.pdf"); tocar("Copiar"); tocar("Inicio"); foto("32-inicio-abajo", 0); hasta("Destino"); tocar("Copiar aquí")
+anotar("copiar a otra app", esperar(lambda: hay("Documents/Destino/Factura luz.pdf")) and huella("Documents/Destino/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
+buscar(r"Factura luz\.pdf"); mantener("Trabajo"); tocar("Copiar"); tocar("Copiar aquí")
+anotar("traer una carpeta de otra app", esperar(lambda: leer("Download/Trabajo/informe 10.txt") == "diez"))
 
 sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
 for nombre in ("Bosque", "Medianoche"):

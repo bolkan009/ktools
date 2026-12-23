@@ -175,6 +175,39 @@
     <string name="desbloquear">Desbloquear</string>
     <string name="desbloquear_titulo">Desbloquea Archivos</string>
     <string name="acerca">Ktools Archivos. Software libre (GPLv3), sin permiso de internet ni telemetría.</string>
+    <string name="abrir">Abrir</string>
+    <string name="cifradas">Carpetas cifradas</string>
+    <string name="nueva_cifrada">Nueva carpeta cifrada</string>
+    <string name="nueva_cifrada_detalle">Lo de dentro solo se abre con tu contraseña</string>
+    <string name="nueva_cifrada_texto">Lo que muevas aquí queda cifrado y el original se quita. Los nombres también se cifran. Si olvidas la contraseña, nadie podrá recuperarlo.</string>
+    <string name="nombre_cifrada">Privado</string>
+    <string name="cifrada_pide">Escribe la contraseña de esta carpeta</string>
+    <string name="cifrada_vacia">Aún no hay nada. En tus carpetas, elige archivos, toca Mover y vuelve aquí para guardarlos.</string>
+    <string name="cerrar_cifrada">Cerrar con contraseña</string>
+    <string name="sacar">Sacar</string>
+    <string name="sacar_texto">Se guarda sin cifrar en «%1$s» y se quita de la carpeta cifrada.</string>
+    <string name="guardando_cifrado">Cifrando y comprobando</string>
+    <string name="ubicaciones">Otras apps</string>
+    <string name="agregar_ubicacion">Agregar ubicación</string>
+    <string name="agregar_ubicacion_detalle">Una carpeta de Nextcloud, Termux, un USB…</string>
+    <string name="quitar_ubicacion">Quitar de Inicio</string>
+    <string name="actualizar">Actualizar</string>
+    <string name="traer">Traer archivos de otra app</string>
+    <string name="traer_detalle">Para nubes que no comparten carpetas</string>
+    <string name="ajena_no_responde">La otra app no responde o quitó el permiso. Ábrela, o quita esta ubicación y agrégala de nuevo.</string>
+    <string name="sin_ubicacion">Quitar la ubicación al compartir</string>
+    <string name="sin_ubicacion_texto">En fotos y videos. Se envía una copia y el original no cambia.</string>
+    <string name="ubicacion_dudosa">Pueden decir dónde se tomaron</string>
+    <string name="ubicacion_dudosa_texto">No se pudo quitar la ubicación, o comprobar que no la tengan.</string>
+    <string name="compartir_igual">Compartir igual</string>
+    <string name="preparando">Quitando la ubicación</string>
+    <string name="camara">Cámara</string>
+    <string name="tomada">Tomada</string>
+    <string name="ubicacion">Ubicación</string>
+    <string name="ubicacion_no">No contiene</string>
+    <string name="ubicacion_si">Contiene una, pero no se pudo leer</string>
+    <string name="ubicacion_no_se">No se puede comprobar en este formato</string>
+    <string name="en_movimiento">Es una foto en movimiento: lleva un video dentro. Al compartirla sin ubicación, el video se quita.</string>
     <plurals name="elementos">
         <item quantity="one">%d elemento</item>
         <item quantity="many">%d elementos</item>
@@ -229,5 +262,25 @@
         <item quantity="one">Se borrará %d elemento. No se puede deshacer.</item>
         <item quantity="many">Se borrarán %d elementos. No se puede deshacer.</item>
         <item quantity="other">Se borrarán %d elementos. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="movidos_cifrados">
+        <item quantity="one">%d movido y cifrado</item>
+        <item quantity="many">%d movidos y cifrados</item>
+        <item quantity="other">%d movidos y cifrados</item>
+    </plurals>
+    <plurals name="copiados_cifrados">
+        <item quantity="one">%d copia cifrada</item>
+        <item quantity="many">%d copias cifradas</item>
+        <item quantity="other">%d copias cifradas</item>
+    </plurals>
+    <plurals name="sacados">
+        <item quantity="one">%d sacado sin cifrar</item>
+        <item quantity="many">%d sacados sin cifrar</item>
+        <item quantity="other">%d sacados sin cifrar</item>
+    </plurals>
+    <plurals name="limpias">
+        <item quantity="one">Ubicación quitada en %d copia</item>
+        <item quantity="many">Ubicación quitada en %d copias</item>
+        <item quantity="other">Ubicación quitada en %d copias</item>
     </plurals>
 </resources>

@@ -83,6 +83,7 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alCerrar: () 
                     a.caducarEn(PLAZOS[it])
                 }
                 Etiqueta(R.string.privacidad)
+                Interruptor(R.string.sin_ubicacion, R.string.sin_ubicacion_texto, a.sinUbicacion, a::quitarUbicacion)
                 Interruptor(R.string.bloqueo, R.string.bloqueo_texto, a.bloqueo) {
                     if (hayBloqueoDePantalla(contexto)) cambiarBloqueo() else Toast.makeText(contexto, sinPin, Toast.LENGTH_LONG).show()
                 }
