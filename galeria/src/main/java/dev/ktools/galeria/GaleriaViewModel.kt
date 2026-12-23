@@ -1,6 +1,9 @@
 package dev.ktools.galeria
 
+import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
+import android.app.KeyguardManager
 import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
@@ -297,6 +300,25 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     fun prestar(lista: List<Medio>) {
         Ajustes.guardarPrestado(getApplication(), true)
         prestadas = lista
+    }
+
+    /** Pide la huella o el PIN una sola vez. Al soltar una app fijada, Android ya bloquea el teléfono: con eso basta. */
+    fun terminarPrestamo(actividad: Activity?, pedir: () -> Unit) {
+        val sistema = getApplication<Application>().getSystemService(ActivityManager::class.java)
+        if (actividad == null || sistema.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_PINNED) return pedir()
+        viewModelScope.launch {
+            runCatching { actividad.stopLockTask() }
+            val candado = getApplication<Application>().getSystemService(KeyguardManager::class.java)
+            repeat(15) {
+                if (candado.isDeviceLocked) {
+                    delay(300) // que onStop termine antes
+                    desbloquear()
+                    return@launch
+                }
+                delay(100)
+            }
+            if (prestadas != null) pedir()
+        }
     }
 
     /** Lee en segundo plano la fecha de las fotos que Android no supo fechar y luego reordena. */

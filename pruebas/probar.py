@@ -305,7 +305,8 @@ def menu(opcion): return tocar("More|Más") and tocar(opcion)
 def al_inicio():
     sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
     for _ in range(5):
-        if buscar("Albums|Álbumes", 1): break  # solo está en la pantalla principal
+        n = {x.get("text") for x in nodos()} | {x.get("content-desc") for x in nodos()}
+        if n & {"Albums", "Álbumes"} and n & {"Settings", "Ajustes"} and not n & {"Back", "Atrás"}: break
         atras()
     tocar("Photos|Fotos")
 
@@ -499,11 +500,25 @@ tocar("Delete|Borrar"); al_inicio()
 print(sh("locksettings set-pin 1234"))
 # Prestar el teléfono: solo las elegidas, y salir pide el PIN
 def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyevent 66"); time.sleep(3)
+
+
+def entrar():
+    for _ in range(4):
+        if buscar("Albums|Álbumes", 3): return True
+        sh("wm dismiss-keyguard"); tocar("Unlock|Desbloquear", espera=1); pin()
+    return bool(buscar("Albums|Álbumes", 3))
+
+
+def aceptar_fijar():  # el aviso de Android no aparece en el árbol de la pantalla: se toca donde está
+    if API == 31: sh(f"input tap {int(ancho * .79)} {int(alto * .889)}")
+    time.sleep(1.5)
+
+
 r = buscar(TODO)
 if len(r) > 2:
     cx, cy = centro(r[1]); sh(f"input swipe {cx} {cy} {cx} {cy} 900"); time.sleep(1); cx, cy = centro(r[2]); sh(f"input tap {cx} {cy}"); time.sleep(1)
     menu("Lend phone|Prestar teléfono"); foto("83-prestar"); tocar("Start|Empezar"); foto("84-fijar", 2)
-    tocar("Got it|Entendido|OK|Start|Aceptar", espera=5); time.sleep(1); foto("85-prestado", 2)
+    aceptar_fijar(); foto("85-prestado", 2)
     if not buscar("Finish|Terminar", 2): sh(f"input tap {ancho//2} {alto//2}"); time.sleep(1)
     anotar("prestado: sin botones para tocar nada", bool(buscar("Finish|Terminar", 5)) and not buscar("Delete|Borrar|Share|Compartir|More|Más|What this file reveals|Qué revela este archivo", 1))
     for _ in range(4): sh(f"input swipe {int(ancho*.85)} {alto//2} {int(ancho*.1)} {alto//2} 150"); time.sleep(.8)
@@ -511,14 +526,12 @@ if len(r) > 2:
     anotar("atrás no lo saca", not buscar(TODO + "|Albums|Álbumes", 1))
     sh(f"am force-stop {APP}"); time.sleep(1); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
     anotar("cerrar la app a la fuerza tampoco", not buscar("Albums|Álbumes", 1)); foto("87-prestado-reabierta")
-    pin()
-    if not buscar(TODO, 4): tocar("Unlock|Desbloquear", espera=3); pin()
-    anotar("con el PIN vuelve la galería", len(buscar(TODO, 8)) > 3)
+    anotar("con el PIN vuelve la galería", entrar()); al_inicio()
     r = buscar(TODO); cx, cy = centro(r[1]); sh(f"input swipe {cx} {cy} {cx} {cy} 900"); time.sleep(1)
-    menu("Lend phone|Prestar teléfono"); tocar("Start|Empezar"); time.sleep(2); tocar("Got it|Entendido|OK|Start|Aceptar", espera=5); time.sleep(1)
+    menu("Lend phone|Prestar teléfono"); tocar("Start|Empezar"); time.sleep(2); aceptar_fijar()
     if not buscar("Finish|Terminar", 2): sh(f"input tap {ancho//2} {alto//2}"); time.sleep(1)
-    anotar("Terminar pide el PIN y regresa", tocar("Finish|Terminar")); pin(); foto("88-terminado")
-    anotar("la galería vuelve completa", bool(buscar("Albums|Álbumes", 8)))
+    anotar("Terminar pide el PIN y regresa", tocar("Finish|Terminar") and not buscar("Albums|Álbumes", 3)); pin(); foto("88-terminado")
+    anotar("la galería vuelve completa", entrar())
 al_inicio()
 tocar("Settings|Ajustes"); foto("19-ajustes")
 anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()

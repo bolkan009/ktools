@@ -162,12 +162,16 @@ private fun Repaso(vm: GaleriaViewModel, cola: List<Medio>, yaRevisado: Boolean,
                     Box(
                         Modifier.fillMaxSize().pointerInput(primera.id) {
                             ancho = size.width
+                            var total = 0f // lo dibujado puede ir un cuadro por detrás del dedo; esto no
                             detectHorizontalDragGestures(
-                                onDragEnd = { if (abs(lado.value) > size.width * 0.28f) lanzar(lado.value < 0) else alcance.launch { lado.animateTo(0f, spring()) } },
+                                onDragStart = { total = lado.value },
+                                onDragEnd = { if (abs(total) > size.width * 0.28f) lanzar(total < 0) else alcance.launch { lado.animateTo(0f, spring()) } },
                                 onDragCancel = { alcance.launch { lado.animateTo(0f, spring()) } },
                             ) { cambio, paso ->
                                 cambio.consume()
-                                alcance.launch { lado.snapTo(lado.value + paso) }
+                                total += paso
+                                val destino = total
+                                alcance.launch { lado.snapTo(destino) }
                             }
                         }.graphicsLayer {
                             translationX = lado.value
@@ -220,13 +224,13 @@ private fun nombreMes(mes: YearMonth): String = remember(mes) {
 @Composable
 fun PantallaPrestar(vm: GaleriaViewModel, medios: List<Medio>) {
     val contexto = LocalContext.current
-    val terminar = recordarAutenticacion(vm, vm::desbloquear)
+    val pedir = recordarAutenticacion(vm, vm::desbloquear)
     LaunchedEffect(Unit) {
         // Android fija la app en la pantalla. La persona ve el aviso del sistema y puede no aceptarlo.
         runCatching { (contexto as? android.app.Activity)?.startLockTask() }
     }
     val nada: (List<Medio>) -> Unit = {}
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Visor(medios, medios.first().id, false, emptySet(), Acciones(nada, nada, nada, nada, nada, nada), prestado = true, alCerrar = terminar)
+        Visor(medios, medios.first().id, false, emptySet(), Acciones(nada, nada, nada, nada, nada, nada), prestado = true, alCerrar = { vm.terminarPrestamo(contexto as? android.app.Activity, pedir) })
     }
 }
