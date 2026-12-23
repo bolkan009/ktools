@@ -163,4 +163,38 @@
     <string name="boveda_archivo">Archivo de la bóveda</string>
     <string name="boveda_sacar">Devolver a la galería</string>
     <string name="boveda_borrar">Esta es la única copia. No se podrá recuperar.</string>
+    <string name="deshacer">Deshacer</string>
+    <string name="conservar">Conservar</string>
+    <string name="empezar">Empezar</string>
+    <string name="limpieza">Limpieza rápida</string>
+    <string name="limpieza_texto">Elige un mes y desliza: a la izquierda para borrar, a la derecha para conservar. Nada se borra hasta que lo confirmes al final.</string>
+    <string name="limpieza_revisado">Revisado</string>
+    <string name="limpieza_faltan">Por revisar: %1$d de %2$d</string>
+    <string name="limpieza_listo">Mes revisado</string>
+    <string name="limpieza_otra_vez">Revisar otra vez</string>
+    <string name="limpieza_papelera">A la papelera</string>
+    <string name="solo_favoritos">Solo favoritos</string>
+    <string name="quitar_filtro">Ver todas las fotos</string>
+    <string name="prestar">Prestar teléfono</string>
+    <string name="prestar_texto">Solo se verán las fotos elegidas. Para salir hará falta tu huella, rostro o PIN. Android te pedirá fijar la app en la pantalla: acéptalo para que tampoco puedan abrir otras.</string>
+    <string name="prestar_terminar">Terminar</string>
+    <string name="ver_movimiento">Ver movimiento</string>
+    <string name="ver_foto">Ver foto</string>
+    <string name="tapar">Tapar</string>
+    <string name="tapar_texto">Arrastra sobre una cara, una placa o un dato para taparlo con negro. En la copia no se puede recuperar.</string>
+    <string name="enderezar">Enderezar</string>
+    <string name="fallos">Informe de fallos</string>
+    <string name="fallos_texto">Si la app se cierra sola, lo anota aquí, en tu teléfono. No incluye nombres de archivos y no se envía a nadie: tú decides si lo compartes.</string>
+    <string name="fallos_ver">Ver informe</string>
+    <string name="fallos_ninguno">No hay fallos anotados</string>
+    <plurals name="limpieza_quedan">
+        <item quantity="one">Queda %d</item>
+        <item quantity="many">Quedan %d</item>
+        <item quantity="other">Quedan %d</item>
+    </plurals>
+    <plurals name="limpieza_marcadas">
+        <item quantity="one">%1$d para borrar · %2$s</item>
+        <item quantity="many">%1$d para borrar · %2$s</item>
+        <item quantity="other">%1$d para borrar · %2$s</item>
+    </plurals>
 </resources>

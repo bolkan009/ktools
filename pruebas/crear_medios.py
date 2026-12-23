@@ -62,5 +62,16 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s
                 f"{camara}/VID_001.mp4"], check=True)
 
 shutil.copy(f"{camara}/IMG_004.jpg", f"{viaje}/COPIA_IDENTICA.jpg")  # misma foto, archivo más nuevo
+# Foto en movimiento, como las de Google: el video va pegado detrás de la imagen.
+subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x480:r=30:d=6", "-pix_fmt", "yuv420p",
+                "-c:v", "libx264", "-profile:v", "baseline", f"{base}/corto.mp4"], check=True)
+corto = open(f"{base}/corto.mp4", "rb").read(); os.remove(f"{base}/corto.mp4")
+paisaje(1200, 900, 0.35).save(f"{viaje}/ANIMADA.jpg")
+quieta = open(f"{viaje}/ANIMADA.jpg", "rb").read()
+xmp = (b'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:Description GCamera:MotionPhoto="1"><Container:Item '
+       b'Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="%d"/></rdf:Description></x:xmpmeta>' % len(corto))
+open(f"{viaje}/ANIMADA.jpg", "wb").write(quieta[:2] + b"\xff\xe1" + (len(xmp) + 2).to_bytes(2, "big") + xmp + quieta[2:] + corto)
+os.utime(f"{viaje}/ANIMADA.jpg", (hoy.timestamp() - 9 * 86400,) * 2)
+
 codigo = segno.make("https://ejemplo.mx/ktools", error="m").to_pil(scale=12).convert("RGB")
 lienzo = paisaje(1200, 1600, 0.55); lienzo.paste(codigo, (350, 600)); lienzo.save(f"{viaje}/CODIGO.png")

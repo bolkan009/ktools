@@ -73,14 +73,21 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun Visor(
     medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Set<Long>, acciones: Acciones,
     externo: Boolean = false,
     presentacion: Boolean = false,
+    /** Sin botones que cambien o compartan la foto. */
+    soloVer: Boolean = false,
+    /** El teléfono lo tiene otra persona: ni datos ni salida sin permiso. */
+    prestado: Boolean = false,
+    alVer: (Medio) -> Unit = {},
     alCerrar: () -> Unit,
 ) {
     val paginas = rememberPagerState(
@@ -92,6 +99,8 @@ fun Visor(
     var menu by remember { mutableStateOf(false) }
     var codigo by remember { mutableStateOf(false) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
+
+    LaunchedEffect(paginas.settledPage) { medios.getOrNull(paginas.settledPage)?.let(alVer) }
 
     // El visor siempre es negro: iconos claros en las barras del sistema mientras está abierto.
     val vista = LocalView.current
@@ -141,6 +150,11 @@ fun Visor(
     val limite = with(LocalDensity.current) { 110.dp.toPx() }
     LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
     fun cerrar() {
+        if (prestado) {
+            alcance.launch { bajada.animateTo(0f) }
+            alCerrar()
+            return
+        }
         alcance.launch {
             entrada.animateTo(0f, tween(150))
             alCerrar()
@@ -168,11 +182,12 @@ fun Visor(
                 translationY = bajada.value
             },
             pageSpacing = 16.dp,
+            beyondViewportPageCount = 1, // la anterior y la siguiente ya están listas
             key = { medios.getOrNull(it)?.id ?: -it.toLong() },
         ) { pagina ->
             val medio = medios.getOrNull(pagina) ?: return@HorizontalPager
             val visible = paginas.settledPage == pagina
-            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible) {
+            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible, conBotones && !prestado) {
                 barras = !barras
                 pasando = false
             }
@@ -182,10 +197,14 @@ fun Visor(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).statusBarsPadding().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White) { cerrar() }
+                if (prestado) {
+                    TextButton(onClick = { cerrar() }) { Text(stringResource(R.string.prestar_terminar), color = Color.White) }
+                } else BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White) { cerrar() }
                 Spacer(Modifier.weight(1f))
-                BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
-                if (enPapelera) {
+                if (!prestado) BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
+                if (prestado || soloVer) {
+                    Unit
+                } else if (enPapelera) {
                     TextButton(onClick = { acciones.restaurar(listOf(actual)) }) {
                         Text(stringResource(R.string.restaurar), color = Color.White)
                     }
@@ -216,6 +235,7 @@ fun Visor(
                             opcion(R.string.etiquetas) { acciones.etiquetar(listOf(actual)) }
                             opcion(R.string.mover) { acciones.mover(listOf(actual)) }
                             opcion(R.string.boveda_meter) { acciones.boveda(listOf(actual)) }
+                            opcion(R.string.prestar) { acciones.prestar(listOf(actual)) }
                         }
                     }
                 }
@@ -227,13 +247,19 @@ fun Visor(
 }
 
 @Composable
-private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
+private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar: () -> Unit) {
     val contexto = LocalContext.current
-    var mapa by remember(medio.uri) { mutableStateOf<Bitmap?>(Imagenes.miniaturaEnMemoria(medio)) }
+    var mapa by remember(medio.uri) { mutableStateOf(Imagenes.enPantallaEnMemoria(medio) ?: Imagenes.miniaturaEnMemoria(medio)) }
     var fallo by remember(medio.uri) { mutableStateOf(false) }
     LaunchedEffect(medio.uri) {
-        val completa = Imagenes.completa(contexto, medio)
-        if (completa != null) mapa = completa else fallo = true
+        val buena = Imagenes.paraPantalla(contexto, medio)
+        if (buena != null) mapa = buena else fallo = true
+    }
+    var video by remember(medio.uri) { mutableStateOf<Movimiento.Video?>(null) }
+    var moviendo by remember(medio.uri) { mutableStateOf(false) }
+    LaunchedEffect(medio.uri, visible) {
+        if (!visible) moviendo = false
+        else if (video == null) video = withContext(Dispatchers.IO) { Movimiento.buscar(contexto, medio) }
     }
 
     var animada by remember(medio.uri) { mutableStateOf<Drawable?>(null) }
@@ -247,6 +273,13 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             escala = 1f
             mover = Offset.Zero
         }
+    }
+    // La versión con todo el detalle solo se carga al ampliar, y se suelta al pasar a otra foto.
+    var detallada by remember(medio.uri) { mutableStateOf<Bitmap?>(null) }
+    val ampliada = escala > 1.4f
+    LaunchedEffect(medio.uri, ampliada, visible) {
+        if (!visible) detallada = null
+        else if (ampliada && detallada == null) detallada = Imagenes.completa(contexto, medio)
     }
 
     // Amplía alrededor de los dedos sin dejar que la foto se salga de la pantalla.
@@ -296,7 +329,7 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             translationY = mover.y
         }
         val movil = animada
-        val fija = mapa
+        val fija = detallada ?: mapa
         if (movil != null) {
             AndroidView({ ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }, zoom) { it.setImageDrawable(movil) }
         } else if (fija != null) {
@@ -306,6 +339,21 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             )
         }
         if (fallo) Text(stringResource(R.string.error_abrir), color = Color.White)
+        video?.let { v ->
+            if (moviendo) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    Reproductor(medio.uri, { Movimiento.preparar(contexto, medio, v, it) }) {
+                        moviendo = false
+                        video = null
+                    }
+                }
+            }
+            if (botones || moviendo) TextButton(
+                onClick = { moviendo = !moviendo },
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 68.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+            ) { Text(stringResource(if (moviendo) R.string.ver_foto else R.string.ver_movimiento), color = Color.White) }
+        }
     }
 }
 

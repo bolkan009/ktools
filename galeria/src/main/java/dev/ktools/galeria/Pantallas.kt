@@ -99,9 +99,7 @@ import androidx.compose.ui.unit.dp
 import dev.ktools.core.TituloPuntos
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -127,8 +125,14 @@ fun PantallaPrincipal(
     alAbrirBoveda: () -> Unit,
     alMantenerAlbum: (Album) -> Unit,
     eligiendo: Boolean,
+    alLimpiezaRapida: () -> Unit,
+    soloFavoritos: Boolean,
+    alFiltrarFavoritos: (Boolean) -> Unit,
+    ultimaVista: Long?,
 ) {
     val enPapelera = seccion == 2
+    // En la lista de álbumes no hay fotos sueltas que filtrar.
+    val filtrable = seccion == 0 || (seccion == 1 && albumAbierto != null && albumAbierto != FAVORITOS && albumAbierto != DUPLICADOS)
     val contexto = LocalContext.current
     // Cada lista recuerda por dónde iba.
     val posiciones = remember { HashMap<String, LazyGridState>() }
@@ -158,6 +162,7 @@ fun PantallaPrincipal(
                         Opcion(R.string.etiquetas) { acciones.etiquetar(elegidos) }
                         Opcion(R.string.mover) { acciones.mover(elegidos) }
                         Opcion(R.string.boveda_meter) { acciones.boveda(elegidos) }
+                        Opcion(R.string.prestar) { acciones.prestar(elegidos) }
                     }
                 }
             } else if (consulta != null) {
@@ -172,7 +177,7 @@ fun PantallaPrincipal(
                     eligiendo && albumAbierto == null -> stringResource(R.string.elige)
                     albumAbierto == DUPLICADOS -> stringResource(R.string.duplicados)
                     albumAbierto == FAVORITOS -> stringResource(R.string.favoritos)
-                    albumAbierto != null -> visibles.firstOrNull()?.album.orEmpty()
+                    albumAbierto != null -> vm.albumes.firstOrNull { it.id == albumAbierto }?.nombre.orEmpty()
                     seccion == 1 -> stringResource(R.string.albumes)
                     else -> stringResource(R.string.fotos)
                 }
@@ -180,11 +185,16 @@ fun PantallaPrincipal(
                 if (seccion < 2 && albumAbierto == null) {
                     BotonIcono(Icons.Filled.Search, R.string.buscar) { alBuscar("") }
                 }
+                if (soloFavoritos && filtrable) {
+                    BotonIcono(Icons.Filled.Favorite, R.string.quitar_filtro, MaterialTheme.colorScheme.tertiary) { alFiltrarFavoritos(false) }
+                }
                 if (!eligiendo) {
                     BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
                     MenuMas {
                         Orden.entries.forEach { o -> Opcion(o.nombre, marcada = vm.orden == o) { vm.cambiarOrden(o) } }
                         HorizontalDivider()
+                        if (filtrable) Opcion(R.string.solo_favoritos, marcada = soloFavoritos) { alFiltrarFavoritos(!soloFavoritos) }
+                        Opcion(R.string.limpieza) { alLimpiezaRapida() }
                         if (visibles.size > 1) Opcion(R.string.presentacion) { alPresentar() }
                         Opcion(R.string.duplicados) {
                             alCambiarSeccion(1)
@@ -257,7 +267,7 @@ fun PantallaPrincipal(
                     }
                     CuadriculaAlbumes(albumes, vm.todasLasEtiquetas, posicion, { alBuscar(it) }, alMantenerAlbum) { alAbrirAlbum(it) }
                 }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion) {
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion, ultimaVista) {
                     vm.cambiarColumnas(vm.columnas + it)
                 }
             }
@@ -377,18 +387,35 @@ private fun CuadriculaFotos(
     porFecha: Boolean,
     columnas: Int,
     posicion: LazyGridState,
+    ultimaVista: Long?,
     alPellizcar: (Int) -> Unit,
 ) {
-    val zona = remember { ZoneId.systemDefault() }
     // Sin orden por fecha no hay separadores: todo va en un solo grupo sin día.
     val porDia: List<Pair<LocalDate?, List<Medio>>> = remember(medios, porFecha) {
-        if (porFecha) medios.groupBy { Instant.ofEpochMilli(it.fecha).atZone(zona).toLocalDate() }.toList()
+        if (porFecha) medios.groupBy { it.dia }.map { (dia, lista) -> LocalDate.ofEpochDay(dia) to lista }
         else listOf(null to medios)
     }
     val extra = if (enPapelera) 1 else 0
     val inicios = remember(porDia, extra) {
         var indice = extra
         porDia.mapNotNull { (dia, lista) -> dia?.let { indice to it }.also { indice += lista.size + 1 } }
+    }
+    // Al pasar fotos en el visor, la cuadrícula lo sigue por detrás: al cerrar, estás en la foto que viste.
+    LaunchedEffect(ultimaVista) {
+        if (ultimaVista == null) return@LaunchedEffect
+        var indice = extra
+        for ((dia, lista) in porDia) {
+            if (dia != null) indice++
+            val i = lista.indexOfFirst { it.id == ultimaVista }
+            if (i >= 0) {
+                val vista = posicion.layoutInfo
+                val celda = vista.visibleItemsInfo.firstOrNull { it.index == indice + i }
+                val entera = celda != null && celda.offset.y >= vista.viewportStartOffset && celda.offset.y + celda.size.height <= vista.viewportEndOffset
+                if (!entera) posicion.scrollToItem(indice + i, -vista.viewportSize.height / 3)
+                break
+            }
+            indice += lista.size
+        }
     }
     val ancho = LocalConfiguration.current.screenWidthDp
     val alcance = rememberCoroutineScope()
@@ -431,7 +458,7 @@ private fun CuadriculaFotos(
                     val encogida by animateFloatAsState(if (elegida) 0.86f else 1f, label = "elegida")
                     Box(
                         Modifier.animateItem().aspectRatio(1f)
-                            .semantics { contentDescription = "$tipo, ${dia ?: Instant.ofEpochMilli(medio.fecha).atZone(zona).toLocalDate()}"; selected = elegida }
+                            .semantics { contentDescription = "$tipo, ${LocalDate.ofEpochDay(medio.dia)}"; selected = elegida }
                             .combinedClickable(
                                 onLongClick = { alternar() },
                                 onClick = { if (seleccion.isEmpty()) alAbrir(medio) else alternar() },
@@ -550,22 +577,26 @@ fun Miniatura(
     medio: Medio,
     modifier: Modifier = Modifier,
     escala: ContentScale = ContentScale.Crop,
+    grande: Boolean = false,
     alFallar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
-    var mapa by remember(medio.uri, medio.modificado) { mutableStateOf(Imagenes.miniaturaEnMemoria(medio)) }
+    var mapa by remember(medio.uri, medio.modificado) { mutableStateOf((if (grande) Imagenes.enPantallaEnMemoria(medio) else null) ?: Imagenes.miniaturaEnMemoria(medio)) }
     var fallo by remember(medio.uri, medio.modificado) { mutableStateOf(false) }
     // Lo que ya estaba en memoria aparece al instante; lo demás, con un fundido corto.
     val opacidad = remember(medio.uri, medio.modificado) { Animatable(if (mapa != null) 1f else 0f) }
     LaunchedEffect(medio.uri, medio.modificado) {
         if (mapa != null) return@LaunchedEffect
         val nueva = Imagenes.miniatura(contexto, medio)
-        mapa = nueva
+        if (mapa == null) mapa = nueva // la grande pudo llegar antes
         if (nueva == null) {
             fallo = true
             alFallar()
         }
         opacidad.animateTo(1f, tween(180))
+    }
+    if (grande && !medio.esVideo) {
+        LaunchedEffect(medio.uri, medio.modificado) { Imagenes.paraPantalla(contexto, medio)?.let { mapa = it; fallo = false } }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         mapa?.let {

@@ -88,7 +88,7 @@ object Exif {
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 4) {
+class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 5) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -96,12 +96,14 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
         crearUbicacion(db)
         crearFavoritos(db)
         crearEtiquetas(db)
+        crearConservadas(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
         if (vieja < 2) crearUbicacion(db)
         if (vieja < 3) crearFavoritos(db)
         if (vieja < 4) crearEtiquetas(db)
+        if (vieja < 5) crearConservadas(db)
     }
 
     // Guarda si hay ubicación o no, nunca cuál es.
@@ -114,6 +116,22 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
 
     private fun crearEtiquetas(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE etiquetas (id INTEGER NOT NULL, nombre TEXT NOT NULL, bytes INTEGER NOT NULL, etiqueta TEXT NOT NULL, PRIMARY KEY (id, etiqueta))")
+
+    // Fotos que la persona ya decidió conservar en la limpieza rápida, para no volver a preguntar.
+    private fun crearConservadas(db: SQLiteDatabase) = db.execSQL("CREATE TABLE conservadas (id INTEGER PRIMARY KEY)")
+
+    fun conservadas(): Set<Long> {
+        val ids = HashSet<Long>()
+        readableDatabase.query("conservadas", arrayOf("id"), null, null, null, null, null).use { c -> while (c.moveToNext()) ids += c.getLong(0) }
+        return ids
+    }
+
+    fun guardarConservadas(ids: Collection<Long>, si: Boolean) = enLote { db ->
+        ids.forEach { id ->
+            if (si) db.insertWithOnConflict("conservadas", null, ContentValues().apply { put("id", id) }, SQLiteDatabase.CONFLICT_REPLACE)
+            else db.delete("conservadas", "id = ?", arrayOf(id.toString()))
+        }
+    }
 
     fun etiquetas(medios: List<Medio>): Map<Long, Set<String>> {
         val porId = medios.associateBy { it.id }

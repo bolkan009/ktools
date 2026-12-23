@@ -2,8 +2,10 @@ package dev.ktools.galeria
 
 import android.app.Application
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -12,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,6 +27,8 @@ import kotlinx.coroutines.withContext
 
 /** Cuántas fotos caben por fila. */
 val COLUMNAS = 2..6
+
+private const val ESPERA_MAXIMA = 2000L
 
 class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     var cargando by mutableStateOf(true)
@@ -54,7 +60,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     /** Si la app pide huella o PIN al abrirse. */
     var bloqueoActivo by mutableStateOf(Ajustes.bloqueo(app))
         private set
-    var bloqueada by mutableStateOf(bloqueoActivo && hayBloqueoDePantalla(app))
+    var bloqueada by mutableStateOf((bloqueoActivo || Ajustes.prestado(app)) && hayBloqueoDePantalla(app))
         private set
 
     var columnas by mutableIntStateOf(Ajustes.columnas(app))
@@ -66,6 +72,11 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val indice = IndiceFechas(app)
+
+    /** De una en una: "conservar" y "deshacer" deben guardarse en el orden en que se tocaron. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val cola = Dispatchers.IO.limitedParallelism(1)
+
     class Avance(val hechas: Int, val total: Int, val limpiando: Boolean)
 
     /** Mientras se revisa o limpia la ubicación; null si no se está haciendo. */
@@ -164,25 +175,128 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun recargar(espera: Long = 0) {
-        carga?.cancel()
+    private var leyendo = false
+    private var otraVez = false
+    private var pedidaDesde = 0L
+    private var ultimoSello: String? = null
+
+    /**
+     * Con [soloSiCambio] no hace nada si Android dice que no hay fotos nuevas: así, volver a la app es inmediato.
+     * Si llegan muchos cambios seguidos se agrupan, pero nunca se espera más de [ESPERA_MAXIMA].
+     */
+    fun recargar(espera: Long = 0, soloSiCambio: Boolean = false) {
+        if (leyendo) {
+            if (!soloSiCambio) otraVez = true
+            return
+        }
+        val ahora = SystemClock.elapsedRealtime()
+        if (carga?.isActive == true) {
+            if (soloSiCambio) return
+            carga?.cancel()
+        } else pedidaDesde = ahora
+        val pausa = minOf(espera, (pedidaDesde + ESPERA_MAXIMA - ahora).coerceAtLeast(0))
         carga = viewModelScope.launch {
-            delay(espera)
+            delay(pausa)
             val app = getApplication<Application>()
             if (!Permisos.hayAcceso(app)) return@launch
-            val (lista, borrados) = withContext(Dispatchers.IO) {
-                val fechas = indice.todas()
-                val lista = leerMedios(app, fechas)
-                lista to leerMedios(app, fechas, enPapelera = true)
+            val sello = withContext(Dispatchers.IO) { sello(app) }
+            if (soloSiCambio && !cargando && sello != null && sello == ultimoSello) return@launch
+            leyendo = true
+            try {
+                leer(app)
+                ultimoSello = sello
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Por ejemplo, si se quita el permiso a media lectura. Se conserva lo que ya se veía.
+                cargando = false
+            } finally {
+                leyendo = false
             }
-            if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
-            favoritos = withContext(Dispatchers.IO) { indice.favoritos(lista) }
-            etiquetas = withContext(Dispatchers.IO) { indice.etiquetas(lista) }
-            todos = lista
-            papelera = borrados
-            cargando = false
-            completarFechas(lista)
+            if (otraVez) {
+                otraVez = false
+                carga = null
+                recargar(espera = 200)
+            }
         }
+    }
+
+    private suspend fun leer(app: Application) {
+        // Primero lo que se ve al abrir; la papelera y la revisión de privacidad llegan después.
+        val fechas = withContext(Dispatchers.IO) { indice.todas() }
+        val lista = withContext(Dispatchers.IO) { leerMedios(app, fechas) }
+        val (favoritas, conEtiqueta) = withContext(Dispatchers.IO) { indice.favoritos(lista) to indice.etiquetas(lista) }
+        favoritos = favoritas
+        etiquetas = conEtiqueta
+        todos = lista
+        cargando = false
+        papelera = withContext(Dispatchers.IO) { leerMedios(app, fechas, enPapelera = true) }
+        if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
+        completarFechas(lista)
+    }
+
+    /** Cambia cada vez que Android añade, borra o modifica una foto. Null si no se puede saber. */
+    private fun sello(app: Application): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Permisos.esParcial(app)) return null
+        return try {
+            MediaStore.getExternalVolumeNames(app).sorted().joinToString { "$it:${MediaStore.getVersion(app, it)}:${MediaStore.getGeneration(app, it)}" }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ---- Limpieza rápida
+
+    /** Ya revisadas: no se vuelven a preguntar. */
+    var conservadas by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    var paraBorrar by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    private var decisiones by mutableStateOf<List<Long>>(emptyList())
+    val hayDecisiones get() = decisiones.isNotEmpty()
+
+    fun abrirLimpieza() {
+        paraBorrar = emptySet()
+        decisiones = emptyList()
+        viewModelScope.launch { conservadas = withContext(cola) { indice.conservadas() } }
+    }
+
+    fun decidir(medio: Medio, borrar: Boolean) {
+        if (medio.id in paraBorrar || medio.id in conservadas) return
+        decisiones = decisiones + medio.id
+        if (borrar) paraBorrar = paraBorrar + medio.id
+        else {
+            conservadas = conservadas + medio.id
+            viewModelScope.launch(cola) { indice.guardarConservadas(listOf(medio.id), true) }
+        }
+    }
+
+    fun deshacerDecision() {
+        val id = decisiones.lastOrNull() ?: return
+        decisiones = decisiones.dropLast(1)
+        if (id in paraBorrar) paraBorrar = paraBorrar - id
+        else {
+            conservadas = conservadas - id
+            viewModelScope.launch(cola) { indice.guardarConservadas(listOf(id), false) }
+        }
+    }
+
+    fun repasarDeNuevo(lista: List<Medio>) {
+        val ids = lista.map { it.id }.toSet()
+        conservadas = conservadas - ids
+        decisiones = decisiones - ids
+        viewModelScope.launch(cola) { indice.guardarConservadas(ids, false) }
+    }
+
+    // ---- Prestar el teléfono
+
+    /** Las únicas fotos a la vista mientras otra persona tiene el teléfono. */
+    var prestadas by mutableStateOf<List<Medio>?>(null)
+        private set
+
+    fun prestar(lista: List<Medio>) {
+        Ajustes.guardarPrestado(getApplication(), true)
+        prestadas = lista
     }
 
     /** Lee en segundo plano la fecha de las fotos que Android no supo fechar y luego reordena. */
@@ -258,11 +372,15 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun bloquear() {
-        if (!autenticando && bloqueoActivo && hayBloqueoDePantalla(getApplication())) bloqueada = true
+        if (autenticando || !hayBloqueoDePantalla(getApplication())) return
+        if (bloqueoActivo || prestadas != null) bloqueada = true
+        prestadas = null
     }
 
     fun desbloquear() {
         bloqueada = false
+        prestadas = null
+        Ajustes.guardarPrestado(getApplication(), false)
     }
 
     fun cambiarBloqueo(activo: Boolean) {

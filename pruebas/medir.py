@@ -1,0 +1,51 @@
+"""Compara la fluidez de dos versiones con miles de fotos. Uso: medir.py anterior.apk nueva.apk foto.jpg"""
+import io, re, statistics, subprocess, sys, time
+from PIL import Image, ImageStat
+
+APP, CUANTAS = "dev.ktools.galeria", 6000
+
+
+def adb(*a, binario=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=600)
+    return r.stdout if binario else (r.stdout + r.stderr).decode(errors="replace")
+
+
+def sh(orden): return adb("shell", orden)
+ancho, alto = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+
+
+def hay_fotos():
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB")
+    return max(ImageStat.Stat(im.crop((40, alto // 3, ancho // 4, alto // 3 + 200))).stddev) > 12
+
+
+def cpu():
+    c = sh(f"cat /proc/$(pidof {APP})/stat").rsplit(")", 1)[-1].split(); return (int(c[11]) + int(c[12])) * 10
+
+
+sh("svc power stayon true; input keyevent 82; settings put global hide_error_dialogs 1; mkdir -p /sdcard/DCIM/Muchas")
+adb("push", sys.argv[3], "/data/local/tmp/f.jpg")
+sh(f"cd /sdcard/DCIM/Muchas; i=0; while [ $i -lt {CUANTAS} ]; do d=$((i/20)); cp /data/local/tmp/f.jpg "
+   "IMG_$((2015+d/336))$(printf %02d $((d/28%12+1)))$(printf %02d $((d%28+1)))_10$(printf %02d $((i%60)))$(printf %02d $((i%53))).jpg; i=$((i+1)); done")
+print(sh("content call --method scan_volume --uri content://media --arg external_primary"))
+for nombre, apk in (("anterior", sys.argv[1]), ("nueva", sys.argv[2])):
+    adb("uninstall", APP); print(adb("install", apk).strip())
+    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE"): sh(f"pm grant {APP} android.permission.{p}")
+    sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(45)  # primera vez: lee las fechas
+    abrir, volver = [], []
+    for _ in range(6):
+        sh(f"am force-stop {APP}"); time.sleep(2); t = time.time(); sh(f"am start -n {APP}/.MainActivity")
+        while not hay_fotos() and time.time() - t < 30: pass
+        abrir.append(time.time() - t); time.sleep(4)
+    for _ in range(6):
+        sh("input keyevent 3"); time.sleep(2); a = cpu(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4); volver.append(cpu() - a)
+    sh(f"dumpsys gfxinfo {APP} reset")
+    for _ in range(12): sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.3)} 120"); time.sleep(.6)
+    lista = sh(f"dumpsys gfxinfo {APP}")
+    sh(f"input tap {ancho//2} {alto//2}"); time.sleep(3); sh(f"dumpsys gfxinfo {APP} reset")
+    for _ in range(12): sh(f"input swipe {int(ancho*.85)} {alto//2} {int(ancho*.1)} {alto//2} 120"); time.sleep(.8)
+    visor = sh(f"dumpsys gfxinfo {APP}")
+    def dato(t, que): return (re.findall(que + r": (.*)", t) or ["?"])[0]
+    print(f"MEDIDA {nombre}: abrir {statistics.median(abrir):.2f} s {[round(x, 2) for x in abrir]} · CPU al volver {statistics.median(volver)} ms {volver}")
+    for que, t in (("lista", lista), ("visor", visor)):
+        print(f"MEDIDA {nombre} {que}: lentos {dato(t, 'Janky frames')} · p50 {dato(t, '50th percentile')} · p90 {dato(t, '90th percentile')} · p99 {dato(t, '99th percentile')}")

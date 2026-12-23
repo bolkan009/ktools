@@ -42,6 +42,12 @@ object Ajustes {
     fun guardarOrden(contexto: Context, orden: Orden) = prefs(contexto).edit().putString("orden", orden.name).apply()
     fun ocultos(contexto: Context): Set<Long> = prefs(contexto).getStringSet("ocultos", null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
     fun guardarOcultos(contexto: Context, ids: Set<Long>) = prefs(contexto).edit().putStringSet("ocultos", ids.map { it.toString() }.toSet()).apply()
+    /** Queda en true si la app se cerró mientras otra persona tenía el teléfono: al volver a abrirla pide huella o PIN. */
+    fun prestado(contexto: Context) = prefs(contexto).getBoolean("prestado", false)
+    @android.annotation.SuppressLint("ApplySharedPref") // debe quedar escrito aunque la app se cierre enseguida
+    fun guardarPrestado(contexto: Context, si: Boolean) { prefs(contexto).edit().putBoolean("prestado", si).commit() }
+    fun fallosBorrados(contexto: Context) = prefs(contexto).getLong("fallos_borrados", 0)
+    fun guardarFallosBorrados(contexto: Context, cuando: Long) = prefs(contexto).edit().putLong("fallos_borrados", cuando).apply()
     fun guardarBloqueo(contexto: Context, activo: Boolean) =
         prefs(contexto).edit().putBoolean("bloqueo", activo).apply()
 }
@@ -57,7 +63,7 @@ fun recordarAutenticacion(vm: GaleriaViewModel, alLograrlo: () -> Unit): () -> U
     val lograrlo by rememberUpdatedState(alLograrlo)
     val clasico = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         vm.autenticando = false
-        if (it.resultCode == android.app.Activity.RESULT_OK) lograrlo() else vm.bloquear()
+        if (it.resultCode == android.app.Activity.RESULT_OK) lograrlo() else if (vm.prestadas == null) vm.bloquear()
     }
     return {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

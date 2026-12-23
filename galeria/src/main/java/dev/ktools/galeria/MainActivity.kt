@@ -52,6 +52,12 @@ open class MainActivity : ComponentActivity() {
         contenidoConTema { App(vm, boveda, it, if (eleccion) ::entregar else null) }
     }
 
+    @Suppress("DEPRECATION") // en Android 14+ solo llegan los dos avisos que usamos
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) Imagenes.liberar(todo = level >= TRIM_MEMORY_BACKGROUND)
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) {

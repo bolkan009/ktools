@@ -35,7 +35,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +77,13 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 vm.restaurarMarcas(Respaldo.leer(contexto, texto, apariencia))
             }.isSuccess
             avisar(if (bien) R.string.respaldo_restaurado else R.string.respaldo_error)
+        }
+    }
+    var informe by remember { mutableStateOf<String?>(null) }
+    informe?.let {
+        DialogoFallos(it, { informe = null }) {
+            Fallos.borrar(contexto)
+            informe = null
         }
     }
     BackHandler(onBack = alCerrar)
@@ -124,6 +133,18 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     TextButton(onClick = { guardar.launch("ktools-ajustes.json") }) { Text(stringResource(R.string.guardar)) }
                     TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream")) }) { Text(stringResource(R.string.restaurar)) }
                 }
+                Etiqueta(R.string.fallos)
+                Text(
+                    stringResource(R.string.fallos_texto), Modifier.padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = {
+                        informe = Fallos.informe(contexto)
+                        if (informe == null) avisar(R.string.fallos_ninguno)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) { Text(stringResource(R.string.fallos_ver)) }
                 Text(
                     stringResource(R.string.acerca), Modifier.padding(horizontal = 20.dp),
                     style = MaterialTheme.typography.bodySmall,

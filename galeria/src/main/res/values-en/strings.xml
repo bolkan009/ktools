@@ -160,4 +160,36 @@
     <string name="boveda_archivo">Vault file</string>
     <string name="boveda_sacar">Return to gallery</string>
     <string name="boveda_borrar">This is the only copy. It cannot be recovered.</string>
+    <string name="deshacer">Undo</string>
+    <string name="conservar">Keep</string>
+    <string name="empezar">Start</string>
+    <string name="limpieza">Quick cleanup</string>
+    <string name="limpieza_texto">Choose a month and swipe: left to delete, right to keep. Nothing is deleted until you confirm at the end.</string>
+    <string name="limpieza_revisado">Reviewed</string>
+    <string name="limpieza_faltan">To review: %1$d of %2$d</string>
+    <string name="limpieza_listo">Month reviewed</string>
+    <string name="limpieza_otra_vez">Review again</string>
+    <string name="limpieza_papelera">Move to trash</string>
+    <string name="solo_favoritos">Favorites only</string>
+    <string name="quitar_filtro">Show all photos</string>
+    <string name="prestar">Lend phone</string>
+    <string name="prestar_texto">Only the chosen photos will be visible. Leaving will require your fingerprint, face or PIN. Android will ask to pin the app to the screen: accept it so other apps cannot be opened either.</string>
+    <string name="prestar_terminar">Finish</string>
+    <string name="ver_movimiento">Play motion</string>
+    <string name="ver_foto">Show photo</string>
+    <string name="tapar">Cover</string>
+    <string name="tapar_texto">Drag over a face, a licence plate or any detail to cover it in black. It cannot be recovered from the copy.</string>
+    <string name="enderezar">Straighten</string>
+    <string name="fallos">Crash report</string>
+    <string name="fallos_texto">If the app closes unexpectedly, it is noted here, on your phone. It has no file names and is never sent to anyone: you decide whether to share it.</string>
+    <string name="fallos_ver">View report</string>
+    <string name="fallos_ninguno">No crashes recorded</string>
+    <plurals name="limpieza_quedan">
+        <item quantity="one">%d left</item>
+        <item quantity="other">%d left</item>
+    </plurals>
+    <plurals name="limpieza_marcadas">
+        <item quantity="one">%1$d to delete · %2$s</item>
+        <item quantity="other">%1$d to delete · %2$s</item>
+    </plurals>
 </resources>

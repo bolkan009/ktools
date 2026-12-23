@@ -31,6 +31,24 @@ object Imagenes {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
+    /** Las fotos abiertas hace poco y sus vecinas, para que pasar de una a otra sea inmediato. */
+    private val visor = LruCache<String, Bitmap>(5)
+
+    /** Android necesita memoria. [todo]: también las miniaturas. */
+    fun liberar(todo: Boolean) {
+        visor.evictAll()
+        if (todo) memoria.evictAll()
+    }
+
+    fun enPantallaEnMemoria(medio: Medio): Bitmap? = visor.get(clave(medio))
+
+    /** Con la resolución de la pantalla: carga antes que la completa y gasta mucha menos memoria. */
+    suspend fun paraPantalla(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
+        val p = contexto.resources.displayMetrics
+        enPantallaEnMemoria(medio) ?: intentar { decodificar(contexto, medio, max(p.widthPixels, p.heightPixels).coerceIn(1280, 3200)) }
+            ?.also { visor.put(clave(medio), it) }
+    }
+
     private fun clave(medio: Medio) = "${medio.uri}:${medio.modificado}"
 
     fun miniaturaEnMemoria(medio: Medio): Bitmap? = memoria.get(clave(medio))
@@ -41,6 +59,7 @@ object Imagenes {
             ?.also { memoria.put(clave(medio), it) }
     }
 
+    /** Para ampliar: hasta 4096 puntos de lado. */
     suspend fun completa(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
         intentar { decodificar(contexto, medio, LADO_VISOR) }
     }
@@ -131,7 +150,7 @@ object Imagenes {
     } catch (e: Exception) {
         null // archivo dañado o formato que el teléfono no soporta
     } catch (e: OutOfMemoryError) {
-        memoria.evictAll()
+        liberar(todo = true)
         null
     }
 }
