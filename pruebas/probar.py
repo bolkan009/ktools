@@ -239,7 +239,7 @@ tocar("Settings|Ajustes"); tocar("3"); tocar("Back|Atrás")
 for _ in range(3): sh(f"input swipe {ancho//2} {int(alto*.3)} {ancho//2} {int(alto*.8)} 100")  # al principio
 time.sleep(2)
 asa_y = .17 if API >= 35 else .145
-sh(f"input swipe {ancho//2} {alto//2} {ancho//2} {alto//2 + 300} 700; input swipe {ancho - 25} {int(alto*asa_y)} {ancho - 25} {int(alto*.8)} 2500 & sleep 2.6; screencap -p /data/local/tmp/d.png")
+sh(f"input swipe {ancho//2} {alto//2} {ancho//2} {alto//2 + 300} 700 & sleep 1.1; input swipe {ancho - 25} {int(alto*asa_y)} {ancho - 25} {int(alto*.8)} 2500 & sleep 2.6; screencap -p /data/local/tmp/d.png")
 open(f"{SALIDA}/29-deslizador.png", "wb").write(adb("exec-out", "cat", "/data/local/tmp/d.png", binario=True))
 time.sleep(2)
 anotar("el asa lleva a fechas antiguas", not buscar("Today|Hoy|Yesterday|Ayer", 2))

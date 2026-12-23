@@ -3,13 +3,13 @@
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
 abierto. La primera es la **Galería**.
 
-| Fotos | Privacidad | Qué revela | Video |
+| Fotos | Privacidad | Temas | Arena |
 |---|---|---|---|
-| ![Fotos por día](docs/capturas/fotos.jpg) | ![Fotos con ubicación](docs/capturas/privacidad.jpg) | ![Datos que revela una foto](docs/capturas/detalles.jpg) | ![Reproductor de video](docs/capturas/video.jpg) |
+| ![Fotos por día](docs/capturas/fotos.jpg) | ![Fotos con ubicación](docs/capturas/privacidad.jpg) | ![Ajustes de apariencia](docs/capturas/temas.jpg) | ![Galería con el tema Arena](docs/capturas/arena.jpg) |
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Galería 0.3
+## Galería 0.4
 
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
 - **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
@@ -18,6 +18,10 @@ abierto. La primera es la **Galería**.
   originales. Solo cambia esos bytes: la imagen queda idéntica, con su fecha y su cámara
 - Comparte fotos sin ubicación ni datos ocultos
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
+- **Temas:** Puntos, Medianoche, Bosque, Arena, Lila, Cerezo o los colores de tu teléfono (Android 12+), en claro u
+  oscuro, con negro puro opcional
+- Gestos: pellizca para cambiar cuántas fotos caben por fila, desliza hacia abajo para cerrar una foto y arrastra el
+  asa lateral para saltar entre meses
 - Búsqueda por nombre, álbum, tipo y fecha: `viaje julio 2021`
 - Papelera en Android 11 o posterior. En versiones anteriores el borrado es definitivo, y la app lo avisa
 - Funciona sin servicios de Google, desde Android 8

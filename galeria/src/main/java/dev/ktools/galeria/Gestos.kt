@@ -146,7 +146,7 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
     var alto by remember { mutableIntStateOf(0) }
     val activo = control.largo && (control.arrastrando || moviendose)
     val opacidad by animateFloatAsState(
-        if (activo) 1f else 0f, if (activo) tween(120) else tween(500, delayMillis = 1000), label = "asa",
+        if (activo) 1f else 0f, if (activo) tween(120) else tween(500, delayMillis = 1800), label = "asa",
     )
     val seVe = opacidad > 0.05f
     LaunchedEffect(seVe) { control.visible = seVe }
