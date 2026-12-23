@@ -16,7 +16,7 @@ ancho, alto = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
 
 def hay_fotos():
     im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB")
-    return max(ImageStat.Stat(im.crop((40, alto // 3, ancho // 4, alto // 3 + 200))).stddev) > 12
+    return max(ImageStat.Stat(im.crop((40, alto // 3, ancho // 4, alto // 3 + 400))).stddev) > 12
 
 
 def cpu():

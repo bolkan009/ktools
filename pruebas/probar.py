@@ -305,7 +305,7 @@ def menu(opcion): return tocar("More|Más") and tocar(opcion)
 def al_inicio():
     sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
     for _ in range(5):
-        if buscar("Settings|Ajustes", 1): break
+        if buscar("Albums|Álbumes", 1): break  # solo está en la pantalla principal
         atras()
     tocar("Photos|Fotos")
 
@@ -552,7 +552,8 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
         for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.8)} {ancho//2} {int(alto*.3)} 250"); time.sleep(1)
         tocar("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("ktools-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
         buscar_fotos("playa"); anotar("tras reinstalar recupera las etiquetas", len(buscar(FOTO, 8)) == 1); foto("60-recuperado")
-errores = errores_previos + adb("logcat", "-d", "-b", "crash")
+errores = errores_previos + "".join(b for b in re.split(r"(?=.*FATAL EXCEPTION)", adb("logcat", "-d", "-b", "crash"), flags=re.M)
+                                    if "shell-induced crash" not in b)  # ese lo provocó la prueba
 anotar("sin cierres inesperados", APP not in errores and bool(sh(f"pidof {APP}").strip()))
 notas.append("\n" + "\n".join(l for l in sh(f"dumpsys meminfo {APP}").splitlines() if "TOTAL" in l)[:300])
 if APP in errores: notas.append(errores[:6000])

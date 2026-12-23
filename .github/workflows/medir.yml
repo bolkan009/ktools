@@ -23,7 +23,7 @@ jobs:
           bash ./gradlew :galeria:assembleDebug --no-daemon
           gh release download "$ANTERIOR" --pattern '*.apk' --output anterior.apk
           python3 -m venv venv && venv/bin/pip install -q pillow
-          venv/bin/python -c "from PIL import Image; Image.effect_noise((1600, 1200), 60).convert('RGB').save('foto.jpg', quality=80)"
+          venv/bin/python -c "from PIL import Image; Image.linear_gradient('L').resize((1600, 1200)).convert('RGB').save('foto.jpg', quality=80)"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
