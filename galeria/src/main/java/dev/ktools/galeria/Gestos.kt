@@ -17,7 +17,6 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -99,16 +98,13 @@ class ControlDeslizador(private val lista: LazyGridState) {
     }
     val lugar get() = if (arrastrando) elegido else avance
     val indice get() = (elegido * (total - 1)).roundToInt().coerceAtLeast(0)
-
-    /** La animación decide si se ve; solo se puede agarrar mientras se ve. */
-    var visible by mutableStateOf(false)
 }
 
 private val ALTO_ASA = 56.dp
 
 /**
  * Va en el contenedor, que no se mueve, y no en el asa: medir el dedo sobre algo que se desplaza con él da saltos.
- * Atiende el toque antes que la cuadrícula y solo si cae sobre el asa.
+ * Solo actúa si el toque empieza sobre el asa y luego se arrastra: un toque simple sigue abriendo la foto de abajo.
  */
 fun Modifier.asirDeslizador(control: ControlDeslizador, alMover: (Int) -> Unit) = pointerInput(control) {
     awaitEachGesture {
@@ -116,21 +112,29 @@ fun Modifier.asirDeslizador(control: ControlDeslizador, alMover: (Int) -> Unit) 
         val recorrido = (size.height - ALTO_ASA.toPx()).coerceAtLeast(1f)
         val arriba = control.lugar * recorrido
         val margen = 10.dp.toPx()
-        val encima = control.visible && toque.position.x > size.width - 44.dp.toPx() &&
+        val encima = control.largo && toque.position.x > size.width - 44.dp.toPx() &&
             toque.position.y in (arriba - margen)..(arriba + ALTO_ASA.toPx() + margen)
         if (!encima) return@awaitEachGesture
         val agarre = toque.position.y - arriba
-        toque.consume()
-        control.elegido = control.lugar
-        control.arrastrando = true
         try {
-            do {
+            while (true) {
                 val evento = awaitPointerEvent(PointerEventPass.Initial)
-                evento.changes.forEach { it.consume() }
                 val dedo = evento.changes.firstOrNull { it.id == toque.id } ?: break
+                if (!control.arrastrando) {
+                    val paso = dedo.position - toque.position
+                    // Menos de lo que necesita la cuadrícula para empezar a moverse, así el asa gana.
+                    if (abs(paso.y) < viewConfiguration.touchSlop / 2) {
+                        if (!dedo.pressed) break
+                        continue
+                    }
+                    control.elegido = control.lugar
+                    control.arrastrando = true
+                }
+                evento.changes.forEach { it.consume() }
                 control.elegido = ((dedo.position.y - agarre) / recorrido).coerceIn(0f, 1f)
                 alMover(control.indice)
-            } while (dedo.pressed)
+                if (!dedo.pressed) break
+            }
         } finally {
             control.arrastrando = false
         }
@@ -146,14 +150,12 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
     var alto by remember { mutableIntStateOf(0) }
     val activo = control.largo && (control.arrastrando || moviendose)
     val opacidad by animateFloatAsState(
-        if (activo) 1f else 0f, if (activo) tween(120) else tween(500, delayMillis = 1800), label = "asa",
+        if (activo) 1f else 0.4f, if (activo) tween(120) else tween(500, delayMillis = 1200), label = "asa",
     )
-    val seVe = opacidad > 0.05f
-    LaunchedEffect(seVe) { control.visible = seVe }
     val formato = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
 
     Box(Modifier.fillMaxSize().onSizeChanged { alto = it.height }) {
-        if (!seVe) return@Box
+        if (!control.largo) return@Box
         val y = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
         if (control.arrastrando) {
             dias.lastOrNull { it.first <= control.indice }?.let { (_, dia) ->
