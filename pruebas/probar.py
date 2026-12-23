@@ -507,6 +507,8 @@ def entrar():
         if buscar("Albums|Álbumes", 3): return True
         print("  aún no:", sh("dumpsys window | grep mCurrentFocus").strip(), [n.get("text") for n in nodos() if n.get("text")][:8], flush=True)
         sh("wm dismiss-keyguard"); tocar("Unlock|Desbloquear", espera=1); pin()
+        # Al forzar el cierre, Android 10 deja en su lugar la pantalla del PIN anterior, que al aceptarse lleva al inicio.
+        sh(f"am start -n {APP}/.MainActivity"); time.sleep(2)
     return bool(buscar("Albums|Álbumes", 3))
 
 
