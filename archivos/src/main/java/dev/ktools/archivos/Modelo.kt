@@ -7,6 +7,7 @@ import java.text.Normalizer
 data class Entrada(val ruta: String, val esCarpeta: Boolean, val tamano: Long, val fecha: Long) {
     val archivo: File get() = File(ruta)
     val nombre: String get() = ruta.substringAfterLast('/')
+    val sinExtension: String get() = nombre.lastIndexOf('.').let { if (esCarpeta || it <= 0) nombre else nombre.substring(0, it) }
     val oculta: Boolean get() = nombre.startsWith(".")
     val tipo: Tipo get() = if (esCarpeta) Tipo.CARPETA else Tipo.de(nombre)
 
@@ -53,7 +54,10 @@ enum class Orden { NOMBRE, FECHA, TAMANO, TIPO }
 
 /** Las carpetas van primero. [tamanos] trae lo que ocupa cada carpeta, si ya se calculó. */
 fun ordenar(lista: List<Entrada>, orden: Orden, alReves: Boolean, tamanos: Map<String, Long> = emptyMap()): List<Entrada> {
-    val porNombre = Comparator<Entrada> { a, b -> compararNombres(a.nombre, b.nombre) }
+    val porNombre = Comparator<Entrada> { a, b ->
+        // Sin la extensión primero: así "nota.txt" queda antes que "nota (2).txt".
+        compararNombres(a.sinExtension, b.sinExtension).let { if (it != 0) it else compararNombres(a.nombre, b.nombre) }
+    }
     // Lo más útil arriba: lo más nuevo y lo más grande.
     val base = when (orden) {
         Orden.NOMBRE -> porNombre

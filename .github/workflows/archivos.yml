@@ -50,6 +50,9 @@ jobs:
           (cd apk && sha256sum ktools-archivos.apk | tee SHA256.txt; ls -l)
       - uses: actions/upload-artifact@v4
         with: { name: ktools-archivos-apk, path: apk }
+      - name: APK suelto, para descargarlo directamente en el teléfono
+        uses: actions/upload-artifact@v7
+        with: { path: apk/ktools-archivos.apk, archive: false, retention-days: 90 }
   probar:
     needs: apk
     runs-on: ubuntu-latest

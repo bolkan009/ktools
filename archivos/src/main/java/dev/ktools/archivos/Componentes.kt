@@ -99,7 +99,7 @@ fun DibujoPuntos(cual: String, modifier: Modifier = Modifier, color: Color = Mat
 @Composable
 fun MedidorPuntos(ocupado: Float, modifier: Modifier = Modifier) {
     val lleno = MaterialTheme.colorScheme.onSurface
-    val vacio = MaterialTheme.colorScheme.outlineVariant
+    val vacio = MaterialTheme.colorScheme.outline.copy(alpha = .35f)
     val acento = MaterialTheme.colorScheme.secondary
     Canvas(modifier.fillMaxWidth().aspectRatio(COLUMNAS_MEDIDOR / FILAS_MEDIDOR.toFloat())) {
         val paso = size.width / COLUMNAS_MEDIDOR

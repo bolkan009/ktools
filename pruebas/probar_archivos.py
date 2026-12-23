@@ -79,8 +79,15 @@ def esperar(condicion, segundos=15):
 
 
 def escribir(texto):
-    sh("input keycombination 113 29" if API >= 31 else "input keyevent 123"); time.sleep(.3)
+    sh("input keycombination 113 29" if API >= 33 else "input keyevent 123 " + "67 " * 40); time.sleep(.3)
     sh(f"input text '{texto}'"); time.sleep(.8)
+
+
+def rellenar(cual, texto):
+    """Se busca cada campo justo antes de tocarlo: al salir el teclado, todo se mueve."""
+    c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
+    if len(c) > cual:
+        x, y = centro(c[cual]); sh(f"input tap {x} {y}"); time.sleep(1.2); sh(f"input text {texto}"); time.sleep(.8)
 
 
 def atras(): sh("input keyevent 4"); time.sleep(1)
@@ -191,15 +198,13 @@ ir(["Download"]); tocar(r"malicioso\.zip"); tocar("Extraer todo"); time.sleep(3)
 anotar("ZIP malicioso rechazado", not hay("escapado.txt") and not hay("Download/malicioso")); foto("14-malicioso", 0)
 
 ir(["Download"]); mantener(r"Contrato\.docx"); tocar("Más opciones"); tocar("Cifrar")
-c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
-for n in c[:2]: x, y = centro(n); sh(f"input tap {x} {y}"); time.sleep(.6); sh("input text clave1234"); time.sleep(.6)
+rellenar(0, "clave1234"); rellenar(1, "clave1234")
 foto("15-cifrar"); tocar("Cifrar", -1)
 if not esperar(lambda: hay("Download/Contrato.docx.ktc"), 25): atras(); tocar("Cifrar", -1, 3)
 anotar("cifrar conserva el original", esperar(lambda: hay("Download/Contrato.docx.ktc")) and hay("Download/Contrato.docx"))
 original = sh(f"sha256sum {SD}/Download/Contrato.docx").split()[0]
 ir(["Download"]); tocar(r"Contrato\.docx\.ktc")
-c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
-if c: x, y = centro(c[0]); sh(f"input tap {x} {y}"); time.sleep(.6); sh("input text clave1234"); time.sleep(.6)
+rellenar(0, "clave1234")
 tocar("Descifrar", -1)
 anotar("descifrar devuelve lo mismo", esperar(lambda: hay("Download/Contrato (2).docx"), 25) and sh(f"sha256sum '{SD}/Download/Contrato (2).docx'").split()[0] == original)
 

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -125,6 +126,9 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
     }
 }
 
+/** Tocar fuera sin querer no debe borrar lo que se estaba escribiendo. */
+private val SIN_CIERRE_ACCIDENTAL = DialogProperties(dismissOnClickOutside = false)
+
 /** Pide un nombre y solo se cierra si sirvió. */
 @Composable
 private fun DialogoNombre(
@@ -151,6 +155,7 @@ private fun DialogoNombre(
     }
     AlertDialog(
         onDismissRequest = alCerrar,
+        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(titulo)) },
         text = {
             OutlinedTextField(
@@ -173,6 +178,7 @@ private fun DialogoClave(vm: ArchivosViewModel, h: Hoja.Clave, alCerrar: () -> U
     val sirve = clave.isNotEmpty() && !corta && (!h.cifrar || clave == otra)
     AlertDialog(
         onDismissRequest = alCerrar,
+        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(if (h.cifrar) R.string.cifrar else R.string.descifrar)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

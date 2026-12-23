@@ -29,6 +29,11 @@ class ListasTest {
         assertEquals(listOf("z", "b.txt", "a.txt"), ordenar(e, Orden.FECHA, true).map { it.nombre })
     }
 
+    @Test fun laCopiaNumeradaVaDespues() {
+        val e = listOf("nota (2).txt", "nota.txt").map { Entrada("/$it", false, 0, 0) }
+        assertEquals(listOf("nota.txt", "nota (2).txt"), ordenar(e, Orden.NOMBRE, false).map { it.nombre })
+    }
+
     @Test fun consultas() {
         assertTrue(Consulta("cancion ultima").coincide("Última canción.mp3"))
         assertTrue(Consulta("*.pdf").coincide("Factura.PDF"))
