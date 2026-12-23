@@ -16,7 +16,21 @@ jobs:
           java-version: 17
           cache: gradle
       - name: Pruebas y compilación
-        run: bash ./gradlew :galeria:testDebugUnitTest :galeria:assembleDebug --no-daemon --stacktrace
+        env:
+          FIRMA_BASE64: ${{ secrets.FIRMA_BASE64 }}
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          set -euo pipefail
+          bash ./gradlew :galeria:testDebugUnitTest :galeria:assembleDebug --no-daemon --stacktrace
+          # Con la firma propia, también la versión final para instalar.
+          if [ -n "$FIRMA_BASE64" ] && [ -n "$FIRMA_CLAVE" ]; then
+            export FIRMA_ARCHIVO=$RUNNER_TEMP/f.p12
+            trap 'rm -f "$FIRMA_ARCHIVO"' EXIT
+            base64 -d <<<"$FIRMA_BASE64" > "$FIRMA_ARCHIVO"
+            bash ./gradlew :galeria:assembleRelease --no-daemon
+            cp galeria/build/outputs/apk/release/galeria-release.apk alkoba-galeria.apk
+            "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" verify --print-certs alkoba-galeria.apk
+          fi
       - name: Comprobar que no hay permiso de internet
         run: |
           set -euo pipefail
@@ -30,5 +44,9 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: ktools-galeria-apk
+          name: alkoba-galeria-apk
           path: galeria/build/outputs/apk/debug/galeria-debug.apk
+      - name: APK firmado, para descargarlo directamente en el teléfono
+        if: hashFiles('alkoba-galeria.apk') != ''
+        uses: actions/upload-artifact@v7
+        with: { path: alkoba-galeria.apk, archive: false, retention-days: 90 }

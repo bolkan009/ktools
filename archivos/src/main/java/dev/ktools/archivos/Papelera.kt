@@ -6,12 +6,18 @@ import java.util.UUID
 
 /**
  * Papelera propia, una por memoria, para que tirar algo sea instantáneo y no gaste espacio.
- * Cada cosa va en su carpeta: `.KtoolsPapelera/<id>/info` y `.KtoolsPapelera/<id>/datos/<nombre>`.
+ * Cada cosa va en su carpeta: `.AlkobaPapelera/<id>/info` y `.AlkobaPapelera/<id>/datos/<nombre>`.
  */
 class Papelera(private val raices: () -> List<File>, private val ahora: () -> Long = System::currentTimeMillis) {
     class Tirado(val carpeta: File, val original: File, val fecha: Long, val datos: File)
 
     private fun raizDe(f: File): File? = raices().filter { Motor.esDentro(f, it) }.maxByOrNull { it.path.length }
+
+    /** La papelera de la versión 0.2, cuando la app se llamaba Ktools, pasa a ser esta. */
+    fun heredar() = raices().forEach { raiz ->
+        val vieja = File(raiz, ".KtoolsPapelera")
+        if (vieja.isDirectory) runCatching { Motor.colocar(vieja, File(raiz, NOMBRE)) }
+    }
 
     fun tirar(f: File): Tirado {
         val raiz = raizDe(f) ?: throw ErrorArchivo(Motivo.OTRO)
@@ -76,7 +82,7 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
     }
 
     companion object {
-        const val NOMBRE = ".KtoolsPapelera"
+        const val NOMBRE = ".AlkobaPapelera"
         private const val INFO = "info"
     }
 }

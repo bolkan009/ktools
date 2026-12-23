@@ -4,7 +4,8 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageChops, ImageStat
 
 API, MEDIOS, SALIDA = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-APP = "dev.ktools.galeria"
+APP = "app.alkoba.galeria"
+PANTALLA = f"{APP}/dev.ktools.galeria.MainActivity"
 os.makedirs(SALIDA, exist_ok=True)
 notas, fallos = [], 0
 
@@ -84,7 +85,7 @@ anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
 if API >= 33:
     sh(f"cmd locale set-app-locales {APP} --locales es-MX")
 sh("cmd uimode night yes"); adb("logcat", "-c")
-sh(f"am start -W -n {APP}/.MainActivity"); foto("01-permiso", 4)
+sh(f"am start -W -n {PANTALLA}"); foto("01-permiso", 4)
 anotar("pantalla de permiso", tocar("Allow access|Permitir acceso")); foto("02-dialogo-sistema")
 anotar("aceptar permiso", tocar("Allow all|Allow|Permitir todo|Permitir"))
 if API < 33: tocar("Allow|Permitir", espera=2)
@@ -99,10 +100,10 @@ sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); time.sleep(1.5)
 sh(f"input swipe {int(ancho*.85)} {y} {int(ancho*.1)} {y} 200"); foto("06-siguiente", 3)
 if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
 
-sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+sh(f"am start -n {PANTALLA}"); time.sleep(1)
 for _ in range(4):
     if buscar("Albums|Álbumes", 2): break
-    atras(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+    atras(); sh(f"am start -n {PANTALLA}"); time.sleep(1)
 
 videos = [n for n in buscar(TODO) if (n.get("content-desc") or "").startswith("Video")]
 if videos:
@@ -169,7 +170,7 @@ if r:
         e = Image.open(io.BytesIO(datos)).getexif()
         anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e.get_ifd(0x8825) and not e.get(0x10F) and b"SECRETA" not in datos,
                f"({len(datos)} bytes)")
-    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2); atras()
+    sh(f"am start -n {PANTALLA}"); time.sleep(2); atras()
     if not buscar("Search|Buscar", 2) and not buscar("trasladada", 2): atras()
 tocar("Back|Atrás", espera=3)
 buscar_fotos("VID_001"); r = buscar("Video, .*", 5)
@@ -203,7 +204,7 @@ for texto, patron, extension in (("VID_001", "Video, .*", ".mp4"), ("MOVIDO", FO
             c = Image.open(io.BytesIO(copia))
             anotar("GIF compartido sin comentarios y con movimiento", b"SECRETO" in fuente and b"SECRETO" not in copia and c.n_frames == Image.open(io.BytesIO(fuente)).n_frames)
     else: anotar(f"copia limpia de {extension}", False)
-    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2)
+    sh(f"am start -n {PANTALLA}"); time.sleep(2)
     for _ in range(3):
         if buscar("Settings|Ajustes", 1): break
         atras()
@@ -246,7 +247,7 @@ if r:
     x1, y1 = centro(r[0]); sh(f"input tap {x1} {y1}"); time.sleep(2)
     anotar("marcar favorito", tocar("Add to favorites|Agregar a favoritos") and bool(buscar("Remove from favorites|Quitar de favoritos", 4)))
     foto("33-favorito"); atras()
-    sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3)
+    sh(f"am force-stop {APP}"); sh(f"am start -W -n {PANTALLA}"); time.sleep(3)
     tocar("Albums|Álbumes"); foto("34-album-favoritos", 2)
     anotar("álbum Favoritos tras reabrir", tocar("Favorites|Favoritos") and len(buscar(TODO)) == 1)
     foto("35-favoritos"); atras()
@@ -287,7 +288,7 @@ for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Li
     if tocar(tema, espera=2):
         anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5)
     else: tocar("Back|Atrás")
-sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); foto("32-tema-recordado")
+sh(f"am force-stop {APP}"); sh(f"am start -W -n {PANTALLA}"); time.sleep(3); foto("32-tema-recordado")
 tocar("Settings|Ajustes"); sh(f"input swipe {int(ancho*.1)} {int(alto*.22)} {int(ancho*.95)} {int(alto*.22)} 300"); time.sleep(1)
 anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
 
@@ -296,7 +297,7 @@ def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyeve
 tocar("Settings|Ajustes"); foto("19-ajustes")
 anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()
 tocar("Back|Atrás", espera=5)
-sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {PANTALLA}"); time.sleep(4)
 anotar("al volver no enseña las fotos", not buscar(TODO, 2))
 captura = adb("exec-out", "screencap", "-p", binario=True)
 try:
@@ -309,7 +310,7 @@ if not buscar(TODO, 4):  # el emulador a veces va lento
     tocar("Unlock|Desbloquear", espera=3); pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
 tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Back|Atrás", espera=5)
-sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {PANTALLA}"); time.sleep(4)
 anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")
 sh("cmd uimode night no"); foto("20-claro", 4)
@@ -317,7 +318,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     adb("uninstall", APP); anotar("instalar versión final", "Success" in adb("install", os.environ["APK_FINAL"]))
     for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
         sh(f"pm grant {APP} android.permission.{p}")
-    sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
+    sh(f"am start -W -n {PANTALLA}"); time.sleep(4)
     anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
     anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
 errores = adb("logcat", "-d", "-b", "crash")

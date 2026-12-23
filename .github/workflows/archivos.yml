@@ -32,27 +32,27 @@ jobs:
           else
             # Sin los secretos de firma: una desechable. Para actualizar habrá que desinstalar antes.
             export FIRMA_CLAVE=$(openssl rand -hex 16)
-            keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Ktools prueba"
+            keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Alkoba prueba"
             echo desechable > apk/firma.txt
           fi
           bash ./gradlew :archivos:testDebugUnitTest :archivos:assembleRelease --no-daemon --stacktrace
-          cp archivos/build/outputs/apk/release/archivos-release.apk apk/ktools-archivos.apk
+          cp archivos/build/outputs/apk/release/archivos-release.apk apk/alkoba-archivos.apk
       - name: Comprobar firma y que no hay permiso de internet
         run: |
           set -euo pipefail
           t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$t/apksigner" verify --print-certs apk/ktools-archivos.apk
-          permisos=$("$t/aapt2" dump permissions apk/ktools-archivos.apk)
+          "$t/apksigner" verify --print-certs apk/alkoba-archivos.apk
+          permisos=$("$t/aapt2" dump permissions apk/alkoba-archivos.apk)
           echo "$permisos" | tee apk/permisos.txt
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$permisos"; then
             echo "::error::El APK pide acceso a la red"; exit 1
           fi
-          (cd apk && sha256sum ktools-archivos.apk | tee SHA256.txt; ls -l)
+          (cd apk && sha256sum alkoba-archivos.apk | tee SHA256.txt; ls -l)
       - uses: actions/upload-artifact@v4
-        with: { name: ktools-archivos-apk, path: apk }
+        with: { name: alkoba-archivos-apk, path: apk }
       - name: APK suelto, para descargarlo directamente en el teléfono
         uses: actions/upload-artifact@v7
-        with: { path: apk/ktools-archivos.apk, archive: false, retention-days: 90 }
+        with: { path: apk/alkoba-archivos.apk, archive: false, retention-days: 90 }
   probar:
     needs: apk
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { name: ktools-archivos-apk, path: apk }
+        with: { name: alkoba-archivos-apk, path: apk }
       - name: Acelerar el emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -76,7 +76,7 @@ jobs:
       - run: python3 -m venv venv && venv/bin/pip install -q pillow
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          APK: apk/ktools-archivos.apk
+          APK: apk/alkoba-archivos.apk
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}

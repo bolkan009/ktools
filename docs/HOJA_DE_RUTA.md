@@ -10,7 +10,7 @@
 - [ ] 1.0 Firma propia, compilaciones reproducibles y F-Droid
 - [ ] Después: búsqueda por contenido con IA local y opcional
 
-## La serie Ktools
+## La serie Alkoba
 
 Galería → Notas → Archivos → Calculadora y grabadora → Cámara. Todas comparten el módulo `core`.
 

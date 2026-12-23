@@ -120,7 +120,7 @@ object Edicion2Bitmap {
         foto.recycle()
         val png = medio.mime == "image/png"
         val nombre = medio.nombre.substringBeforeLast('.') + "_editada" + if (png) ".png" else ".jpg"
-        val destino = Organizar.carpeta(medio) ?: "Pictures/Ktools/"
+        val destino = Organizar.carpeta(medio) ?: "Pictures/Alkoba/"
         if (png) {
             Organizar.crear(contexto, nombre, "image/png", destino) { if (!lista.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException() }
         } else {

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="marca" translatable="false">Alkoba</string>
+    <string name="nombre_completo">Alkoba Galería</string>
     <string name="app_name">Galería</string>
     <string name="fotos">Fotos</string>
     <string name="albumes">Álbumes</string>
@@ -44,7 +46,7 @@
     <string name="bloqueada">Galería bloqueada</string>
     <string name="desbloquear">Desbloquear</string>
     <string name="desbloquear_titulo">Confirma que eres tú</string>
-    <string name="acerca">Ktools Galería. Software libre (GPLv3), sin permiso de internet ni telemetría.</string>
+    <string name="acerca">Alkoba Galería. No eres el producto. Software libre (GPLv3), sin permiso de internet ni telemetría.</string>
     <string name="que_revela">Qué revela este archivo</string>
     <string name="ubicacion">Ubicación</string>
     <string name="ubicacion_no">No contiene</string>

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="marca" translatable="false">Alkoba</string>
+    <string name="nombre_completo">Alkoba Archivos</string>
     <string name="app_name">Archivos</string>
     <string name="permiso_titulo">Tus archivos se quedan en tu teléfono</string>
     <string name="permiso_texto">Para ordenar tus carpetas, Android pide que actives «Acceso a todos los archivos» en la pantalla que se abre ahora. Esta app no tiene permiso de internet, así que no puede enviar nada a ningún lado.</string>
@@ -174,7 +176,7 @@
     <string name="bloqueada">Está bloqueada</string>
     <string name="desbloquear">Desbloquear</string>
     <string name="desbloquear_titulo">Desbloquea Archivos</string>
-    <string name="acerca">Ktools Archivos. Software libre (GPLv3), sin permiso de internet ni telemetría.</string>
+    <string name="acerca">Alkoba Archivos. No eres el producto. Software libre (GPLv3), sin permiso de internet ni telemetría.</string>
     <string name="abrir">Abrir</string>
     <string name="cifradas">Carpetas cifradas</string>
     <string name="nueva_cifrada">Nueva carpeta cifrada</string>

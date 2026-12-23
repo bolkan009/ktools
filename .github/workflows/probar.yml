@@ -2,8 +2,8 @@ name: Probar en Android virtual
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
+    branches: [main, archivos]
+    paths: ['galeria/**', 'core/**', 'pruebas/probar.py', 'pruebas/crear_medios.py', '.github/workflows/probar.yml']
 permissions:
   contents: read
 concurrency:

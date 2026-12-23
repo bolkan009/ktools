@@ -23,11 +23,11 @@ android {
     compileSdk = 35
     defaultConfig {
         // Provisional: cámbialo antes de publicar, después ya no se puede.
-        applicationId = "dev.ktools.archivos"
+        applicationId = "app.alkoba.archivos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {

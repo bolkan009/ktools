@@ -121,7 +121,7 @@ private fun PantallaPermiso(alPedir: () -> Unit) = Column(
     Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
 ) {
-    TituloPuntos(stringResource(R.string.app_name), tamano = 40.sp)
+    TituloPuntos(stringResource(R.string.marca), tamano = 40.sp)
     Text(stringResource(R.string.permiso_titulo), style = MaterialTheme.typography.titleLarge)
     Text(
         stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.permiso_texto else R.string.permiso_texto_viejo),

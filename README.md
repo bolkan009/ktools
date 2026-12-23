@@ -1,4 +1,6 @@
-# Ktools
+# Alkoba
+
+**No eres el producto.** *Antes, Ktools.*
 
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
 abierto. Ya están la **Galería** y **Archivos**.
@@ -69,7 +71,7 @@ huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, qu
 
 ## Probar
 
-En [Actions](../../actions/workflows/compilar.yml), abre la última ejecución correcta y descarga `ktools-galeria-apk`
+En [Actions](../../actions/workflows/compilar.yml), abre la última ejecución correcta y descarga `alkoba-galeria-apk`
 (hay que iniciar sesión en GitHub). Es un APK de prueba: cada compilación lleva una firma distinta, así que hay que
 desinstalar la anterior. Tus fotos no se borran.
 

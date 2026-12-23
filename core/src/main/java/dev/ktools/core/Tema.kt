@@ -177,7 +177,7 @@ private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
     )
 }
 
-/** Tema compartido por todas las apps de Ktools. */
+/** Tema compartido por todas las apps de Alkoba. */
 @Composable
 fun KtoolsTema(esquema: ColorScheme, titulosDePuntos: Boolean, contenido: @Composable () -> Unit) {
     CompositionLocalProvider(TitulosDePuntos provides titulosDePuntos) {

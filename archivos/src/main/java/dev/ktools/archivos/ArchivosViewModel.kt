@@ -119,7 +119,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             volumenes = withContext(Dispatchers.IO) { Volumen.todos(app) }
             if (!caducada) {
                 caducada = true
-                withContext(Dispatchers.IO) { papelera.caducar(ajustes.diasPapelera) }
+                withContext(Dispatchers.IO) { papelera.heredar(); papelera.caducar(ajustes.diasPapelera) }
             }
             // Si se quitó la tarjeta SD, no se queda una pestaña señalando a la nada.
             paneles.forEach { p ->

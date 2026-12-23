@@ -197,7 +197,7 @@ class BovedaViewModel(app: Application) : AndroidViewModel(app) {
         c.abrir(g.uri, "r").use { fd ->
             val lector = Cifrado.Lector(FileInputStream(fd.fileDescriptor).channel, clave)
             var huella = ByteArray(0)
-            val nuevo = Organizar.crear(app, g.ficha.nombre, g.ficha.mime, "Pictures/Ktools/") { huella = lector.copiar(it) }
+            val nuevo = Organizar.crear(app, g.ficha.nombre, g.ficha.mime, "Pictures/Alkoba/") { huella = lector.copiar(it) }
             val suma = MessageDigest.getInstance("SHA-256")
             app.contentResolver.openInputStream(nuevo)!!.use { e ->
                 val b = ByteArray(256 * 1024)

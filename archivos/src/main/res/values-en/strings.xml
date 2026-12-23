@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="nombre_completo">Alkoba Files</string>
     <string name="app_name">Files</string>
     <string name="permiso_titulo">Your files stay on your phone</string>
     <string name="permiso_texto">To manage your folders, Android asks you to turn on “All files access” on the screen that opens next. This app has no internet permission, so it can’t send anything anywhere.</string>
@@ -174,7 +175,7 @@
     <string name="bloqueada">It’s locked</string>
     <string name="desbloquear">Unlock</string>
     <string name="desbloquear_titulo">Unlock Files</string>
-    <string name="acerca">Ktools Files. Free software (GPLv3), with no internet permission and no telemetry.</string>
+    <string name="acerca">Alkoba Files. You are not the product. Free software (GPLv3), with no internet permission and no telemetry.</string>
     <string name="abrir">Open</string>
     <string name="cifradas">Encrypted folders</string>
     <string name="nueva_cifrada">New encrypted folder</string>
