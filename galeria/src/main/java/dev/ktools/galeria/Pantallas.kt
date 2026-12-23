@@ -56,10 +56,12 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ktools.core.TituloPuntos
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -287,7 +290,12 @@ private fun CuadriculaFotos(
         porDia.map { (dia, lista) -> (indice to dia).also { indice += lista.size + 1 } }
     }
     val ancho = LocalConfiguration.current.screenWidthDp
-    Box(Modifier.fillMaxSize().pellizcar(alPellizcar)) {
+    val alcance = rememberCoroutineScope()
+    val control = remember(posicion) { ControlDeslizador(posicion) }
+    val total = extra + medios.size + porDia.size
+    SideEffect { control.total = total }
+    val saltar: (Int) -> Unit = { indice -> alcance.launch { posicion.scrollToItem(indice) } }
+    Box(Modifier.fillMaxSize().asirDeslizador(control, saltar).pellizcar(alPellizcar)) {
         LazyVerticalGrid(
             // En horizontal y en tabletas caben más con el mismo tamaño.
             columns = GridCells.Fixed((columnas * ancho / 400f).roundToInt().coerceAtLeast(columnas)),
@@ -360,7 +368,7 @@ private fun CuadriculaFotos(
                 }
             }
         }
-        Deslizador(posicion, inicios, extra + medios.size + porDia.size)
+        Deslizador(control, posicion.isScrollInProgress, inicios)
     }
 }
 

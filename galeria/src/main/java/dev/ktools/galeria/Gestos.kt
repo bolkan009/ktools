@@ -3,12 +3,9 @@ package dev.ktools.galeria
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -20,14 +17,13 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,11 +37,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** Avisa con -1 al separar dos dedos (fotos más grandes) y con +1 al juntarlos. */
 fun Modifier.pellizcar(alCambiar: (Int) -> Unit) = pointerInput(Unit) {
@@ -91,38 +86,77 @@ fun Modifier.arrastrarAbajo(alMover: (Float) -> Unit, alSoltar: () -> Unit) = po
     }
 }
 
-/** Asa lateral para recorrer años de fotos de un tirón, con el mes a la vista. */
-@Composable
-fun Deslizador(estado: LazyGridState, dias: List<Pair<Int, LocalDate>>, total: Int) {
-    val alcance = rememberCoroutineScope()
-    val asa = with(LocalDensity.current) { 56.dp.toPx() }
-    val separacion = with(LocalDensity.current) { 52.dp.roundToPx() }
-    var alto by remember { mutableIntStateOf(0) }
-    var arrastrando by remember { mutableStateOf(false) }
-    var elegido by remember { mutableFloatStateOf(0f) }
-    val totalActual by rememberUpdatedState(total)
-    val largo by remember(estado) {
-        derivedStateOf { totalActual > estado.layoutInfo.visibleItemsInfo.size * 1.5f && totalActual > 20 }
+/** Estado del asa lateral que recorre años de fotos de un tirón. */
+class ControlDeslizador(private val lista: LazyGridState) {
+    var total by mutableIntStateOf(0)
+    var arrastrando by mutableStateOf(false)
+    var elegido by mutableFloatStateOf(0f)
+
+    private val visibles get() = lista.layoutInfo.visibleItemsInfo.size
+    val largo by derivedStateOf { total > 20 && total > visibles * 1.5f }
+    private val avance by derivedStateOf {
+        (lista.firstVisibleItemIndex.toFloat() / (total - visibles).coerceAtLeast(1)).coerceIn(0f, 1f)
     }
-    val avance by remember(estado) {
-        derivedStateOf {
-            val ultimos = (totalActual - estado.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
-            (estado.firstVisibleItemIndex.toFloat() / ultimos).coerceIn(0f, 1f)
+    val lugar get() = if (arrastrando) elegido else avance
+    val indice get() = (elegido * (total - 1)).roundToInt().coerceAtLeast(0)
+
+    /** La animación decide si se ve; solo se puede agarrar mientras se ve. */
+    var visible by mutableStateOf(false)
+}
+
+private val ALTO_ASA = 56.dp
+
+/**
+ * Va en el contenedor, que no se mueve, y no en el asa: medir el dedo sobre algo que se desplaza con él da saltos.
+ * Atiende el toque antes que la cuadrícula y solo si cae sobre el asa.
+ */
+fun Modifier.asirDeslizador(control: ControlDeslizador, alMover: (Int) -> Unit) = pointerInput(control) {
+    awaitEachGesture {
+        val toque = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val recorrido = (size.height - ALTO_ASA.toPx()).coerceAtLeast(1f)
+        val arriba = control.lugar * recorrido
+        val margen = 10.dp.toPx()
+        val encima = control.visible && toque.position.x > size.width - 44.dp.toPx() &&
+            toque.position.y in (arriba - margen)..(arriba + ALTO_ASA.toPx() + margen)
+        if (!encima) return@awaitEachGesture
+        val agarre = toque.position.y - arriba
+        toque.consume()
+        control.elegido = control.lugar
+        control.arrastrando = true
+        try {
+            do {
+                val evento = awaitPointerEvent(PointerEventPass.Initial)
+                evento.changes.forEach { it.consume() }
+                val dedo = evento.changes.firstOrNull { it.id == toque.id } ?: break
+                control.elegido = ((dedo.position.y - agarre) / recorrido).coerceIn(0f, 1f)
+                alMover(control.indice)
+            } while (dedo.pressed)
+        } finally {
+            control.arrastrando = false
         }
     }
-    val activo = largo && (arrastrando || estado.isScrollInProgress)
+}
+
+/** Dibuja el asa y, al arrastrarla, el mes por el que va. */
+@Composable
+fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<Int, LocalDate>>) {
+    val densidad = LocalDensity.current
+    val asa = with(densidad) { ALTO_ASA.toPx() }
+    val separacion = with(densidad) { 52.dp.roundToPx() }
+    var alto by remember { mutableIntStateOf(0) }
+    val activo = control.largo && (control.arrastrando || moviendose)
     val opacidad by animateFloatAsState(
         if (activo) 1f else 0f, if (activo) tween(120) else tween(500, delayMillis = 1000), label = "asa",
     )
+    val seVe = opacidad > 0.05f
+    LaunchedEffect(seVe) { control.visible = seVe }
     val formato = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
 
     Box(Modifier.fillMaxSize().onSizeChanged { alto = it.height }) {
-        if (opacidad < 0.02f) return@Box
-        val recorrido = (alto - asa).coerceAtLeast(1f)
-        val y = ((if (arrastrando) elegido else avance) * recorrido).roundToInt()
-        if (arrastrando) {
-            val indice = (elegido * (total - 1)).roundToInt()
-            dias.lastOrNull { it.first <= indice }?.let { (_, dia) ->
+        if (!seVe) return@Box
+        val y = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
+        if (control.arrastrando) {
+            dias.lastOrNull { it.first <= control.indice }?.let { (_, dia) ->
                 Text(
                     dia.format(formato),
                     Modifier.align(Alignment.TopEnd).offset { IntOffset(-separacion, y + 8.dp.roundToPx()) }
@@ -134,20 +168,8 @@ fun Deslizador(estado: LazyGridState, dias: List<Pair<Int, LocalDate>>, total: I
             }
         }
         Box(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y) }.size(36.dp, 56.dp).systemGestureExclusion()
-                .draggable(
-                    rememberDraggableState { paso ->
-                        elegido = (elegido + paso / recorrido).coerceIn(0f, 1f)
-                        alcance.launch { estado.scrollToItem((elegido * (total - 1)).roundToInt()) }
-                    },
-                    Orientation.Vertical,
-                    startDragImmediately = true,
-                    onDragStarted = {
-                        elegido = avance
-                        arrastrando = true
-                    },
-                    onDragStopped = { arrastrando = false },
-                )
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y) }.size(36.dp, ALTO_ASA)
+                .systemGestureExclusion() // que el borde no se confunda con el gesto "atrás"
                 .graphicsLayer { alpha = opacidad },
             contentAlignment = Alignment.Center,
         ) {
