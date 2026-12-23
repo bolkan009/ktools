@@ -236,11 +236,13 @@ antes_n = len(buscar(TODO))
 tocar("Settings|Ajustes"); foto("27-apariencia"); tocar("5"); tocar("Back|Atrás")
 foto("28-cinco-por-fila"); n = len(buscar(TODO)); anotar("más fotos por fila", n > antes_n, f"({antes_n} -> {n})")
 tocar("Settings|Ajustes"); tocar("3"); tocar("Back|Atrás")
+for _ in range(3): sh(f"input swipe {ancho//2} {int(alto*.3)} {ancho//2} {int(alto*.8)} 100")  # al principio
+time.sleep(2)
 asa_y = .17 if API >= 35 else .145
-sh(f"input swipe {ancho//2} {alto//2} {ancho//2} {alto//2 - 300} 150; input swipe {ancho - 25} {int(alto*asa_y)} {ancho - 25} {int(alto*.6)} 2500 & sleep 1.8; screencap -p /data/local/tmp/d.png")
+sh(f"input swipe {ancho//2} {alto//2} {ancho//2} {alto//2 + 300} 150; input swipe {ancho - 25} {int(alto*asa_y)} {ancho - 25} {int(alto*.6)} 2500 & sleep 1.8; screencap -p /data/local/tmp/d.png")
 open(f"{SALIDA}/29-deslizador.png", "wb").write(adb("exec-out", "cat", "/data/local/tmp/d.png", binario=True))
 time.sleep(2)
-anotar("el asa lleva a fechas antiguas", not buscar("Today|Hoy", 2))
+anotar("el asa lleva a fechas antiguas", not buscar("Today|Hoy|Yesterday|Ayer", 2) and bool(buscar(".*2021.*|.*2022.*", 2)))
 for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Light|Claro"), ("Sand|Arena", "Light|Claro"),
                    ("Lilac|Lila", "Dark|Oscuro"), ("Cherry|Cerezo", "Light|Claro"), ("From phone|Del teléfono", "Dark|Oscuro")):
     nombre = tema.split("|")[1].split()[-1].lower()
