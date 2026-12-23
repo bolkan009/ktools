@@ -73,6 +73,7 @@ FOTO, TODO = r"(Photo|Foto), .*", r"(Photo|Foto|Video), .*"
 ancho, alto = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
 sh("svc power stayon true; input keyevent 82")
+sh("settings put secure immersive_mode_confirmations confirmed")  # el aviso de pantalla completa tapa la app
 sh("settings put global hide_error_dialogs 1")  # avisos de otras apps del emulador
 tocar("Wait", espera=3)
 
@@ -294,6 +295,8 @@ anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Auto
 # ---- Funciones de la 0.8
 def abrir_archivo(nombre, patron=FOTO):
     buscar_fotos(nombre); r = buscar(patron, 8)
+    if not r:  # un emulador lento puede perder letras al escribir: segundo intento, con captura del primero
+        foto(f"no-encontrada-{nombre}", 0); al_inicio(); buscar_fotos(nombre); r = buscar(patron, 8)
     if not r: return False
     cx, cy = centro(r[0]); sh(f"input tap {cx} {cy}"); time.sleep(2)
     return True
@@ -406,7 +409,8 @@ if m:
     sh(f"am start -a android.intent.action.VIEW -t image/jpeg -d content://media/external/images/media/{m.group(1)} -n {APP}/.VerActivity"); time.sleep(4); foto("55-abrir-desde-otra")
     anotar("abre fotos de otras apps, sin acceso a la galería", bool(buscar("Share|Compartir", 5)) and not buscar("Delete|Borrar", 1)); atras()
 sh(f"am start -a android.intent.action.GET_CONTENT -t 'image/*' -n {APP}/.ElegirActivity"); time.sleep(4); foto("56-elegir")
-anotar("sirve para elegir", bool(buscar("Choose|Elige", 5)) and tocar(FOTO)); time.sleep(3)
+anotar("sirve para elegir", bool(buscar("Choose|Elige", 5)))
+buscar_fotos("IMG_004"); tocar(FOTO); time.sleep(3)  # por nombre: la primera de la lista puede ser la dañada, que no se entrega
 anotar("entrega una copia limpia", len(compartidas()) == 1, str(compartidas()))
 al_inicio()
 
