@@ -79,7 +79,7 @@ def esperar(condicion, segundos=15):
 
 
 def escribir(texto):
-    sh("input keycombination 113 29" if API >= 33 else "input keyevent 123 " + "67 " * 40); time.sleep(.3)
+    """La app deja marcado el nombre sin la extensión, así que basta con teclear encima."""
     sh(f"input text '{texto}'"); time.sleep(.8)
 
 
@@ -170,9 +170,9 @@ anotar("reemplazar manda lo viejo a la papelera", esperar(lambda: "pan" in leer(
 ir(["Documents"]); mantener("Trabajo"); tocar("Mover"); tocar("Destino"); tocar("Mover aquí")
 anotar("mover carpeta", esperar(lambda: hay("Documents/Destino/Trabajo/informe 10.txt")) and not hay("Documents/Trabajo"))
 
-ir(["Documents"]); mantener("notas.txt"); tocar("Renombrar"); escribir("Compra.txt"); tocar("Renombrar", -1)
+ir(["Documents"]); mantener("notas.txt"); tocar("Renombrar"); escribir("Compra"); tocar("Renombrar", -1)
 anotar("renombrar", esperar(lambda: hay("Documents/Compra.txt")) and not hay("Documents/notas.txt"))
-mantener(r"Compra\.txt"); tocar("Renombrar"); escribir("COMPRA.txt"); tocar("Renombrar", -1)
+mantener(r"Compra\.txt"); tocar("Renombrar"); escribir("COMPRA"); tocar("Renombrar", -1)
 anotar("cambiar solo mayúsculas no pierde el archivo", esperar(lambda: "COMPRA.txt" in sh(f"ls {SD}/Documents")) and "pan" in leer("Documents/COMPRA.txt"))
 
 mantener(r"COMPRA\.txt"); tocar("Mover a la papelera")
