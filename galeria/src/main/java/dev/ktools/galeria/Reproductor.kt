@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 
 /** Reproductor hecho solo con MediaPlayer de Android. */
 @Composable
-fun Reproductor(medio: Medio, alFallar: () -> Unit) {
+fun Reproductor(clave: Any, preparar: (MediaPlayer) -> Unit, alFallar: () -> Unit) {
     val contexto = LocalContext.current
     val jugador = remember { MediaPlayer() }
     var listo by remember { mutableStateOf(false) }
@@ -85,7 +85,7 @@ fun Reproductor(medio: Medio, alFallar: () -> Unit) {
         sonando = true
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(clave) {
         jugador.setAudioAttributes(atributos)
         jugador.setOnVideoSizeChangedListener { _, ancho, alto -> if (ancho > 0 && alto > 0) proporcion = ancho.toFloat() / alto }
         jugador.setOnPreparedListener {
@@ -102,7 +102,7 @@ fun Reproductor(medio: Medio, alFallar: () -> Unit) {
             true
         }
         try {
-            withContext(Dispatchers.IO) { jugador.setDataSource(contexto, medio.uri) }
+            withContext(Dispatchers.IO) { preparar(jugador) }
             jugador.prepareAsync()
         } catch (e: CancellationException) {
             throw e

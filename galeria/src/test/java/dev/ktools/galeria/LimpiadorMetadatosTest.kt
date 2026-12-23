@@ -41,4 +41,13 @@ class LimpiadorMetadatosTest {
     fun unArchivoCortadoFallaEnVezDeCompartirse() {
         limpiar(b(0xFF, 0xD8) + tabla + pixeles)
     }
+
+    @Test fun laCopiaEditadaConservaSoloLaFecha() {
+        val salida = ByteArrayOutputStream()
+        LimpiadorMetadatos.limpiarJpeg(ByteArrayInputStream(b(0xFF, 0xD8) + tabla + pixeles + fin), salida, 1, "2021:07:15 18:30:00")
+        val e = LectorExif.leer(ByteArrayInputStream(salida.toByteArray()))!!
+        assertEquals("2021:07:15 18:30:00", e.fecha)
+        assertEquals(null, e.lugar)
+        assertFalse(e.lugarIlegible)
+    }
 }

@@ -66,9 +66,9 @@ object Fechas {
 }
 
 object Exif {
-    /** Usa el lector propio y, solo para formatos como HEIC, el de Android. Null si no se pudo abrir. */
+    /** Usa el lector propio y, solo para formatos raros, el de Android. Null si no se pudo abrir. */
     fun leer(abrir: () -> InputStream?): DatosExif? = try {
-        abrir()?.buffered()?.use { LectorExif.leer(it) } ?: abrir()?.use {
+        abrir()?.buffered()?.use { LectorExif.leer(it) } ?: LectorExif.leerHeif(abrir) ?: abrir()?.use {
             val e = ExifInterface(it)
             val punto = FloatArray(2)
             val hay = e.getLatLong(punto)
@@ -88,18 +88,20 @@ object Exif {
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 3) {
+class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 4) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE fechas (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, fecha INTEGER)")
         crearUbicacion(db)
         crearFavoritos(db)
+        crearEtiquetas(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
         if (vieja < 2) crearUbicacion(db)
         if (vieja < 3) crearFavoritos(db)
+        if (vieja < 4) crearEtiquetas(db)
     }
 
     // Guarda si hay ubicación o no, nunca cuál es.
@@ -109,6 +111,41 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
     // Nombre y tamaño sirven para reconocer la foto si Android le cambia el número, por ejemplo al moverla.
     private fun crearFavoritos(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE favoritos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, bytes INTEGER NOT NULL)")
+
+    private fun crearEtiquetas(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE etiquetas (id INTEGER NOT NULL, nombre TEXT NOT NULL, bytes INTEGER NOT NULL, etiqueta TEXT NOT NULL, PRIMARY KEY (id, etiqueta))")
+
+    fun etiquetas(medios: List<Medio>): Map<Long, Set<String>> {
+        val porId = medios.associateBy { it.id }
+        val porNombre by lazy { medios.associateBy { it.nombre to it.bytes } }
+        val mapa = HashMap<Long, HashSet<String>>()
+        readableDatabase.query("etiquetas", arrayOf("id", "nombre", "bytes", "etiqueta"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) {
+                val nombre = c.getString(1)
+                val id = porId[c.getLong(0)]?.takeIf { it.nombre == nombre }?.id ?: porNombre[nombre to c.getLong(2)]?.id ?: continue
+                mapa.getOrPut(id) { HashSet() } += c.getString(3)
+            }
+        }
+        return mapa
+    }
+
+    fun guardarEtiqueta(medios: List<Medio>, etiqueta: String, poner: Boolean) = enLote { db ->
+        medios.forEach { m ->
+            db.delete(
+                "etiquetas", "etiqueta = ? AND (id = ? OR (nombre = ? AND bytes = ?))",
+                arrayOf(etiqueta, m.id.toString(), m.nombre, m.bytes.toString()),
+            )
+            if (poner) {
+                val fila = ContentValues().apply {
+                    put("id", m.id)
+                    put("nombre", m.nombre)
+                    put("bytes", m.bytes)
+                    put("etiqueta", etiqueta)
+                }
+                db.insert("etiquetas", null, fila)
+            }
+        }
+    }
 
     fun favoritos(medios: List<Medio>): Set<Long> {
         class Fila(val id: Long, val nombre: String, val bytes: Long)

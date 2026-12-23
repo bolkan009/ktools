@@ -27,10 +27,27 @@ val COLUMNAS = 2..6
 class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     var cargando by mutableStateOf(true)
         private set
-    var medios by mutableStateOf<List<Medio>>(emptyList())
+    /** Todo lo que hay, incluidos los álbumes ocultos. La revisión de privacidad usa esta lista. */
+    var todos by mutableStateOf<List<Medio>>(emptyList())
         private set
-    var albumes by mutableStateOf<List<Album>>(emptyList())
+    var ocultos by mutableStateOf(Ajustes.ocultos(app))
         private set
+    var mostrarOcultos by mutableStateOf(false)
+    val medios by derivedStateOf { if (mostrarOcultos || ocultos.isEmpty()) todos else todos.filter { it.albumId !in ocultos } }
+    val albumes by derivedStateOf { agruparAlbumes(medios) }
+
+    fun alternarOculto(albumId: Long) {
+        ocultos = if (albumId in ocultos) ocultos - albumId else ocultos + albumId
+        Ajustes.guardarOcultos(getApplication(), ocultos)
+    }
+
+    var orden by mutableStateOf(Ajustes.orden(app))
+        private set
+
+    fun cambiarOrden(nuevo: Orden) {
+        orden = nuevo
+        Ajustes.guardarOrden(getApplication(), nuevo)
+    }
     var papelera by mutableStateOf<List<Medio>>(emptyList())
         private set
 
@@ -58,9 +75,9 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     private var trabajo: Job? = null
 
     private fun estado(m: Medio): Estado? = revisiones[m.id]?.takeIf { it.modificado == m.modificado }?.estado
-    val conUbicacion by derivedStateOf { medios.filter { estado(it) == Estado.CON } }
-    val noComprobables by derivedStateOf { medios.count { estado(it) == Estado.NO_SE } }
-    val sinRevisar by derivedStateOf { medios.count { estado(it) == null } }
+    val conUbicacion by derivedStateOf { todos.filter { estado(it) == Estado.CON } }
+    val noComprobables by derivedStateOf { todos.count { estado(it) == Estado.NO_SE } }
+    val sinRevisar by derivedStateOf { todos.count { estado(it) == null } }
 
     private var carga: Job? = null
     private var lecturaFechas: Job? = null
@@ -85,24 +102,86 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { indice.guardarFavoritos(lista, agregar) }
     }
 
+    var etiquetas by mutableStateOf<Map<Long, Set<String>>>(emptyMap())
+        private set
+    val todasLasEtiquetas by derivedStateOf { etiquetas.values.flatten().distinct().sortedBy { it.lowercase() } }
+
+    fun etiquetar(lista: List<Medio>, etiqueta: String, poner: Boolean) {
+        val nuevas = HashMap(etiquetas)
+        lista.forEach { nuevas[it.id] = nuevas[it.id].orEmpty().let { e -> if (poner) e + etiqueta else e - etiqueta } }
+        etiquetas = nuevas
+        viewModelScope.launch(Dispatchers.IO) { indice.guardarEtiqueta(lista, etiqueta, poner) }
+    }
+
+    /** Copias exactas que sobran, o null si no se han buscado. */
+    var duplicados by mutableStateOf<List<Medio>?>(null)
+        private set
+    var buscandoDuplicados by mutableStateOf<String?>(null)
+        private set
+
+    fun buscarDuplicados() {
+        if (buscandoDuplicados != null) return
+        buscandoDuplicados = ""
+        duplicados = null
+        val lista = todos
+        viewModelScope.launch {
+            try {
+                duplicados = withContext(Dispatchers.IO) {
+                    Organizar.copiasExactas(getApplication(), lista) { n, total -> buscandoDuplicados = "$n / $total" }
+                }
+            } finally {
+                buscandoDuplicados = null
+            }
+        }
+    }
+
+    fun mover(lista: List<Medio>, destino: String, alTerminar: (Int) -> Unit) {
+        viewModelScope.launch {
+            val bien = withContext(Dispatchers.IO) { lista.count { Organizar.mover(getApplication(), it, destino) } }
+            alTerminar(bien)
+            recargar(espera = 500)
+        }
+    }
+
+    fun marcas(): List<Respaldo.Marca> = todos.flatMap { m ->
+        val f = if (m.id in favoritos) listOf(Respaldo.Marca(m.nombre, m.bytes, null)) else emptyList()
+        f + etiquetas[m.id].orEmpty().map { Respaldo.Marca(m.nombre, m.bytes, it) }
+    }
+
+    fun restaurarMarcas(marcas: List<Respaldo.Marca>) {
+        columnas = Ajustes.columnas(getApplication())
+        orden = Ajustes.orden(getApplication())
+        ocultos = Ajustes.ocultos(getApplication())
+        val porNombre = todos.associateBy { it.nombre to it.bytes }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                marcas.groupBy { it.etiqueta }.forEach { (etiqueta, grupo) ->
+                    val lista = grupo.mapNotNull { porNombre[it.nombre to it.bytes] }
+                    if (etiqueta == null) indice.guardarFavoritos(lista, true) else indice.guardarEtiqueta(lista, etiqueta, true)
+                }
+            }
+            recargar()
+        }
+    }
+
     fun recargar(espera: Long = 0) {
         carga?.cancel()
         carga = viewModelScope.launch {
             delay(espera)
             val app = getApplication<Application>()
             if (!Permisos.hayAcceso(app)) return@launch
-            val (todos, borrados, grupos) = withContext(Dispatchers.IO) {
+            val (lista, borrados) = withContext(Dispatchers.IO) {
                 val fechas = indice.todas()
                 val lista = leerMedios(app, fechas)
-                Triple(lista, leerMedios(app, fechas, enPapelera = true), agruparAlbumes(lista))
+                lista to leerMedios(app, fechas, enPapelera = true)
             }
             if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
-            favoritos = withContext(Dispatchers.IO) { indice.favoritos(todos) }
-            medios = todos
+            favoritos = withContext(Dispatchers.IO) { indice.favoritos(lista) }
+            etiquetas = withContext(Dispatchers.IO) { indice.etiquetas(lista) }
+            todos = lista
             papelera = borrados
-            albumes = grupos
             cargando = false
-            completarFechas(todos)
+            completarFechas(lista)
         }
     }
 
@@ -136,7 +215,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun revisarPendientes() {
-        val pendientes = medios.filter { estado(it) == null }
+        val pendientes = todos.filter { estado(it) == null }
         val nuevas = HashMap(revisiones)
         var hechas = 0
         pendientes.chunked(60).forEach { lote ->
@@ -167,7 +246,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
                     if (bien) limpias++
                 }
                 delay(600) // deja que Android actualice su índice
-                medios = withContext(Dispatchers.IO) { leerMedios(getApplication(), indice.todas()) }
+                todos = withContext(Dispatchers.IO) { leerMedios(getApplication(), indice.todas()) }
                 revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
                 revisarPendientes()
             } finally {

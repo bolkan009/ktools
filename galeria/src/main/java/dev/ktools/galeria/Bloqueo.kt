@@ -38,6 +38,10 @@ object Ajustes {
     fun bloqueo(contexto: Context) = prefs(contexto).getBoolean("bloqueo", false)
     fun columnas(contexto: Context) = prefs(contexto).getInt("columnas", 3).coerceIn(COLUMNAS)
     fun guardarColumnas(contexto: Context, cuantas: Int) = prefs(contexto).edit().putInt("columnas", cuantas).apply()
+    fun orden(contexto: Context) = Orden.entries.firstOrNull { it.name == prefs(contexto).getString("orden", null) } ?: Orden.FECHA
+    fun guardarOrden(contexto: Context, orden: Orden) = prefs(contexto).edit().putString("orden", orden.name).apply()
+    fun ocultos(contexto: Context): Set<Long> = prefs(contexto).getStringSet("ocultos", null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    fun guardarOcultos(contexto: Context, ids: Set<Long>) = prefs(contexto).edit().putStringSet("ocultos", ids.map { it.toString() }.toSet()).apply()
     fun guardarBloqueo(contexto: Context, activo: Boolean) =
         prefs(contexto).edit().putBoolean("bloqueo", activo).apply()
 }

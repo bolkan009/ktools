@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,13 +49,19 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -115,6 +123,10 @@ fun PantallaPrincipal(
     consulta: String?,
     alBuscar: (String?) -> Unit,
     alAbrirAjustes: () -> Unit,
+    alPresentar: () -> Unit,
+    alAbrirBoveda: () -> Unit,
+    alMantenerAlbum: (Album) -> Unit,
+    eligiendo: Boolean,
 ) {
     val enPapelera = seccion == 2
     val contexto = LocalContext.current
@@ -142,6 +154,11 @@ fun PantallaPrincipal(
                     BotonFavorito(elegidos.all { it.id in vm.favoritos }) { acciones.favorito(elegidos) }
                     BotonIcono(Icons.Filled.Share, R.string.compartir) { acciones.compartir(elegidos) }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar) { acciones.borrar(elegidos) }
+                    MenuMas {
+                        Opcion(R.string.etiquetas) { acciones.etiquetar(elegidos) }
+                        Opcion(R.string.mover) { acciones.mover(elegidos) }
+                        Opcion(R.string.boveda_meter) { acciones.boveda(elegidos) }
+                    }
                 }
             } else if (consulta != null) {
                 CampoBusqueda(consulta, alBuscar)
@@ -152,6 +169,8 @@ fun PantallaPrincipal(
                 val titulo = when {
                     enPapelera -> stringResource(R.string.papelera)
                     seccion == PRIVACIDAD -> stringResource(R.string.privacidad)
+                    eligiendo && albumAbierto == null -> stringResource(R.string.elige)
+                    albumAbierto == DUPLICADOS -> stringResource(R.string.duplicados)
                     albumAbierto == FAVORITOS -> stringResource(R.string.favoritos)
                     albumAbierto != null -> visibles.firstOrNull()?.album.orEmpty()
                     seccion == 1 -> stringResource(R.string.albumes)
@@ -161,7 +180,20 @@ fun PantallaPrincipal(
                 if (seccion < 2 && albumAbierto == null) {
                     BotonIcono(Icons.Filled.Search, R.string.buscar) { alBuscar("") }
                 }
-                BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
+                if (!eligiendo) {
+                    BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
+                    MenuMas {
+                        Orden.entries.forEach { o -> Opcion(o.nombre, marcada = vm.orden == o) { vm.cambiarOrden(o) } }
+                        HorizontalDivider()
+                        if (visibles.size > 1) Opcion(R.string.presentacion) { alPresentar() }
+                        Opcion(R.string.duplicados) {
+                            alCambiarSeccion(1)
+                            alAbrirAlbum(DUPLICADOS)
+                            vm.buscarDuplicados()
+                        }
+                        Opcion(R.string.boveda) { alAbrirBoveda() }
+                    }
+                }
             }
         }
         if (parcial) {
@@ -171,6 +203,19 @@ fun PantallaPrincipal(
                     .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
+        }
+        if (albumAbierto == DUPLICADOS) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val buscando = vm.buscandoDuplicados
+                if (buscando != null) {
+                    Text(stringResource(R.string.duplicados_buscando) + " " + buscando)
+                } else if (visibles.isEmpty()) {
+                    Text(stringResource(R.string.duplicados_no), style = MaterialTheme.typography.titleLarge)
+                } else {
+                    Text(stringResource(R.string.duplicados_texto, visibles.size))
+                    Button(onClick = { acciones.borrar(visibles) }) { Text(stringResource(R.string.duplicados_borrar)) }
+                }
+            }
         }
         if (seccion == PRIVACIDAD && !vm.cargando) {
             var falta by remember { mutableStateOf(Privacidad.hayQuePedirPermiso(contexto)) }
@@ -191,7 +236,7 @@ fun PantallaPrincipal(
             },
         ) {
             when {
-                vm.cargando || (seccion == PRIVACIDAD && visibles.isEmpty()) -> Unit
+                vm.cargando || ((seccion == PRIVACIDAD || albumAbierto == DUPLICADOS) && visibles.isEmpty()) -> Unit
                 visibles.isEmpty() -> Text(
                     stringResource(
                         when {
@@ -210,9 +255,9 @@ fun PantallaPrincipal(
                         val f = vm.medios.filter { it.id in vm.favoritos }
                         if (f.isEmpty()) vm.albumes else listOf(Album(FAVORITOS, nombre, f.take(6), f.size)) + vm.albumes
                     }
-                    CuadriculaAlbumes(albumes, posicion) { alAbrirAlbum(it) }
+                    CuadriculaAlbumes(albumes, vm.todasLasEtiquetas, posicion, { alBuscar(it) }, alMantenerAlbum) { alAbrirAlbum(it) }
                 }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.columnas, posicion) {
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion) {
                     vm.cambiarColumnas(vm.columnas + it)
                 }
             }
@@ -281,6 +326,29 @@ fun BotonIcono(icono: ImageVector, descripcion: Int, tinte: Color = MaterialThem
     IconButton(onClick = alTocar) { Icon(icono, stringResource(descripcion), tint = tinte) }
 }
 
+/** Botón de tres puntos. Las opciones cierran el menú al tocarlas. */
+@Composable
+fun MenuMas(opciones: @Composable MenuAbierto.() -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    val menu = remember { MenuAbierto { abierto = false } }
+    Box {
+        BotonIcono(Icons.Filled.MoreVert, R.string.mas) { abierto = true }
+        DropdownMenu(abierto, { abierto = false }) { menu.opciones() }
+    }
+}
+
+class MenuAbierto(private val cerrar: () -> Unit) {
+    @Composable
+    fun Opcion(texto: Int, marcada: Boolean = false, alTocar: () -> Unit) = DropdownMenuItem(
+        text = { Text(stringResource(texto)) },
+        onClick = {
+            cerrar()
+            alTocar()
+        },
+        trailingIcon = if (marcada) ({ Icon(Icons.Filled.Check, stringResource(R.string.elegido)) }) else null,
+    )
+}
+
 @Composable
 fun BotonFavorito(activo: Boolean, tinte: Color = MaterialTheme.colorScheme.onSurface, alTocar: () -> Unit) {
     val tamano by animateFloatAsState(if (activo) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "corazon")
@@ -306,23 +374,26 @@ private fun CuadriculaFotos(
     alAbrir: (Medio) -> Unit,
     enPapelera: Boolean,
     favoritos: Set<Long>,
+    porFecha: Boolean,
     columnas: Int,
     posicion: LazyGridState,
     alPellizcar: (Int) -> Unit,
 ) {
     val zona = remember { ZoneId.systemDefault() }
-    val porDia = remember(medios) {
-        medios.groupBy { Instant.ofEpochMilli(it.fecha).atZone(zona).toLocalDate() }.toList()
+    // Sin orden por fecha no hay separadores: todo va en un solo grupo sin día.
+    val porDia: List<Pair<LocalDate?, List<Medio>>> = remember(medios, porFecha) {
+        if (porFecha) medios.groupBy { Instant.ofEpochMilli(it.fecha).atZone(zona).toLocalDate() }.toList()
+        else listOf(null to medios)
     }
     val extra = if (enPapelera) 1 else 0
     val inicios = remember(porDia, extra) {
         var indice = extra
-        porDia.map { (dia, lista) -> (indice to dia).also { indice += lista.size + 1 } }
+        porDia.mapNotNull { (dia, lista) -> dia?.let { indice to it }.also { indice += lista.size + 1 } }
     }
     val ancho = LocalConfiguration.current.screenWidthDp
     val alcance = rememberCoroutineScope()
     val control = remember(posicion) { ControlDeslizador(posicion) }
-    val total = extra + medios.size + porDia.size
+    val total = extra + medios.size + porDia.count { it.first != null }
     SideEffect { control.total = total }
     val saltar: (Int) -> Unit = { indice -> alcance.launch { posicion.scrollToItem(indice) } }
     Box(Modifier.fillMaxSize().asirDeslizador(control, saltar).pellizcar(alPellizcar)) {
@@ -345,7 +416,7 @@ private fun CuadriculaFotos(
                 }
             }
             porDia.forEach { (dia, delDia) ->
-                item(key = dia.toString(), span = { GridItemSpan(maxLineSpan) }, contentType = "dia") {
+                if (dia != null) item(key = dia.toString(), span = { GridItemSpan(maxLineSpan) }, contentType = "dia") {
                     Text(
                         textoDia(dia),
                         Modifier.animateItem().padding(start = 12.dp, top = 22.dp, bottom = 8.dp),
@@ -360,7 +431,7 @@ private fun CuadriculaFotos(
                     val encogida by animateFloatAsState(if (elegida) 0.86f else 1f, label = "elegida")
                     Box(
                         Modifier.animateItem().aspectRatio(1f)
-                            .semantics { contentDescription = "$tipo, $dia"; selected = elegida }
+                            .semantics { contentDescription = "$tipo, ${dia ?: Instant.ofEpochMilli(medio.fecha).atZone(zona).toLocalDate()}"; selected = elegida }
                             .combinedClickable(
                                 onLongClick = { alternar() },
                                 onClick = { if (seleccion.isEmpty()) alAbrir(medio) else alternar() },
@@ -420,8 +491,16 @@ private fun textoDia(dia: LocalDate): String {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CuadriculaAlbumes(albumes: List<Album>, posicion: LazyGridState, alAbrir: (Long) -> Unit) {
+private fun CuadriculaAlbumes(
+    albumes: List<Album>,
+    etiquetas: List<String>,
+    posicion: LazyGridState,
+    alBuscar: (String) -> Unit,
+    alMantener: (Album) -> Unit,
+    alAbrir: (Long) -> Unit,
+) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = posicion,
@@ -430,8 +509,20 @@ private fun CuadriculaAlbumes(albumes: List<Album>, posicion: LazyGridState, alA
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (etiquetas.isNotEmpty()) {
+            item(key = "etiquetas", span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    etiquetas.forEach { SuggestionChip({ alBuscar(it) }, { Text(it) }) }
+                }
+            }
+        }
         items(albumes, key = { it.id }) { album ->
-            Column(Modifier.animateItem().clip(RoundedCornerShape(24.dp)).clickable { alAbrir(album.id) }) {
+            Column(
+                Modifier.animateItem().clip(RoundedCornerShape(24.dp)).combinedClickable(
+                    onLongClick = { if (album.id != FAVORITOS) alMantener(album) },
+                    onClick = { alAbrir(album.id) },
+                ),
+            ) {
                 Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
                 Text(
                     album.nombre, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),

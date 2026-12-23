@@ -37,6 +37,17 @@ object LectorExif {
         }
     }
 
+    /** Igual que [leer], pero para HEIC y AVIF. Null si no se pudo interpretar. */
+    fun leerHeif(abrir: () -> InputStream?): DatosExif? {
+        val bloques = Heif.bloques(abrir) ?: return null
+        val h = Hallado()
+        for (b in bloques) {
+            if (!b.esExif) h.xmp(b.datos)
+            else h.exif = tiff(b.datos.copyOfRange(Heif.inicioTiff(b.datos) ?: return null, b.datos.size))
+        }
+        return h.resultado()
+    }
+
     private class Hallado {
         var exif: DatosExif? = null
         var gpsEnXmp = false
@@ -172,26 +183,6 @@ object LectorExif {
             lugar = lugar,
             lugarIlegible = lugar == null && rastro,
         )
-    }
-
-    private fun InputStream.hasta(n: Int): ByteArray? {
-        val datos = ByteArray(n)
-        var leidos = 0
-        while (leidos < n) {
-            val r = read(datos, leidos, n - leidos)
-            if (r <= 0) return null
-            leidos += r
-        }
-        return datos
-    }
-
-    private fun InputStream.saltar(n: Long): Boolean {
-        var falta = n
-        while (falta > 0) {
-            val s = skip(falta)
-            if (s > 0) falta -= s else if (read() < 0) return false else falta--
-        }
-        return true
     }
 
     private fun ByteArray.empieza(texto: String) =

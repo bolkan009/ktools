@@ -22,10 +22,11 @@ object LimpiadorMetadatos {
     }
 
     /** [orientacion]: valor EXIF de 1 a 8. Es lo único que se conserva, para que la foto no salga girada. */
-    fun limpiarJpeg(entrada: InputStream, salida: OutputStream, orientacion: Int) {
+    fun limpiarJpeg(entrada: InputStream, salida: OutputStream, orientacion: Int, fecha: String? = null) {
         if (entrada.byte() != 0xFF || entrada.byte() != 0xD8) throw IOException("No es JPEG")
         salida.write(0xFF); salida.write(0xD8)
-        if (orientacion in 2..8) salida.write(exifOrientacion(orientacion))
+        if (fecha != null) salida.write(exifFecha(fecha))
+        else if (orientacion in 2..8) salida.write(exifOrientacion(orientacion))
 
         var marcador = siguienteMarcador(entrada)
         while (true) {
@@ -140,6 +141,18 @@ object LimpiadorMetadatos {
         var m = entrada.byte()
         while (m == 0xFF) m = entrada.byte()
         return m
+    }
+
+    /** EXIF con la fecha y nada más. [fecha]: "2021:07:15 18:30:00". */
+    private fun exifFecha(fecha: String): ByteArray {
+        require(fecha.length == 19)
+        val cuerpo = "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(
+            0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8,
+            0, 1, 0x87.toByte(), 0x69, 0, 4, 0, 0, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0, // el índice EXIF está en 26
+            0, 1, 0x90.toByte(), 0x03, 0, 2, 0, 0, 0, 20, 0, 0, 0, 44, 0, 0, 0, 0, // y el texto en 44
+        ) + fecha.toByteArray(Charsets.US_ASCII) + byteArrayOf(0)
+        val largo = cuerpo.size + 2
+        return byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (largo shr 8).toByte(), largo.toByte()) + cuerpo
     }
 
     private fun exifOrientacion(valor: Int): ByteArray {

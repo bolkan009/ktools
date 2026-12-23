@@ -47,6 +47,19 @@ object BorradorUbicacion {
         }
     }
 
+    /** HEIC y AVIF: los metadatos son una pieza suelta y se corrigen en su sitio. */
+    fun heif(abrir: () -> InputStream?): List<Parche>? {
+        val parches = ArrayList<Parche>()
+        for (b in Heif.bloques(abrir) ?: return null) {
+            val nuevo = if (b.esExif) {
+                val inicio = Heif.inicioTiff(b.datos) ?: return null
+                b.datos.copyOf(inicio) + (sinGps(b.datos.copyOfRange(inicio, b.datos.size)) ?: return null)
+            } else xmpSinGps(b.datos)
+            parches += diferencias(b.datos, nuevo, b.pos)
+        }
+        return parches
+    }
+
     /** Las cajas de ubicación pasan a llamarse "free", que en MP4 significa espacio sin usar. */
     fun mp4(entrada: InputStream): List<Parche>? {
         val e = Contador(entrada)

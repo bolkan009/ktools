@@ -41,7 +41,14 @@ object Compartir {
         medios: List<Medio>,
         aunSinLimpiar: Boolean,
         alAvanzar: (Float) -> Unit,
-    ): Intent = withContext(Dispatchers.IO) {
+    ): Intent = armarEnvio(medios, copias(contexto, medios, aunSinLimpiar, alAvanzar))
+
+    suspend fun copias(
+        contexto: Context,
+        medios: List<Medio>,
+        aunSinLimpiar: Boolean = false,
+        alAvanzar: (Float) -> Unit = {},
+    ): List<Uri> = withContext(Dispatchers.IO) {
         borrarCopiasViejas(contexto)
         val lote = File(carpeta(contexto), System.nanoTime().toString()).apply { mkdirs() }
         try {
@@ -64,7 +71,7 @@ object Compartir {
                 if (copia == null) medio.uri
                 else FileProvider.getUriForFile(contexto, "${contexto.packageName}.compartir", copia)
             }
-            armarEnvio(medios, uris)
+            uris
         } catch (e: Throwable) {
             lote.deleteRecursively() // también si se cancela a la mitad
             throw e

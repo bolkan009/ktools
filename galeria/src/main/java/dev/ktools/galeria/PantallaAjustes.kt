@@ -2,6 +2,8 @@ package dev.ktools.galeria
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +59,24 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
     val cambiarBloqueo = recordarAutenticacion(vm) { vm.cambiarBloqueo(!vm.bloqueoActivo) }
     val sinPin = stringResource(R.string.bloqueo_sin_pin)
     val oscura = apariencia.esOscura()
+    fun avisar(texto: Int) = Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
+    val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val bien = runCatching {
+                contexto.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Respaldo.crear(contexto, apariencia, vm.marcas()).toByteArray()) }
+            }.isSuccess
+            avisar(if (bien) R.string.respaldo_guardado else R.string.respaldo_error)
+        }
+    }
+    val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val bien = runCatching {
+                val texto = contexto.contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) }
+                vm.restaurarMarcas(Respaldo.leer(contexto, texto, apariencia))
+            }.isSuccess
+            avisar(if (bien) R.string.respaldo_restaurado else R.string.respaldo_error)
+        }
+    }
     BackHandler(onBack = alCerrar)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -90,6 +111,18 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 Interruptor(R.string.bloqueo, R.string.bloqueo_texto, vm.bloqueoActivo) {
                     if (hayBloqueoDePantalla(contexto)) cambiarBloqueo()
                     else Toast.makeText(contexto, sinPin, Toast.LENGTH_LONG).show()
+                }
+                if (vm.ocultos.isNotEmpty()) {
+                    Interruptor(R.string.mostrar_ocultos, null, vm.mostrarOcultos) { vm.mostrarOcultos = it }
+                }
+                Etiqueta(R.string.respaldo)
+                Text(
+                    stringResource(R.string.respaldo_texto), Modifier.padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.padding(horizontal = 12.dp)) {
+                    TextButton(onClick = { guardar.launch("ktools-ajustes.json") }) { Text(stringResource(R.string.guardar)) }
+                    TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream")) }) { Text(stringResource(R.string.restaurar)) }
                 }
                 Text(
                     stringResource(R.string.acerca), Modifier.padding(horizontal = 20.dp),

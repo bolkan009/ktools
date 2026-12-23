@@ -99,7 +99,11 @@ object Imagenes {
         while (mayor / muestra > ladoMaximo) muestra *= 2
         val opciones = BitmapFactory.Options().apply { inSampleSize = muestra }
         val mapa = medio.abrir(contexto)?.use { BitmapFactory.decodeStream(it, null, opciones) } ?: return null
-        val giro = matrizOrientacion(orientacion(contexto, medio)) ?: return mapa
+        return enderezar(mapa, orientacion(contexto, medio))
+    }
+
+    fun enderezar(mapa: Bitmap, orientacion: Int): Bitmap {
+        val giro = matrizOrientacion(orientacion) ?: return mapa
         return Bitmap.createBitmap(mapa, 0, 0, mapa.width, mapa.height, giro, true)
     }
 

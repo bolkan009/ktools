@@ -52,7 +52,8 @@ object Privacidad {
             MediaStore.setRequireOriginal(medio.uri)
         } else medio.uri
 
-    private fun abrir(contexto: Context, medio: Medio): InputStream? =
+    /** El archivo tal cual, con su ubicación si tenemos permiso para verla. */
+    fun abrir(contexto: Context, medio: Medio): InputStream? =
         medio.archivo()?.inputStream() ?: contexto.contentResolver.openInputStream(uriOriginal(contexto, medio))
 
     fun leer(contexto: Context, medio: Medio): Revelado {
@@ -124,7 +125,9 @@ object Privacidad {
 
     /** Borra la ubicación del original. Devuelve true solo si al volver a leerlo ya no está. */
     fun limpiar(contexto: Context, medio: Medio): Boolean = try {
-        val parches = abrir(contexto, medio)?.buffered()?.use {
+        val parches = if (medio.mime in setOf("image/heic", "image/heif", "image/avif")) {
+            BorradorUbicacion.heif { abrir(contexto, medio) }
+        } else abrir(contexto, medio)?.buffered()?.use {
             if (medio.esVideo) BorradorUbicacion.mp4(it) else BorradorUbicacion.jpeg(it)
         }
         if (parches.isNullOrEmpty()) false

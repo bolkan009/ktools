@@ -17,8 +17,8 @@ android {
         applicationId = "dev.ktools.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.8.0"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
@@ -61,5 +61,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Lee códigos QR y de barras. Es Java puro y no pide permisos.
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
 }

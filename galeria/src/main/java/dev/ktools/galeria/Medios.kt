@@ -45,6 +45,17 @@ data class Medio(
 /** Número del álbum Favoritos, que no existe para Android. */
 const val FAVORITOS = Long.MIN_VALUE
 
+/** Igual, pero con las copias exactas que sobran. */
+const val DUPLICADOS = Long.MIN_VALUE + 1
+
+enum class Orden(val nombre: Int) { FECHA(R.string.orden_fecha), NOMBRE(R.string.orden_nombre), TAMANO(R.string.orden_tamano) }
+
+fun ordenar(medios: List<Medio>, orden: Orden): List<Medio> = when (orden) {
+    Orden.FECHA -> medios
+    Orden.NOMBRE -> medios.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.nombre })
+    Orden.TAMANO -> medios.sortedByDescending { it.bytes }
+}
+
 data class Album(val id: Long, val nombre: String, val portadas: List<Medio>, val total: Int)
 
 val hayPapelera: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R

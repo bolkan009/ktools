@@ -71,16 +71,22 @@ class Acciones(
     val borrarSiempre: (List<Medio>) -> Unit,
     val limpiar: (List<Medio>) -> Unit,
     val favorito: (List<Medio>) -> Unit,
+    val editar: (Medio) -> Unit = {},
+    val usarComo: (Medio) -> Unit = {},
+    val etiquetar: (List<Medio>) -> Unit = {},
+    val mover: (List<Medio>) -> Unit = {},
+    val boveda: (List<Medio>) -> Unit = {},
 )
 
 @Composable
-fun App(vm: GaleriaViewModel, apariencia: Apariencia) {
+fun App(vm: GaleriaViewModel, boveda: BovedaViewModel, apariencia: Apariencia, alEntregar: ((List<Uri>) -> Unit)?) {
     val contexto = LocalContext.current
 
     // Con el bloqueo activo, tampoco se ve en "recientes" ni en capturas de pantalla.
     val ventana = (contexto as? Activity)?.window
-    LaunchedEffect(vm.bloqueoActivo) {
-        if (vm.bloqueoActivo) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    val secreta = vm.bloqueoActivo || boveda.estado == BovedaViewModel.Estado.ABIERTA
+    LaunchedEffect(secreta) {
+        if (secreta) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     var acceso by remember { mutableStateOf(Permisos.hayAcceso(contexto)) }
@@ -106,7 +112,7 @@ fun App(vm: GaleriaViewModel, apariencia: Apariencia) {
         if (vm.bloqueada) {
             PantallaBloqueo(vm)
         } else if (acceso) {
-            Galeria(vm, apariencia, parcial) { pedir.launch(Permisos.aPedir()) }
+            Galeria(vm, boveda, apariencia, alEntregar, parcial) { pedir.launch(Permisos.aPedir()) }
         } else {
             PantallaPermiso(
                 mostrarAjustes = intentos >= 2,
@@ -144,7 +150,14 @@ private fun PantallaPermiso(mostrarAjustes: Boolean, alPedir: () -> Unit, alAbri
 }
 
 @Composable
-private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boolean, alCambiarAcceso: () -> Unit) {
+private fun Galeria(
+    vm: GaleriaViewModel,
+    boveda: BovedaViewModel,
+    apariencia: Apariencia,
+    alEntregar: ((List<Uri>) -> Unit)?,
+    parcial: Boolean,
+    alCambiarAcceso: () -> Unit,
+) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val foco = LocalFocusManager.current
@@ -154,6 +167,14 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
     var seleccion by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var consulta by rememberSaveable { mutableStateOf<String?>(null) } // null: no se está buscando
     var ajustes by rememberSaveable { mutableStateOf(false) }
+    var editando by remember { mutableStateOf<Medio?>(null) }
+    var etiquetando by remember { mutableStateOf<List<Medio>?>(null) }
+    var moviendo by remember { mutableStateOf<List<Medio>?>(null) }
+    var porMover by remember { mutableStateOf<Pair<List<Medio>, String>?>(null) }
+    var enBoveda by rememberSaveable { mutableStateOf(false) }
+    var paraBoveda by remember { mutableStateOf<List<Medio>>(emptyList()) }
+    var presentacion by remember { mutableStateOf(false) }
+    var albumMantenido by remember { mutableStateOf<Album?>(null) }
     var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarLimpieza by remember { mutableStateOf<List<Medio>?>(null) }
     var porLimpiar by remember { mutableStateOf<List<Medio>>(emptyList()) }
@@ -195,6 +216,21 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
         permisoEscritura.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
     }
 
+    fun mover(lista: List<Medio>, destino: String) = vm.mover(lista, destino) { bien ->
+        seleccion = emptySet()
+        Toast.makeText(contexto, contexto.getString(R.string.movidas, bien, lista.size), Toast.LENGTH_LONG).show()
+    }
+    val permisoMover = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        porMover?.let { (lista, destino) -> if (r.resultCode == Activity.RESULT_OK) mover(lista, destino) }
+        porMover = null
+    }
+    fun pedirMover(lista: List<Medio>, destino: String) {
+        if (!hayPapelera) return mover(lista, destino)
+        porMover = lista to destino
+        val peticion = MediaStore.createWriteRequest(contexto.contentResolver, lista.map { it.uri })
+        permisoMover.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
+    }
+
     var envio by remember { mutableStateOf<Job?>(null) }
     var avanceEnvio by remember { mutableFloatStateOf(0f) }
     fun enviar(medios: List<Medio>, aunSinLimpiar: Boolean = false) {
@@ -214,6 +250,27 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
                 envio = null
             }
         }
+    }
+
+    fun conCopia(medio: Medio, accion: (Uri) -> Unit) {
+        if (envio?.isActive == true) return
+        avanceEnvio = 0f
+        envio = alcance.launch {
+            try {
+                accion(Compartir.copias(contexto, listOf(medio)) { avanceEnvio = it }[0])
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avisar(R.string.error_compartir)
+            } finally {
+                envio = null
+            }
+        }
+    }
+    fun usarComo(medio: Medio) = conCopia(medio) { uri ->
+        val uso = Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, "image/*").putExtra("mimeType", "image/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        contexto.startActivity(Intent.createChooser(uso, null))
     }
 
     // En Android 11+ el propio sistema pide confirmar cada una de estas acciones.
@@ -255,37 +312,48 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
             borrarSiempre = { pedirAlSistema(it, null) },
             limpiar = { confirmarLimpieza = it.take(MAXIMO_POR_VEZ) },
             favorito = vm::alternarFavoritos,
+            editar = { editando = it },
+            usarComo = ::usarComo,
+            etiquetar = { etiquetando = it },
+            mover = { moviendo = it },
+            boveda = {
+                paraBoveda = it
+                enBoveda = true
+            },
         )
     }
 
     val enPapelera = seccion == 2
     val palabraFoto = stringResource(R.string.foto)
     val palabraVideo = stringResource(R.string.video)
-    val encontrados by produceState(emptyList<Medio>(), vm.medios, consulta) {
+    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta) {
         val texto = consulta
         if (texto.isNullOrBlank()) {
             value = emptyList()
         } else {
             delay(120) // espera a que se deje de escribir
-            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo) }
+            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas) }
         }
     }
-    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, consulta, encontrados) {
-        when {
+    val existentes = remember(vm.todos) { vm.todos.mapTo(HashSet()) { it.id } }
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, vm.duplicados, vm.orden, consulta, encontrados) {
+        val lista = when {
             consulta != null -> encontrados
             enPapelera -> vm.papelera
             seccion == PRIVACIDAD -> vm.conUbicacion
+            albumAbierto == DUPLICADOS -> vm.duplicados.orEmpty().filter { it.id in existentes }
             albumAbierto == FAVORITOS -> vm.medios.filter { it.id in vm.favoritos }
             albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
             else -> vm.medios
         }
+        ordenar(lista, vm.orden)
     }
     val elegidos = remember(visibles, seleccion) { visibles.filter { it.id in seleccion } }
 
     // Si se borra lo último del álbum abierto, se vuelve a la lista.
     LaunchedEffect(visibles, vm.cargando) {
         if (!vm.cargando && visibles.isEmpty()) {
-            albumAbierto = null
+            if (albumAbierto != DUPLICADOS) albumAbierto = null
             visorAbierto = null
         }
     }
@@ -298,6 +366,15 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
             consulta = consulta,
             alBuscar = { consulta = it; seleccion = emptySet() },
             alAbrirAjustes = { ajustes = true },
+            alPresentar = {
+                visibles.firstOrNull { !it.esVideo }?.let {
+                    presentacion = true
+                    visorAbierto = it.id
+                }
+            },
+            alAbrirBoveda = { enBoveda = true },
+            alMantenerAlbum = { albumMantenido = it },
+            eligiendo = alEntregar != null,
             albumAbierto = albumAbierto,
             alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
             visibles = visibles,
@@ -306,7 +383,7 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
             alSeleccionar = { seleccion = it },
             alAbrir = {
                 foco.clearFocus() // cierra el teclado si se estaba buscando
-                visorAbierto = it.id
+                if (alEntregar != null) conCopia(it) { uri -> alEntregar(listOf(uri)) } else visorAbierto = it.id
             },
             acciones = acciones,
             parcial = parcial,
@@ -318,7 +395,10 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
 
         val abierto = visorAbierto
         if (abierto != null && visibles.isNotEmpty()) {
-            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones) { visorAbierto = null }
+            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones, presentacion = presentacion) {
+                visorAbierto = null
+                presentacion = false
+            }
         }
     }
 
@@ -327,6 +407,43 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
         enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
         exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
     ) { PantallaAjustes(vm, apariencia) { ajustes = false } }
+    editando?.let { m ->
+        PantallaEditor(m, { editando = null }) { bien ->
+            editando = null
+            avisar(if (bien) R.string.copia_guardada else R.string.error_editar)
+            if (bien) {
+                visorAbierto = null
+                vm.recargar(espera = 300)
+            }
+        }
+    }
+    etiquetando?.let { DialogoEtiquetas(vm, it) { etiquetando = null } }
+    moviendo?.let { lista ->
+        DialogoMover(vm, { moviendo = null }) { destino ->
+            moviendo = null
+            visorAbierto = null
+            pedirMover(lista, destino)
+        }
+    }
+    albumMantenido?.let { a ->
+        val oculto = a.id in vm.ocultos
+        Dialogo(
+            if (oculto) R.string.mostrar_album else R.string.ocultar_album, R.string.ocultar_texto,
+            if (oculto) R.string.mostrar else R.string.ocultar, { albumMantenido = null },
+        ) { vm.alternarOculto(a.id) }
+    }
+    if (enBoveda) {
+        PantallaBoveda(boveda, paraBoveda, alGuardar = { guardados ->
+            paraBoveda = emptyList()
+            seleccion = emptySet()
+            visorAbierto = null
+            // El original se borra del todo: en la papelera seguiría a la vista de otras apps.
+            if (hayPapelera) pedirAlSistema(guardados, null) else confirmarBorrado = guardados
+        }) {
+            enBoveda = false
+            paraBoveda = emptyList()
+        }
+    }
     envio?.let { PreparandoEnvio(avanceEnvio) { it.cancel() } }
     confirmarBorrado?.let { medios ->
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {

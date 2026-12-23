@@ -34,8 +34,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -70,15 +73,24 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Set<Long>, acciones: Acciones, alCerrar: () -> Unit) {
+fun Visor(
+    medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Set<Long>, acciones: Acciones,
+    externo: Boolean = false,
+    presentacion: Boolean = false,
+    alCerrar: () -> Unit,
+) {
     val paginas = rememberPagerState(
         initialPage = remember { medios.indexOfFirst { it.id == inicial }.coerceAtLeast(0) },
     ) { medios.size }
     var detalles by remember { mutableStateOf(false) }
-    var barras by remember { mutableStateOf(true) }
+    var barras by remember { mutableStateOf(!presentacion) }
+    var pasando by remember { mutableStateOf(presentacion) }
+    var menu by remember { mutableStateOf(false) }
+    var codigo by remember { mutableStateOf(false) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
 
     // El visor siempre es negro: iconos claros en las barras del sistema mientras está abierto.
@@ -103,8 +115,19 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Se
         }
     }
 
+    // Presentación: cambia sola cada 4 segundos y se detiene al tocar la pantalla.
+    DisposableEffect(pasando) {
+        vista.keepScreenOn = pasando
+        onDispose { vista.keepScreenOn = false }
+    }
+    LaunchedEffect(pasando, paginas.settledPage) {
+        if (!pasando || medios.size < 2) return@LaunchedEffect
+        delay(4000)
+        paginas.animateScrollToPage((paginas.settledPage + 1) % medios.size, animationSpec = tween(700))
+    }
+
     // Sin botones a la vista, también se esconden las barras del teléfono.
-    val conBotones = barras || actual.esVideo
+    val conBotones = barras || (actual.esVideo && !pasando)
     LaunchedEffect(conBotones) {
         val ventana = (vista.context as? Activity)?.window ?: return@LaunchedEffect
         val barra = WindowCompat.getInsetsController(ventana, vista)
@@ -149,7 +172,10 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Se
         ) { pagina ->
             val medio = medios.getOrNull(pagina) ?: return@HorizontalPager
             val visible = paginas.settledPage == pagina
-            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible) { barras = !barras }
+            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible) {
+                barras = !barras
+                pasando = false
+            }
         }
         AnimatedVisibility(conBotones && bajada.value == 0f, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
             Row(
@@ -166,16 +192,37 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Se
                     BotonIcono(Icons.Filled.Delete, R.string.borrar_siempre, Color.White) {
                         acciones.borrarSiempre(listOf(actual))
                     }
+                } else if (externo) {
+                    BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) { acciones.compartir(listOf(actual)) }
                 } else {
                     BotonFavorito(actual.id in favoritos, Color.White) { acciones.favorito(listOf(actual)) }
                     BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) {
                         acciones.compartir(listOf(actual))
                     }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar, Color.White) { acciones.borrar(listOf(actual)) }
+                    Box {
+                        BotonIcono(Icons.Filled.MoreVert, R.string.mas, Color.White) { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            @Composable
+                            fun opcion(texto: Int, accion: () -> Unit) = DropdownMenuItem({ Text(stringResource(texto)) }, {
+                                menu = false
+                                accion()
+                            })
+                            if (!actual.esVideo) {
+                                opcion(R.string.editar) { acciones.editar(actual) }
+                                opcion(R.string.usar_como) { acciones.usarComo(actual) }
+                                opcion(R.string.leer_codigo) { codigo = true }
+                            }
+                            opcion(R.string.etiquetas) { acciones.etiquetar(listOf(actual)) }
+                            opcion(R.string.mover) { acciones.mover(listOf(actual)) }
+                            opcion(R.string.boveda_meter) { acciones.boveda(listOf(actual)) }
+                        }
+                    }
                 }
             }
         }
     }
+    if (codigo) DialogoCodigo(actual) { codigo = false }
     if (detalles) Detalles(actual) { detalles = false }
 }
 
@@ -264,13 +311,14 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
 
 @Composable
 private fun PaginaVideo(medio: Medio, visible: Boolean) {
+    val contexto = LocalContext.current
     var reproducir by remember(medio.uri) { mutableStateOf(false) }
     var fallo by remember(medio.uri) { mutableStateOf(false) }
     LaunchedEffect(visible) { if (!visible) reproducir = false }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (reproducir) {
-            Reproductor(medio) {
+            Reproductor(medio.uri, { it.setDataSource(contexto, medio.uri) }) {
                 fallo = true
                 reproducir = false
             }
