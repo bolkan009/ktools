@@ -6,8 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -43,6 +45,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -135,6 +139,7 @@ fun PantallaPrincipal(
                 } else if (seccion == PRIVACIDAD) {
                     TextButton(onClick = { acciones.limpiar(elegidos) }) { Text(stringResource(R.string.limpiar)) }
                 } else {
+                    BotonFavorito(elegidos.all { it.id in vm.favoritos }) { acciones.favorito(elegidos) }
                     BotonIcono(Icons.Filled.Share, R.string.compartir) { acciones.compartir(elegidos) }
                     BotonIcono(Icons.Filled.Delete, R.string.borrar) { acciones.borrar(elegidos) }
                 }
@@ -147,6 +152,7 @@ fun PantallaPrincipal(
                 val titulo = when {
                     enPapelera -> stringResource(R.string.papelera)
                     seccion == PRIVACIDAD -> stringResource(R.string.privacidad)
+                    albumAbierto == FAVORITOS -> stringResource(R.string.favoritos)
                     albumAbierto != null -> visibles.firstOrNull()?.album.orEmpty()
                     seccion == 1 -> stringResource(R.string.albumes)
                     else -> stringResource(R.string.fotos)
@@ -198,8 +204,15 @@ fun PantallaPrincipal(
                     Modifier.align(if (consulta != null) Alignment.TopCenter else Alignment.Center).padding(28.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                seccion == 1 && albumAbierto == null && consulta == null -> CuadriculaAlbumes(vm.albumes, posicion) { alAbrirAlbum(it) }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.columnas, posicion) {
+                seccion == 1 && albumAbierto == null && consulta == null -> {
+                    val nombre = stringResource(R.string.favoritos)
+                    val albumes = remember(vm.albumes, vm.medios, vm.favoritos) {
+                        val f = vm.medios.filter { it.id in vm.favoritos }
+                        if (f.isEmpty()) vm.albumes else listOf(Album(FAVORITOS, nombre, f.take(6), f.size)) + vm.albumes
+                    }
+                    CuadriculaAlbumes(albumes, posicion) { alAbrirAlbum(it) }
+                }
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.columnas, posicion) {
                     vm.cambiarColumnas(vm.columnas + it)
                 }
             }
@@ -268,6 +281,22 @@ fun BotonIcono(icono: ImageVector, descripcion: Int, tinte: Color = MaterialThem
     IconButton(onClick = alTocar) { Icon(icono, stringResource(descripcion), tint = tinte) }
 }
 
+@Composable
+fun BotonFavorito(activo: Boolean, tinte: Color = MaterialTheme.colorScheme.onSurface, alTocar: () -> Unit) {
+    val tamano by animateFloatAsState(if (activo) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "corazon")
+    IconButton(onClick = alTocar) {
+        Icon(
+            if (activo) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            stringResource(if (activo) R.string.quitar_favorito else R.string.agregar_favorito),
+            Modifier.graphicsLayer {
+                scaleX = tamano
+                scaleY = tamano
+            },
+            tint = if (activo) MaterialTheme.colorScheme.tertiary else tinte,
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CuadriculaFotos(
@@ -276,6 +305,7 @@ private fun CuadriculaFotos(
     alSeleccionar: (Set<Long>) -> Unit,
     alAbrir: (Medio) -> Unit,
     enPapelera: Boolean,
+    favoritos: Set<Long>,
     columnas: Int,
     posicion: LazyGridState,
     alPellizcar: (Int) -> Unit,
@@ -353,6 +383,14 @@ private fun CuadriculaFotos(
                                     .padding(horizontal = 5.dp, vertical = 1.dp),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        if (medio.id in favoritos) {
+                            Icon(
+                                Icons.Filled.Favorite, stringResource(R.string.favorito),
+                                Modifier.align(Alignment.BottomStart).padding(5.dp).size(22.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(4.dp),
+                                tint = Color.White,
                             )
                         }
                         if (elegida) {

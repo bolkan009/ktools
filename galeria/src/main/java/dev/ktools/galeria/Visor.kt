@@ -73,7 +73,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.launch
 
 @Composable
-fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acciones, alCerrar: () -> Unit) {
+fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Set<Long>, acciones: Acciones, alCerrar: () -> Unit) {
     val paginas = rememberPagerState(
         initialPage = remember { medios.indexOfFirst { it.id == inicial }.coerceAtLeast(0) },
     ) { medios.size }
@@ -167,6 +167,7 @@ fun Visor(medios: List<Medio>, inicial: Long, enPapelera: Boolean, acciones: Acc
                         acciones.borrarSiempre(listOf(actual))
                     }
                 } else {
+                    BotonFavorito(actual.id in favoritos, Color.White) { acciones.favorito(listOf(actual)) }
                     BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) {
                         acciones.compartir(listOf(actual))
                     }

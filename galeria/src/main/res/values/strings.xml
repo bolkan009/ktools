@@ -23,7 +23,7 @@
     <string name="cancelar">Cancelar</string>
     <string name="borrar_aviso">En esta versión de Android no hay papelera. No podrás recuperarlo.</string>
     <string name="sin_limpiar_titulo">Puede incluir tu ubicación</string>
-    <string name="sin_limpiar_texto">Los videos y GIF se comparten tal cual y pueden llevar datos ocultos, como dónde se grabaron. Las fotos sí se limpian.</string>
+    <string name="sin_limpiar_texto">No se pudo limpiar algún archivo, por su formato o por falta de espacio. Puede llevar datos ocultos, como el lugar donde se grabó.</string>
     <string name="compartir_igual">Compartir igual</string>
     <string name="error_compartir">No se pudo limpiar una foto, así que no se compartió nada</string>
     <string name="error_borrar">No se pudo borrar</string>
@@ -91,4 +91,9 @@
     <string name="negro_puro_texto">En modo oscuro, usa fondo negro. Ahorra batería en pantallas OLED.</string>
     <string name="titulos_puntos">Títulos de puntos</string>
     <string name="por_fila">Fotos por fila</string>
+    <string name="favoritos">Favoritos</string>
+    <string name="favorito">Favorito</string>
+    <string name="agregar_favorito">Agregar a favoritos</string>
+    <string name="quitar_favorito">Quitar de favoritos</string>
+    <string name="preparando">Preparando copia sin ubicación</string>
 </resources>

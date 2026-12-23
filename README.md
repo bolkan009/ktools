@@ -9,7 +9,7 @@ abierto. La primera es la **Galería**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Galería 0.4
+## Galería 0.5
 
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
 - **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
@@ -20,6 +20,7 @@ abierto. La primera es la **Galería**.
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
 - **Temas:** Puntos, Medianoche, Bosque, Arena, Lila, Cerezo o los colores de tu teléfono (Android 12+), en claro u
   oscuro, con negro puro opcional
+- Favoritos, con su propio álbum. Se guardan solo en el teléfono y se pierden al desinstalar
 - Gestos: pellizca para cambiar cuántas fotos caben por fila, desliza hacia abajo para cerrar una foto y arrastra el
   asa lateral para saltar entre meses
 - Búsqueda por nombre, álbum, tipo y fecha: `viaje julio 2021`
@@ -30,7 +31,8 @@ abierto. La primera es la **Galería**.
 
 - **No declara el permiso `INTERNET`.** Cada compilación revisa el APK y falla si alguna librería lo agrega.
 - Las fotos JPEG y PNG se limpian sin perder calidad. Los demás formatos, como HEIC y WebP, se convierten a JPEG.
-- **Los videos y GIF se comparten sin limpiar.** La app avisa antes de hacerlo.
+- Los videos MP4, MOV y 3GP se comparten sin ubicación, y los GIF sin comentarios ni datos ocultos. Un video puede
+  conservar otros datos, como la fecha. Si algo no se puede limpiar, la app avisa antes de compartirlo.
 - El bloqueo impide abrir la app, pero **no cifra tus fotos**: otras apps con permiso pueden seguir leyéndolas.
 - Permiso de ubicación de fotos (`ACCESS_MEDIA_LOCATION`): solo se pide en la pestaña
   Privacidad o si tocas *Comprobar* en los detalles.

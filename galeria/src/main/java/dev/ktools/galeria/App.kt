@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -50,6 +53,7 @@ import dev.ktools.core.Apariencia
 import dev.ktools.core.TituloPuntos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +70,7 @@ class Acciones(
     val restaurar: (List<Medio>) -> Unit,
     val borrarSiempre: (List<Medio>) -> Unit,
     val limpiar: (List<Medio>) -> Unit,
+    val favorito: (List<Medio>) -> Unit,
 )
 
 @Composable
@@ -190,15 +195,23 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
         permisoEscritura.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
     }
 
-    fun enviar(medios: List<Medio>) {
-        alcance.launch {
+    var envio by remember { mutableStateOf<Job?>(null) }
+    var avanceEnvio by remember { mutableFloatStateOf(0f) }
+    fun enviar(medios: List<Medio>, aunSinLimpiar: Boolean = false) {
+        if (envio?.isActive == true) return
+        avanceEnvio = 0f
+        envio = alcance.launch {
             try {
-                contexto.startActivity(Compartir.preparar(contexto, medios))
+                contexto.startActivity(Compartir.preparar(contexto, medios, aunSinLimpiar) { avanceEnvio = it })
                 seleccion = emptySet()
+            } catch (e: Compartir.SinLimpiar) {
+                confirmarEnvio = medios
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 avisar(R.string.error_compartir)
+            } finally {
+                envio = null
             }
         }
     }
@@ -236,11 +249,12 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
 
     val acciones = remember(contexto) {
         Acciones(
-            compartir = { if (it.all(Compartir::seLimpia)) enviar(it) else confirmarEnvio = it },
+            compartir = { enviar(it) },
             borrar = { if (hayPapelera) pedirAlSistema(it, true) else confirmarBorrado = it },
             restaurar = { pedirAlSistema(it, false) },
             borrarSiempre = { pedirAlSistema(it, null) },
             limpiar = { confirmarLimpieza = it.take(MAXIMO_POR_VEZ) },
+            favorito = vm::alternarFavoritos,
         )
     }
 
@@ -256,11 +270,12 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
             value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo) }
         }
     }
-    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, consulta, encontrados) {
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, consulta, encontrados) {
         when {
             consulta != null -> encontrados
             enPapelera -> vm.papelera
             seccion == PRIVACIDAD -> vm.conUbicacion
+            albumAbierto == FAVORITOS -> vm.medios.filter { it.id in vm.favoritos }
             albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
             else -> vm.medios
         }
@@ -303,7 +318,7 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
 
         val abierto = visorAbierto
         if (abierto != null && visibles.isNotEmpty()) {
-            Visor(visibles, abierto, enPapelera, acciones) { visorAbierto = null }
+            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones) { visorAbierto = null }
         }
     }
 
@@ -312,6 +327,7 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
         enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
         exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
     ) { PantallaAjustes(vm, apariencia) { ajustes = false } }
+    envio?.let { PreparandoEnvio(avanceEnvio) { it.cancel() } }
     confirmarBorrado?.let { medios ->
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
             borrarSinPapelera(medios)
@@ -326,8 +342,32 @@ private fun Galeria(vm: GaleriaViewModel, apariencia: Apariencia, parcial: Boole
         Dialogo(
             R.string.sin_limpiar_titulo, R.string.sin_limpiar_texto, R.string.compartir_igual,
             { confirmarEnvio = null },
-        ) { enviar(medios) }
+        ) { enviar(medios, aunSinLimpiar = true) }
     }
+}
+
+/** Solo aparece si tarda: con fotos normales ni se nota. */
+@Composable
+private fun PreparandoEnvio(avance: Float, alCancelar: () -> Unit) {
+    var tarda by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(400)
+        tarda = true
+    }
+    if (!tarda) return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.preparando)) },
+        text = {
+            LinearProgressIndicator(
+                progress = { avance },
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.secondary,
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+            )
+        },
+        confirmButton = { TextButton(onClick = alCancelar) { Text(stringResource(R.string.cancelar)) } },
+    )
 }
 
 @Composable

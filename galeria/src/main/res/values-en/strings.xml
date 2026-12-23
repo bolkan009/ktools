@@ -23,7 +23,7 @@
     <string name="cancelar">Cancel</string>
     <string name="borrar_aviso">This Android version has no trash. You will not be able to recover it.</string>
     <string name="sin_limpiar_titulo">It may include your location</string>
-    <string name="sin_limpiar_texto">Videos and GIFs are shared as they are and may carry hidden data, such as where they were recorded. Photos are cleaned.</string>
+    <string name="sin_limpiar_texto">A file could not be cleaned, because of its format or lack of space. It may carry hidden data, such as where it was recorded.</string>
     <string name="compartir_igual">Share anyway</string>
     <string name="error_compartir">A photo could not be cleaned, so nothing was shared</string>
     <string name="error_borrar">Could not delete</string>
@@ -88,4 +88,9 @@
     <string name="negro_puro_texto">In dark mode, uses a black background. Saves battery on OLED screens.</string>
     <string name="titulos_puntos">Dotted titles</string>
     <string name="por_fila">Photos per row</string>
+    <string name="favoritos">Favorites</string>
+    <string name="favorito">Favorite</string>
+    <string name="agregar_favorito">Add to favorites</string>
+    <string name="quitar_favorito">Remove from favorites</string>
+    <string name="preparando">Preparing a copy without location</string>
 </resources>

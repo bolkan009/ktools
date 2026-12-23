@@ -74,6 +74,17 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { Compartir.borrarCopiasViejas(app) }
     }
 
+    var favoritos by mutableStateOf<Set<Long>>(emptySet())
+        private set
+
+    /** Si todas ya son favoritas las quita; si no, las agrega. */
+    fun alternarFavoritos(lista: List<Medio>) {
+        val agregar = lista.any { it.id !in favoritos }
+        val ids = lista.map { it.id }.toSet()
+        favoritos = if (agregar) favoritos + ids else favoritos - ids
+        viewModelScope.launch(Dispatchers.IO) { indice.guardarFavoritos(lista, agregar) }
+    }
+
     fun recargar(espera: Long = 0) {
         carga?.cancel()
         carga = viewModelScope.launch {
@@ -86,6 +97,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
                 Triple(lista, leerMedios(app, fechas, enPapelera = true), agruparAlbumes(lista))
             }
             if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
+            favoritos = withContext(Dispatchers.IO) { indice.favoritos(todos) }
             medios = todos
             papelera = borrados
             albumes = grupos

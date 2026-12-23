@@ -42,6 +42,9 @@ data class Medio(
     fun archivo(): File? = ruta?.let(::File)?.takeIf { it.canRead() }
 }
 
+/** Número del álbum Favoritos, que no existe para Android. */
+const val FAVORITOS = Long.MIN_VALUE
+
 data class Album(val id: Long, val nombre: String, val portadas: List<Medio>, val total: Int)
 
 val hayPapelera: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R

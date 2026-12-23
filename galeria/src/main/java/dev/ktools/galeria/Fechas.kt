@@ -88,21 +88,55 @@ object Exif {
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 2) {
+class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 3) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE fechas (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, fecha INTEGER)")
         crearUbicacion(db)
+        crearFavoritos(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
         if (vieja < 2) crearUbicacion(db)
+        if (vieja < 3) crearFavoritos(db)
     }
 
     // Guarda si hay ubicación o no, nunca cuál es.
     private fun crearUbicacion(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE ubicacion (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, estado INTEGER NOT NULL)")
+
+    // Nombre y tamaño sirven para reconocer la foto si Android le cambia el número, por ejemplo al moverla.
+    private fun crearFavoritos(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE favoritos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, bytes INTEGER NOT NULL)")
+
+    fun favoritos(medios: List<Medio>): Set<Long> {
+        class Fila(val id: Long, val nombre: String, val bytes: Long)
+        val filas = ArrayList<Fila>()
+        readableDatabase.query("favoritos", arrayOf("id", "nombre", "bytes"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) filas += Fila(c.getLong(0), c.getString(1), c.getLong(2))
+        }
+        if (filas.isEmpty()) return emptySet()
+        val porId = medios.associateBy { it.id }
+        val porNombre by lazy { medios.associateBy { it.nombre to it.bytes } }
+        return filas.mapNotNullTo(HashSet()) { f ->
+            porId[f.id]?.takeIf { it.nombre == f.nombre }?.id ?: porNombre[f.nombre to f.bytes]?.id
+        }
+    }
+
+    fun guardarFavoritos(medios: List<Medio>, si: Boolean) = enLote { db ->
+        medios.forEach { m ->
+            db.delete("favoritos", "id = ? OR (nombre = ? AND bytes = ?)", arrayOf(m.id.toString(), m.nombre, m.bytes.toString()))
+            if (si) {
+                val fila = ContentValues().apply {
+                    put("id", m.id)
+                    put("nombre", m.nombre)
+                    put("bytes", m.bytes)
+                }
+                db.insert("favoritos", null, fila)
+            }
+        }
+    }
 
     class Revision(val modificado: Long, val estado: Estado)
 

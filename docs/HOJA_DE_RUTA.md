@@ -4,8 +4,9 @@
 - [x] 0.2 Fechas reales, búsqueda, detalles de privacidad, bloqueo con huella o PIN
 - [x] 0.3 Revisión de privacidad: encontrar y borrar ubicaciones en grupo, también en videos; firma propia
 - [x] 0.4 Temas de color, gestos, transiciones, desplazamiento rápido por fecha y GIF animados
-- [ ] Siguiente: limpiar videos al compartir, HEIC, favoritos, recortar
-- [ ] 0.5 Bóveda cifrada con copia de seguridad
+- [x] 0.5 Compartir videos y GIF sin datos ocultos; favoritos
+- [ ] Siguiente: limpiar HEIC, recortar, conservar ajustes y favoritos entre versiones
+- [ ] Bóveda cifrada con copia de seguridad
 - [ ] 1.0 Firma propia, compilaciones reproducibles y F-Droid
 - [ ] Después: búsqueda por contenido con IA local y opcional
 

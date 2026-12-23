@@ -11,12 +11,13 @@ import java.io.OutputStream
  * Los flujos deben tener búfer: se leen byte por byte.
  */
 object LimpiadorMetadatos {
-    enum class Formato { JPEG, PNG, OTRO }
+    enum class Formato { JPEG, PNG, GIF, OTRO }
 
     fun detectar(inicio: ByteArray): Formato = when {
         inicio.size >= 3 && inicio[0] == 0xFF.toByte() && inicio[1] == 0xD8.toByte() &&
             inicio[2] == 0xFF.toByte() -> Formato.JPEG
         inicio.size >= 8 && inicio.copyOf(8).contentEquals(FIRMA_PNG) -> Formato.PNG
+        inicio.empiezaCon("GIF8") -> Formato.GIF
         else -> Formato.OTRO
     }
 
@@ -62,6 +63,56 @@ object LimpiadorMetadatos {
             if (conservar) salida.write(cabecera)
             copiar(entrada, if (conservar) salida else null, largo.toLong() + 4) // + CRC
             if (tipo == "IEND") return
+        }
+    }
+
+    /** Conserva cuadros, tiempos y repetición; descarta comentarios, XMP y cualquier extensión desconocida. */
+    fun limpiarGif(entrada: InputStream, salida: OutputStream) {
+        val cabecera = entrada.exactos(13)
+        if (!cabecera.empiezaCon("GIF8")) throw IOException("No es GIF")
+        salida.write(cabecera)
+        copiar(entrada, salida, tablaDeColores(cabecera[10]))
+        while (true) {
+            when (val tipo = entrada.byte()) {
+                0x3B -> {
+                    salida.write(tipo)
+                    return
+                }
+                0x2C -> {
+                    val imagen = entrada.exactos(9)
+                    salida.write(tipo)
+                    salida.write(imagen)
+                    copiar(entrada, salida, tablaDeColores(imagen[8]) + 1) // + tamaño mínimo LZW
+                    copiarTrozos(entrada, salida)
+                }
+                0x21 -> {
+                    val etiqueta = entrada.byte()
+                    val largo = entrada.byte()
+                    val primero = entrada.exactos(largo)
+                    val conservar = etiqueta == 0xF9 || etiqueta == 0x01 || (etiqueta == 0xFF &&
+                        (primero.empiezaCon("NETSCAPE2.0") || primero.empiezaCon("ANIMEXTS1.0")))
+                    if (conservar) {
+                        salida.write(tipo); salida.write(etiqueta); salida.write(largo)
+                        salida.write(primero)
+                    }
+                    if (largo > 0) copiarTrozos(entrada, if (conservar) salida else null)
+                }
+                else -> throw IOException("Bloque desconocido")
+            }
+        }
+    }
+
+    private fun tablaDeColores(banderas: Byte): Long {
+        val b = banderas.toInt()
+        return if (b and 0x80 != 0) 3L * (2 shl (b and 7)) else 0L
+    }
+
+    private fun copiarTrozos(entrada: InputStream, salida: OutputStream?) {
+        while (true) {
+            val n = entrada.byte()
+            salida?.write(n)
+            if (n == 0) return
+            copiar(entrada, salida, n.toLong())
         }
     }
 

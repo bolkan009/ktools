@@ -182,6 +182,31 @@ if r:
     tocar("Close|Cerrar"); atras()
 else: anotar("buscar el video", False)
 tocar("Back|Atrás", espera=3)
+def compartidas():
+    return [f for f in sh(f"run-as {APP} find cache/compartir -type f").split() if f.startswith("cache/")]
+
+
+for texto, patron, extension in (("VID_001", "Video, .*", ".mp4"), ("MOVIDO", FOTO, ".gif")):
+    buscar_fotos(texto); r = buscar(patron, 8)
+    if not r:
+        anotar(f"buscar {texto}", False); continue
+    x1, y1 = centro(r[0]); sh(f"input tap {x1} {y1}"); time.sleep(2)
+    anotar(f"compartir {extension}", tocar("Share|Compartir")); foto(f"18-compartir{extension}", 4)
+    copias = [f for f in compartidas() if f.endswith(extension)]
+    if copias:
+        copia = adb("exec-out", "run-as", APP, "cat", copias[0], binario=True)
+        ruta = next(f for f in sh("find /sdcard/DCIM/Camera /sdcard/Pictures/Viaje -type f").split() if texto in f)
+        fuente = adb("exec-out", "cat", ruta, binario=True)
+        if extension == ".mp4":
+            anotar("video compartido sin ubicación", b"loci" in fuente and b"loci" not in copia and len(copia) == len(fuente), f"({len(copia)} bytes)")
+        else:
+            c = Image.open(io.BytesIO(copia))
+            anotar("GIF compartido sin comentarios y con movimiento", b"SECRETO" in fuente and b"SECRETO" not in copia and c.n_frames == Image.open(io.BytesIO(fuente)).n_frames)
+    else: anotar(f"copia limpia de {extension}", False)
+    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2)
+    for _ in range(3):
+        if buscar("Settings|Ajustes", 1): break
+        atras()
 buscar_fotos("WA0007"); r = buscar(FOTO, 5)
 anotar("fecha tomada del nombre de WhatsApp", [n.get("content-desc", "")[-10:] for n in r] == ["2022-03-10"])
 tocar("Back|Atrás", espera=3)
@@ -214,6 +239,17 @@ tocar("Photos|Fotos")
 buscar_fotos("trasladada"); r = buscar(FOTO, 5)
 anotar("conserva su día tras limpiar", [n.get("content-desc", "")[-10:] for n in r] == ["2021-07-15"])
 tocar("Back|Atrás", espera=3)
+
+# Favoritos
+tocar("Photos|Fotos"); r = buscar(FOTO)
+if r:
+    x1, y1 = centro(r[0]); sh(f"input tap {x1} {y1}"); time.sleep(2)
+    anotar("marcar favorito", tocar("Add to favorites|Agregar a favoritos") and bool(buscar("Remove from favorites|Quitar de favoritos", 4)))
+    foto("33-favorito"); atras()
+    sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3)
+    tocar("Albums|Álbumes"); foto("34-album-favoritos", 2)
+    anotar("álbum Favoritos tras reabrir", tocar("Favorites|Favoritos") and len(buscar(TODO)) == 1)
+    foto("35-favoritos"); atras()
 
 # Gestos y apariencia
 tocar("Photos|Fotos")

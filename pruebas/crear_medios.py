@@ -45,7 +45,7 @@ for i in range(24):
 g = Image.new("RGB", (1600, 1200), (40, 60, 90)); ImageDraw.Draw(g).rectangle([0, 0, 260, 1200], fill=(215, 25, 33))
 g.save(f"{camara}/GIRADA.jpg", exif=exif(hoy, 6))
 cuadros = [Image.new("RGB", (600, 450), c) for c in ("#D71921", "#2F5FD0", "#2E7D4F", "#F2C14E")]
-cuadros[0].save(f"{viaje}/MOVIDO.gif", save_all=True, append_images=cuadros[1:], duration=300, loop=0)
+cuadros[0].save(f"{viaje}/MOVIDO.gif", save_all=True, append_images=cuadros[1:], duration=300, loop=0, comment=b"GIF-SECRETO")
 os.utime(f"{viaje}/MOVIDO.gif", (hoy.timestamp() - 4 * 86400,) * 2)  # que no esté entre las primeras, que se borran
 # Copiadas de otro teléfono: el archivo es de hoy, pero la foto no.
 paisaje(1200, 900, 0.45).save(f"{camara}/TRASLADADA.jpg", exif=exif(datetime.datetime(2021, 7, 15, 18, 30)))
