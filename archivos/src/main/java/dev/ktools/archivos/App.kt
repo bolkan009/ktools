@@ -250,7 +250,7 @@ private fun BarraTarea() {
                 }
                 Text(
                     t.nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             TextButton(onClick = { t.cancelar() }) { Text(stringResource(R.string.cancelar)) }

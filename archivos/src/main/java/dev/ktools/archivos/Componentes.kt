@@ -207,7 +207,7 @@ fun Fila(cual: String, titulo: String, detalle: String, modifier: Modifier = Mod
 ) {
     Baldosa(cual, 46.dp)
     Column(Modifier.weight(1f)) {
-        Text(titulo, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        Text(titulo, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
