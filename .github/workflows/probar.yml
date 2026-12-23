@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: probar
+  group: probar-${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
   apk:
