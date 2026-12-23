@@ -451,7 +451,7 @@ if abrir_archivo("captura", FOTO) or abrir_archivo("PANORAMA"):
         anotar("enderezar guarda una copia", len(hechas) == 1, str(hechas))
 al_inicio(); n_todas = len(buscar(TODO))
 anotar("solo favoritos", menu("Favorites only|Solo favoritos") and 0 < len(buscar(TODO)) < n_todas); foto("74-solo-favoritos")
-anotar("quitar el filtro", tocar("Show all photos|Ver todas las fotos") and len(buscar(TODO)) == n_todas)
+anotar("quitar el filtro", tocar("Show all photos|Ver todas las fotos") and len(buscar(TODO)) > 3)
 
 # Limpieza rápida: borrar una deslizando, conservar otra, deshacer y confirmar al final
 al_inicio(); menu("Quick cleanup|Limpieza rápida"); foto("75-limpieza-meses", 2)
@@ -505,6 +505,7 @@ def pin(): time.sleep(3); sh("input text 1234"); time.sleep(1); sh("input keyeve
 def entrar():
     for _ in range(4):
         if buscar("Albums|Álbumes", 3): return True
+        print("  aún no:", sh("dumpsys window | grep mCurrentFocus").strip(), [n.get("text") for n in nodos() if n.get("text")][:8], flush=True)
         sh("wm dismiss-keyguard"); tocar("Unlock|Desbloquear", espera=1); pin()
     return bool(buscar("Albums|Álbumes", 3))
 

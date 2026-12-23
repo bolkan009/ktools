@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -82,6 +85,38 @@ fun Modifier.arrastrarAbajo(alMover: (Float) -> Unit, alSoltar: () -> Unit) = po
             }
         } while (evento.changes.any { it.pressed })
         if (arrastrando) alSoltar()
+    }
+}
+
+/**
+ * Deslizar hacia un lado. Mide dónde está el dedo, también al levantarlo: en un teléfono lento el último tramo
+ * de un gesto rápido solo llega en ese momento. [alSoltar] recibe -1, 1 o, si no fue suficiente, 0.
+ */
+fun Modifier.arrastrarDeLado(clave: Any, alMover: (Float) -> Unit, alSoltar: (Int) -> Unit) = pointerInput(clave) {
+    awaitEachGesture {
+        val toque = awaitFirstDown(requireUnconsumed = false)
+        val inicio = awaitHorizontalTouchSlopOrCancellation(toque.id) { cambio, _ -> cambio.consume() } ?: return@awaitEachGesture
+        val velocimetro = VelocityTracker()
+        velocimetro.addPointerInputChange(toque)
+        velocimetro.addPointerInputChange(inicio)
+        alMover(inicio.position.x - toque.position.x)
+        while (true) {
+            val dedo = awaitPointerEvent().changes.firstOrNull { it.id == toque.id }
+            if (dedo == null || dedo.isConsumed) {
+                alSoltar(0)
+                break
+            }
+            dedo.consume()
+            velocimetro.addPointerInputChange(dedo)
+            val total = dedo.position.x - toque.position.x
+            alMover(total)
+            if (!dedo.pressed) {
+                val velocidad = velocimetro.calculateVelocity().x
+                val lanzado = abs(velocidad) > 900.dp.toPx() && velocidad * total > 0 && abs(total) > 32.dp.toPx()
+                alSoltar(if (lanzado || abs(total) > size.width * 0.28f) (if (total < 0) -1 else 1) else 0)
+                break
+            }
+        }
     }
 }
 

@@ -371,7 +371,7 @@ private fun PaginaVideo(medio: Medio, visible: Boolean) {
                 reproducir = false
             }
         } else {
-            Miniatura(medio, Modifier.fillMaxSize(), ContentScale.Fit)
+            Miniatura(medio, Modifier.fillMaxSize(), ContentScale.Fit, fondo = Color.Transparent)
             if (fallo) {
                 Text(stringResource(R.string.error_abrir), color = Color.White)
             } else {

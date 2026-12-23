@@ -8,7 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +58,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 
 private class Mes(val mes: YearMonth, val medios: List<Medio>, val pendientes: List<Medio>)
 
@@ -160,20 +158,11 @@ private fun Repaso(vm: GaleriaViewModel, cola: List<Medio>, yaRevisado: Boolean,
                         }
                     }
                     Box(
-                        Modifier.fillMaxSize().pointerInput(primera.id) {
-                            ancho = size.width
-                            var total = 0f // lo dibujado puede ir un cuadro por detrás del dedo; esto no
-                            detectHorizontalDragGestures(
-                                onDragStart = { total = lado.value },
-                                onDragEnd = { if (abs(total) > size.width * 0.28f) lanzar(total < 0) else alcance.launch { lado.animateTo(0f, spring()) } },
-                                onDragCancel = { alcance.launch { lado.animateTo(0f, spring()) } },
-                            ) { cambio, paso ->
-                                cambio.consume()
-                                total += paso
-                                val destino = total
-                                alcance.launch { lado.snapTo(destino) }
-                            }
-                        }.graphicsLayer {
+                        Modifier.fillMaxSize().onSizeChanged { ancho = it.width }.arrastrarDeLado(
+                            primera.id,
+                            alMover = { alcance.launch { lado.snapTo(it) } },
+                            alSoltar = { if (it != 0) lanzar(it < 0) else alcance.launch { lado.animateTo(0f, spring()) } },
+                        ).graphicsLayer {
                             translationX = lado.value
                             rotationZ = lado.value / size.width * 9f
                         }.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { alVer(primera) },

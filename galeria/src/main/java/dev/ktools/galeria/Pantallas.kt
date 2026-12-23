@@ -578,6 +578,7 @@ fun Miniatura(
     modifier: Modifier = Modifier,
     escala: ContentScale = ContentScale.Crop,
     grande: Boolean = false,
+    fondo: Color = MaterialTheme.colorScheme.surfaceVariant,
     alFallar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
@@ -598,7 +599,7 @@ fun Miniatura(
     if (grande && !medio.esVideo) {
         LaunchedEffect(medio.uri, medio.modificado) { Imagenes.paraPantalla(contexto, medio)?.let { mapa = it; fallo = false } }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.background(fondo), contentAlignment = Alignment.Center) {
         mapa?.let {
             Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize().graphicsLayer { alpha = opacidad.value }, contentScale = escala)
         }
