@@ -27,7 +27,7 @@ jobs:
   probar:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +47,7 @@ jobs:
       - name: Crear fotos inventadas
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg
-          python3 -m venv venv && venv/bin/pip install -q pillow piexif
+          python3 -m venv venv && venv/bin/pip install -q pillow piexif segno qrcode-artistic
           venv/bin/python pruebas/crear_medios.py medios
       - uses: reactivecircus/android-emulator-runner@v2
         env:

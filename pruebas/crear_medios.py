@@ -1,6 +1,7 @@
 """Crea fotos y videos inventados para probar la galería. No hay nada personal aquí."""
-import colorsys, datetime, os, random, subprocess, sys
+import colorsys, datetime, os, random, shutil, subprocess, sys
 import piexif
+import segno
 from PIL import Image, ImageDraw
 
 base = sys.argv[1]
@@ -58,3 +59,7 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s
                 "-i", "sine=440:d=40", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "baseline",
                 "-c:a", "aac", "-metadata", "location=+19.4167-099.1333/", "-metadata", f"creation_time={datetime.datetime.utcnow():%Y-%m-%dT%H:%M:%SZ}",
                 f"{camara}/VID_001.mp4"], check=True)
+
+shutil.copy(f"{camara}/IMG_004.jpg", f"{viaje}/COPIA_IDENTICA.jpg")  # misma foto, archivo más nuevo
+codigo = segno.make("https://ejemplo.mx/ktools", error="m").to_pil(scale=12).convert("RGB")
+lienzo = paisaje(1200, 1600, 0.55); lienzo.paste(codigo, (350, 600)); lienzo.save(f"{viaje}/CODIGO.png")
