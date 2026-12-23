@@ -9,7 +9,7 @@ abierto. Ya están la **Galería** y **Archivos**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Archivos 0.1
+## Archivos 0.2
 
 Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de no perder nada.
 
@@ -22,10 +22,16 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
 - Búsqueda que muestra resultados según aparecen, con comodines y filtros de fecha, tamaño y tipo
 - ZIP: crear, extraer y mirar dentro sin descomprimir. Rechaza los que intentan escribir fuera de su carpeta
 - Cifrado de archivos con contraseña (AES-256-GCM), renombrar varios a la vez, favoritos, editor de texto y bloqueo con huella
+- **Carpetas cifradas:** lo que mueves dentro se cifra, nombres incluidos, se comprueba y el original se quita. Para ver un
+  archivo no se escribe descifrado en ningún sitio, y la carpeta se cierra sola al minuto de salir. El original se borra de forma
+  normal: con herramientas de recuperación aún podrían quedar restos en la memoria
+- **Datos ocultos de las fotos:** muestra dónde y con qué se tomó. Al compartir, envía una copia sin la ubicación; si no puede
+  asegurarlo, avisa antes
+- **Otras apps:** abre carpetas de las apps que las ofrecen a Android, como Nextcloud o Termux, y trae archivos sueltos de las demás
 - Tarjeta SD y USB en Android 11 o posterior; en versiones anteriores Android puede no dejar escribir en ellas
 
-**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z, y no conecta con nubes ni con la red
-local, porque eso exigiría el permiso de internet.
+**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z, y no conecta por sí misma con nubes ni
+con la red local, porque eso exigiría el permiso de internet.
 
 Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
 huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, que siempre pregunta).

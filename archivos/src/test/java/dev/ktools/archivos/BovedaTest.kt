@@ -110,6 +110,14 @@ class BovedaTest {
         assertTrue(Boveda.es(boveda.carpeta))
     }
 
+    @Test fun noSaleEnRecientesPeroCuentaSuEspacio() {
+        guardar(archivo("a.txt", ByteArray(5000)), mover = true)
+        archivo("b.txt")
+        val ix = Indice.crear(listOf(raiz)) {}
+        assertEquals(listOf("b.txt"), ix.recientes.map { it.nombre })
+        assertTrue(ix.suma(Tipo.CIFRADO) > 5000)
+    }
+
     @Test fun otraContrasenaNoAbre() {
         try {
             Boveda.abrir(boveda.carpeta, "otra cosa".toCharArray())

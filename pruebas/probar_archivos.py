@@ -270,7 +270,7 @@ def abrir_privado(clave="clave1234"):
 
 
 ir(["Documents"]); tocar("Crear"); tocar("Nueva carpeta cifrada"); rellenar(1, "clave1234"); rellenar(2, "clave1234"); foto("29-nueva-cifrada")
-sh("input keyevent 111"); time.sleep(1); tocar("Crear", -1)
+tocar("Crear", -1)
 anotar("crear carpeta cifrada", bool(buscar("Aún no hay nada.*", 25)) and hay("Documents/Privado/boveda.ktools"))
 antes = huella("DCIM/con gps.jpg")
 ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado("incorrecta")
@@ -289,7 +289,9 @@ anotar("sacar devuelve lo mismo", esperar(lambda: hay("Documents/con gps.jpg"), 
 # --- 0.2: ubicaciones de otras apps, con la que Android trae de fábrica ---
 sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
 hasta("Agregar ubicación"); time.sleep(3); foto("31-selector")
-tocar("Documents"); tocar("Destino"); tocar("(?i)(usar esta carpeta|use this folder)"); tocar("(?i)(permitir|allow)")
+if not buscar("Documents", 2):  # Android 10 empieza en Descargas
+    tocar("Mostrar raíces|Show roots"); foto("31-selector-raices"); tocar(r"Android SDK.*|AOSP.*|sdk_.*|Memoria interna|Almacenamiento interno")
+tocar("Documents"); tocar("Destino"); tocar("(?i)(usar esta carpeta|use this folder|permitir acceso a.*|allow access to.*)"); tocar("(?i)(permitir|allow)")
 sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(3)
 anotar("la ubicación se queda en Inicio", hasta("Destino")); foto("33-ubicacion")
 anotar("ver dentro de la ubicación", bool(buscar(r"notas\.txt")))

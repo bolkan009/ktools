@@ -144,7 +144,8 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
             e.esCarpeta && Boveda.es(f) -> vm.entrarCifrada(f)
             e.esCarpeta -> vm.abrir(Origen.Carpeta(e.ruta))
             extension(e.nombre) in setOf("zip", "jar", "cbz") -> zip = f
-            e.tipo == Tipo.CIFRADO -> hoja = Hoja.Clave(f, cifrar = false)
+            Boveda.esSuyo(e.nombre) && Boveda.es(f.parentFile!!) -> vm.entrarCifrada(f.parentFile!!)
+            f.name.endsWith(Cifrado.EXTENSION, ignoreCase = true) -> hoja = Hoja.Clave(f, cifrar = false)
             esTexto(e.nombre) && e.tamano <= Textos.MAXIMO -> texto = f
             !Abrir.con(contexto, f) -> hoja = Hoja.AbrirComo(f)
         }

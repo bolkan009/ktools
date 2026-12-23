@@ -75,7 +75,7 @@ class Indice(
             alAvanzar(todos.size)
             return Indice(
                 porTipo = todos.groupBy { it.tipo },
-                recientes = todos.sortedByDescending { it.fecha }.take(RECIENTES),
+                recientes = todos.filter { !Boveda.esSuyo(it.nombre) }.sortedByDescending { it.fecha }.take(RECIENTES),
                 grandes = todos.sortedByDescending { it.tamano }.take(GRANDES).filter { it.tamano > 0 },
                 vacias = vacias.sortedBy { it.ruta },
                 tamanos = tamanos,

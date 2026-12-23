@@ -140,7 +140,7 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
                 if (una != null && una.esCarpeta) Opcion(R.string.abrir_pestana) { vm.nuevaPestana(una.ruta) }
                 if (una != null && !una.esCarpeta) {
                     Opcion(R.string.abrir_con) { if (!Abrir.con(contexto, una.archivo, elegir = true)) alPedir(Hoja.AbrirComo(una.archivo)) }
-                    if (una.tipo == Tipo.CIFRADO) Opcion(R.string.descifrar) { alPedir(Hoja.Clave(una.archivo, cifrar = false)) }
+                    if (una.nombre.endsWith(Cifrado.EXTENSION, ignoreCase = true)) Opcion(R.string.descifrar) { alPedir(Hoja.Clave(una.archivo, cifrar = false)) }
                     else Opcion(R.string.cifrar) { alPedir(Hoja.Clave(una.archivo, cifrar = true)) }
                 }
                 if (una != null && p.carpeta == null) Opcion(R.string.ir_a_carpeta) { vm.abrir(Origen.Carpeta(File(una.ruta).parent!!)) }

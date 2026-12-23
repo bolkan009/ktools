@@ -207,6 +207,9 @@ class Boveda private constructor(val carpeta: File, private val clave: ByteArray
         const val CABECERA = "boveda.ktools"
         const val EXTENSION = ".kta"
 
+        /** Los archivos de una carpeta cifrada, con nombres al azar, no dicen nada en una lista. */
+        fun esSuyo(nombre: String) = nombre == CABECERA || nombre.endsWith(EXTENSION)
+
         fun es(carpeta: File) = File(carpeta, CABECERA).isFile
 
         fun crear(carpeta: File, contrasena: CharArray): Boveda {

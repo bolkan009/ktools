@@ -17,5 +17,7 @@ Galería → Notas → Archivos → Calculadora y grabadora → Cámara. Todas c
 ## Archivos
 
 - [x] 0.1 Copia verificada, papelera, búsqueda, ZIP, cifrado, duplicados, espacio, pestañas y dos paneles
-- [ ] Siguiente: ubicaciones de otras apps (SAF), ZIP con contraseña, RAR y 7z en solo lectura
+- [x] 0.2 Ubicaciones de otras apps, datos ocultos de las fotos, compartir sin ubicación y carpetas cifradas
+- [ ] Firma fija
+- [ ] ZIP con contraseña, RAR y 7z en solo lectura
 - [ ] Shizuku para `Android/data`, opcional y desactivado por defecto
