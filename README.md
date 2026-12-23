@@ -1,13 +1,34 @@
 # Ktools
 
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
-abierto. La primera es la **Galería**.
+abierto. Ya están la **Galería** y **Archivos**.
 
 | Fotos | Privacidad | Temas | Arena |
 |---|---|---|---|
 | ![Fotos por día](docs/capturas/fotos.jpg) | ![Fotos con ubicación](docs/capturas/privacidad.jpg) | ![Ajustes de apariencia](docs/capturas/temas.jpg) | ![Galería con el tema Arena](docs/capturas/arena.jpg) |
 
 *Capturas de un Android virtual con imágenes inventadas.*
+
+## Archivos 0.1
+
+Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de no perder nada.
+
+- **Nada se sobrescribe ni se borra sin red:** tiene papelera propia (7, 30 o 90 días, o sin caducidad), con *Deshacer*.
+  Lo que se reemplaza también va a la papelera
+- **Copias comprobadas:** cada copia se vuelve a leer y se compara su huella SHA-256. Al mover entre memorias, el original
+  solo se borra si coinciden
+- **Espacio:** qué ocupa cada tipo y cada carpeta, archivos grandes, duplicados idénticos y carpetas vacías
+- Pestañas, y dos paneles en tabletas y en horizontal
+- Búsqueda que muestra resultados según aparecen, con comodines y filtros de fecha, tamaño y tipo
+- ZIP: crear, extraer y mirar dentro sin descomprimir. Rechaza los que intentan escribir fuera de su carpeta
+- Cifrado de archivos con contraseña (AES-256-GCM), renombrar varios a la vez, favoritos, editor de texto y bloqueo con huella
+- Tarjeta SD y USB en Android 11 o posterior; en versiones anteriores Android puede no dejar escribir en ellas
+
+**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z, y no conecta con nubes ni con la red
+local, porque eso exigiría el permiso de internet.
+
+Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
+huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, que siempre pregunta).
 
 ## Galería 0.5
 
