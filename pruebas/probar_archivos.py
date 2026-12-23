@@ -1,0 +1,242 @@
+"""Maneja Archivos en un Android virtual, comprueba el disco después de cada acción y toma capturas."""
+import io, os, re, subprocess, sys, tempfile, time, zipfile
+import xml.etree.ElementTree as ET
+from PIL import Image, ImageDraw
+
+API, SALIDA = int(sys.argv[1]), sys.argv[2]
+APP, SD = "dev.ktools.archivos", "/sdcard"
+os.makedirs(SALIDA, exist_ok=True)
+notas, fallos = [], 0
+
+
+def adb(*a, binario=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=180)
+    return r.stdout if binario else (r.stdout + r.stderr).decode(errors="replace")
+
+
+def sh(orden): return adb("shell", orden)
+def hay(ruta): return "si" in sh(f"[ -e '{SD}/{ruta}' ] && echo si")
+def leer(ruta): return sh(f"cat '{SD}/{ruta}'").strip()
+
+
+def foto(nombre, espera=1.2):
+    time.sleep(espera)
+    Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB").save(f"{SALIDA}/{nombre}.jpg", quality=88)
+
+
+def nodos():
+    for _ in range(4):
+        sh("rm -f /data/local/tmp/v.xml; uiautomator dump /data/local/tmp/v.xml")
+        t = sh("cat /data/local/tmp/v.xml")
+        if "<hierarchy" in t:
+            return list(ET.fromstring(t[t.index("<?xml") if "<?xml" in t else t.index("<hierarchy"):].strip()).iter("node"))
+        time.sleep(1)
+    return []
+
+
+def buscar(patron, espera=8):
+    limite = time.time() + espera
+    while True:
+        r = [n for n in nodos() if re.fullmatch(patron, n.get("text") or "") or re.fullmatch(patron, n.get("content-desc") or "")]
+        if r or time.time() > limite:
+            return r
+
+
+def centro(n):
+    a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (a + c) // 2, (b + d) // 2
+
+
+def tocar(patron, cual=0, espera=8):
+    r = buscar(patron, espera)
+    if not r or len(r) <= abs(cual) - (cual < 0):
+        print("   no encontrado:", patron, [n.get("text") or n.get("content-desc") for n in nodos() if n.get("text") or n.get("content-desc")][:40], flush=True)
+        return False
+    x, y = centro(r[cual]); sh(f"input tap {x} {y}"); time.sleep(1)
+    return True
+
+
+def mantener(patron):
+    r = buscar(patron)
+    if not r: return False
+    x, y = centro(r[0]); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1)
+    return True
+
+
+def anotar(que, bien, extra=""):
+    global fallos
+    fallos += not bien
+    notas.append(f"{'BIEN ' if bien else 'FALLA'} {que} {extra}".rstrip()); print(notas[-1], flush=True)
+    if not bien: foto(f"falla-{len(notas):02d}", 0)
+
+
+def esperar(condicion, segundos=15):
+    limite = time.time() + segundos
+    while time.time() < limite:
+        if condicion(): return True
+        time.sleep(.7)
+    return False
+
+
+def escribir(texto):
+    sh("input keycombination 113 29" if API >= 31 else "input keyevent 123"); time.sleep(.3)
+    sh(f"input text '{texto}'"); time.sleep(.8)
+
+
+def atras(): sh("input keyevent 4"); time.sleep(1)
+def ir(ruta):
+    """Vuelve a la raíz tocando Archivos y baja carpeta a carpeta."""
+    sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(2)
+    bien = tocar("Archivos", -1)
+    for c in ruta: bien = tocar(re.escape(c)) and bien
+    return bien
+
+
+# --- Archivos inventados ---
+t = tempfile.mkdtemp()
+def crear(ruta, datos):
+    f = os.path.join(t, ruta); os.makedirs(os.path.dirname(f), exist_ok=True)
+    open(f, "wb").write(datos if isinstance(datos, bytes) else datos.encode())
+def dibujo(i, w=900, h=700):
+    im = Image.new("RGB", (w, h), [(190, 150, 240), (120, 220, 140), (240, 170, 130), (120, 210, 220)][i % 4]); d = ImageDraw.Draw(im)
+    d.ellipse([560 - i * 60, 120, 700 - i * 60, 260], fill=(255, 243, 214))
+    d.polygon([(0, 480), (200, 330), (420, 500), (640, 300), (w, 460), (w, h), (0, h)], fill=[(104, 140, 78), (126, 78, 140), (74, 140, 124), (140, 76, 76)][i % 4])
+    d.polygon([(0, 600), (260, 470), (500, 620), (760, 480), (w, 590), (w, h), (0, h)], fill=(50, 62, 36))
+    b = io.BytesIO(); im.save(b, "JPEG", quality=92); return b.getvalue()
+for i in range(6): crear(f"Pictures/Viaje/foto {i + 1}.jpg", dibujo(i))
+crear("Download/copia de foto.jpg", dibujo(0))
+crear("Download/Factura luz.pdf", b"%PDF-1.4\n" + os.urandom(240_000))
+crear("Download/Contrato.docx", os.urandom(86_000))
+crear("Download/Presupuesto 2026.xlsx", os.urandom(44_000))
+crear("Download/Curso completo.mp4", os.urandom(46_000_000))
+crear("Music/Cancion demo.mp3", os.urandom(5_200_000))
+crear("Music/Ensayo.flac", os.urandom(18_000_000))
+crear("Documents/notas.txt", "Lista de la compra\n- pan\n- café\n")
+crear("Documents/Trabajo/informe 2.txt", "dos"); crear("Documents/Trabajo/informe 10.txt", "diez")
+crear("Documents/Destino/notas.txt", "la que ya estaba")
+b = io.BytesIO()
+with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("Apuntes/tema 1.txt", "uno"); z.writestr("Apuntes/tema 2.txt", "dos"); z.writestr("leeme.txt", "hola")
+crear("Download/apuntes.zip", b.getvalue())
+b = io.BytesIO()
+with zipfile.ZipFile(b, "w") as z: z.writestr("../../escapado.txt", "mal")
+crear("Download/malicioso.zip", b.getvalue())
+
+sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1")
+sh("svc power stayon true; input keyevent 82")
+for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
+sh(f"mkdir -p {SD}/Documents/Vacia")
+anotar("instalar la versión final", "Success" in adb("install", "-r", os.environ["APK"]))
+if API >= 33:
+    sh(f"cmd locale set-app-locales {APP} --locales es-ES")
+else:
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    sh("setprop persist.sys.locale es-ES; stop; start"); time.sleep(8)
+    esperar(lambda: "1" in sh("getprop sys.boot_completed") and "mCurrentFocus" in sh("dumpsys window"), 120); time.sleep(25)
+    sh("input keyevent 82")
+sh("cmd uimode night yes"); adb("logcat", "-c")
+
+sh(f"am start -W -n {APP}/.MainActivity"); foto("01-permiso", 3)
+anotar("explica el permiso antes de pedirlo", bool(buscar("Permitir acceso", 15)))
+if API >= 30:
+    sh(f"appops set --uid {APP} MANAGE_EXTERNAL_STORAGE allow")
+else:
+    for p in ("READ", "WRITE"): sh(f"pm grant {APP} android.permission.{p}_EXTERNAL_STORAGE")
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity")
+anotar("inicio con recientes", bool(buscar("Recientes", 30))); foto("02-inicio", 2)
+
+anotar("abrir imágenes", tocar("Imágenes") and bool(buscar("foto 1.jpg"))); foto("03-imagenes", 3); atras()
+anotar("abrir carpetas", ir(["Documents"]))
+r = [n.get("text") for n in nodos() if n.get("text") in ("Destino", "Trabajo", "Vacia", "notas.txt")]
+anotar("carpetas primero y en orden", r == ["Destino", "Trabajo", "Vacia", "notas.txt"], str(r)); foto("04-carpeta")
+
+anotar("crear carpeta", tocar("Crear") and tocar("Nueva carpeta")); escribir("Nueva_1"); foto("05-crear")
+tocar("Crear", -1); anotar("la carpeta existe", esperar(lambda: hay("Documents/Nueva_1")))
+
+mantener("notas.txt"); foto("06-seleccion")
+anotar("copiar con conflicto", tocar("Copiar") and tocar("Destino") and tocar("Copiar aquí") and bool(buscar("Ya existe 1 con el mismo nombre"))); foto("07-conflicto")
+tocar("Conservar los dos")
+anotar("conserva los dos", esperar(lambda: hay("Documents/Destino/notas (2).txt")) and leer("Documents/Destino/notas.txt") == "la que ya estaba" and "pan" in leer("Documents/Destino/notas (2).txt")); foto("08-copiado", .3)
+
+ir(["Documents"]); mantener("notas.txt"); tocar("Copiar"); tocar("Destino"); tocar("Copiar aquí"); tocar("Reemplazar")
+anotar("reemplazar manda lo viejo a la papelera", esperar(lambda: "pan" in leer("Documents/Destino/notas.txt")) and "la que ya estaba" in sh(f"cat {SD}/.KtoolsPapelera/*/datos/notas.txt"))
+
+ir(["Documents"]); mantener("Trabajo"); tocar("Mover"); tocar("Destino"); tocar("Mover aquí")
+anotar("mover carpeta", esperar(lambda: hay("Documents/Destino/Trabajo/informe 10.txt")) and not hay("Documents/Trabajo"))
+
+ir(["Documents"]); mantener("notas.txt"); tocar("Renombrar"); escribir("Compra.txt"); tocar("Renombrar", -1)
+anotar("renombrar", esperar(lambda: hay("Documents/Compra.txt")) and not hay("Documents/notas.txt"))
+mantener(r"Compra\.txt"); tocar("Renombrar"); escribir("COMPRA.txt"); tocar("Renombrar", -1)
+anotar("cambiar solo mayúsculas no pierde el archivo", esperar(lambda: "COMPRA.txt" in sh(f"ls {SD}/Documents")) and "pan" in leer("Documents/COMPRA.txt"))
+
+mantener(r"COMPRA\.txt"); tocar("Mover a la papelera")
+anotar("a la papelera", esperar(lambda: not hay("Documents/COMPRA.txt"))); foto("09-deshacer", .2)
+anotar("deshacer", tocar("Deshacer", espera=4) and esperar(lambda: hay("Documents/COMPRA.txt")))
+mantener(r"COMPRA\.txt"); tocar("Mover a la papelera"); esperar(lambda: not hay("Documents/COMPRA.txt"))
+tocar("Papelera", -1); anotar("se ve en la papelera", bool(buscar(r"COMPRA\.txt"))); foto("10-papelera")
+tocar(r"COMPRA\.txt"); tocar("Restaurar"); anotar("restaurar", esperar(lambda: hay("Documents/COMPRA.txt")))
+
+ir(["Documents"]); tocar(r"COMPRA\.txt"); time.sleep(1); foto("11-editor")
+campo = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
+if campo: x, y = centro(campo[0]); sh(f"input tap {x} {y}"); time.sleep(1); sh("input keyevent 123; input text XYZ"); time.sleep(1)
+tocar("Guardar"); anotar("editar texto", esperar(lambda: "XYZ" in leer("Documents/COMPRA.txt")) and "café" in leer("Documents/COMPRA.txt")); sh(f"am force-stop {APP}")
+
+ir(["Pictures"]); mantener("Viaje"); tocar("Comprimir"); tocar("Comprimir", -1)
+anotar("comprimir", esperar(lambda: hay("Pictures/Viaje.zip")))
+z = adb("exec-out", "cat", f"{SD}/Pictures/Viaje.zip", binario=True)
+try: anotar("el ZIP es correcto", len(zipfile.ZipFile(io.BytesIO(z)).namelist()) == 7 and zipfile.ZipFile(io.BytesIO(z)).testzip() is None)
+except Exception as e: anotar("el ZIP es correcto", False, str(e))
+ir(["Download"]); foto("12-descargas"); tocar(r"apuntes\.zip"); anotar("mirar dentro del ZIP", bool(buscar(r"leeme\.txt"))); foto("13-zip")
+tocar("Extraer todo"); anotar("extraer", esperar(lambda: leer("Download/apuntes/Apuntes/tema 2.txt") == "dos"))
+ir(["Download"]); tocar(r"malicioso\.zip"); tocar("Extraer todo"); time.sleep(3)
+anotar("ZIP malicioso rechazado", not hay("escapado.txt") and not hay("Download/malicioso")); foto("14-malicioso", 0)
+
+ir(["Download"]); mantener(r"Contrato\.docx"); tocar("Más opciones"); tocar("Cifrar")
+c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
+for n in c[:2]: x, y = centro(n); sh(f"input tap {x} {y}"); time.sleep(.6); sh("input text clave1234"); time.sleep(.6)
+foto("15-cifrar"); tocar("Cifrar", -1)
+if not esperar(lambda: hay("Download/Contrato.docx.ktc"), 25): atras(); tocar("Cifrar", -1, 3)
+anotar("cifrar conserva el original", esperar(lambda: hay("Download/Contrato.docx.ktc")) and hay("Download/Contrato.docx"))
+original = sh(f"sha256sum {SD}/Download/Contrato.docx").split()[0]
+ir(["Download"]); tocar(r"Contrato\.docx\.ktc")
+c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
+if c: x, y = centro(c[0]); sh(f"input tap {x} {y}"); time.sleep(.6); sh("input text clave1234"); time.sleep(.6)
+tocar("Descifrar", -1)
+anotar("descifrar devuelve lo mismo", esperar(lambda: hay("Download/Contrato (2).docx"), 25) and sh(f"sha256sum '{SD}/Download/Contrato (2).docx'").split()[0] == original)
+
+ir([]); atras(); tocar("Buscar"); sh("input text tema"); time.sleep(3); sh("input keyevent 111"); time.sleep(1); foto("16-busqueda")
+anotar("buscar", len(buscar(r"tema \d\.txt")) == 2)
+
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(2); tocar("Espacio", -1)
+anotar("espacio por tipo", bool(buscar("Liberar espacio", 30))); foto("17-espacio", 2)
+anotar("duplicados", tocar("Duplicados") and bool(buscar("copia de foto.jpg", 20))); foto("18-duplicados", 2)
+tocar("Elegir copias.*"); tocar("Mover a la papelera")
+time.sleep(4); quedan = [hay("Download/copia de foto.jpg"), hay("Pictures/Viaje/foto 1.jpg")]
+anotar("de cada duplicado queda uno", sum(quedan) == 1, str(quedan))
+
+ir(["Pictures", "Viaje"]); tocar("Más opciones"); tocar("Cuadrícula"); foto("19-cuadricula", 3)
+tocar("Crear"); tocar("Nueva pestaña"); foto("20-pestanas"); anotar("pestañas", len(buscar("Cerrar pestaña")) == 2)
+sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(3); foto("21-dos-paneles", 2)
+anotar("dos paneles en horizontal", len(buscar("Memoria interna")) >= 1)
+sh("settings put system user_rotation 0"); time.sleep(2)
+tocar("Más opciones"); tocar("Lista", -1)
+
+# Compartir desde otra app. El archivo está en MediaStore, así que llega como content://
+sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{SD}/Music/Ensayo.flac"); time.sleep(3)
+fila = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/audio/media --projection _id"))
+if fila:
+    sh(f"am start -a android.intent.action.SEND -t audio/flac --eu android.intent.extra.STREAM content://media/external/audio/media/{fila[1]} --grant-read-uri-permission -n {APP}/.MainActivity"); time.sleep(2)
+    anotar("recibir de otra app", bool(buscar("Guardar aquí"))); foto("22-recibir"); tocar("Guardar aquí")
+    anotar("se guardó", esperar(lambda: ".flac" in sh(f"ls {SD}/*.flac {SD}/Pictures/Viaje/*.flac") or ".mp3" in sh(f"ls {SD}/*.mp3 {SD}/Pictures/Viaje/*.mp3")))
+
+sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
+for nombre in ("Bosque", "Medianoche"):
+    tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower()}", 1); tocar("Ajustes")
+tocar("Puntos"); tocar("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+
+registro = adb("logcat", "-d")
+caidas = [l for l in registro.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {APP}" in l]
+i = registro.find("FATAL EXCEPTION")
+anotar("sin cierres inesperados", not caidas, registro[i:i + 2500] if i >= 0 else "")
+anotar("sin restos de copias a medias", ".ktparte" not in sh(f"find {SD} -name '*.ktparte' 2>/dev/null"))
+open(f"{SALIDA}/resultado.txt", "w").write("\n".join(notas) + f"\n\n{len(notas) - fallos} de {len(notas)}\n")
+sys.exit(1 if fallos else 0)

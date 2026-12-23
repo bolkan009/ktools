@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Memoria interna, tarjetas SD y USB. Cada archivo se comparte de uno en uno y solo cuando la persona lo pide. -->
+    <root-path name="almacenamiento" path="storage/" />
+    <cache-path name="abiertos" path="abiertos/" />
+</paths>

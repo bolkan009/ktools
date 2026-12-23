@@ -1,0 +1,292 @@
+package dev.ktools.archivos
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun Dialogo(titulo: String, texto: String, aceptar: Int, alCerrar: () -> Unit, alAceptar: () -> Unit) = AlertDialog(
+    onDismissRequest = alCerrar,
+    title = { Text(titulo) },
+    text = { Text(texto) },
+    confirmButton = { TextButton(onClick = alAceptar) { Text(stringResource(aceptar), color = MaterialTheme.colorScheme.tertiary) } },
+    dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+)
+
+@Composable
+fun DialogoConflicto(cuantos: Int, alCerrar: () -> Unit, alElegir: (Conflicto) -> Unit) = AlertDialog(
+    onDismissRequest = alCerrar,
+    title = { Text(pluralStringResource(R.plurals.conflicto, cuantos, cuantos)) },
+    text = {
+        Column {
+            OpcionLarga(R.string.conservar, R.string.conservar_texto) { alElegir(Conflicto.CONSERVAR) }
+            OpcionLarga(R.string.reemplazar, R.string.reemplazar_texto) { alElegir(Conflicto.REEMPLAZAR) }
+            OpcionLarga(R.string.saltar, R.string.saltar_texto) { alElegir(Conflicto.SALTAR) }
+        }
+    },
+    confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+)
+
+@Composable
+private fun OpcionLarga(titulo: Int, texto: Int, alTocar: () -> Unit) =
+    Column(Modifier.fillMaxWidth().clickable(onClick = alTocar).padding(vertical = 12.dp)) {
+        Text(stringResource(titulo), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(texto), style = MaterialTheme.typography.bodySmall)
+    }
+
+@Composable
+fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
+    when (hoja) {
+        Hoja.Nueva -> DialogoNombre(vm, R.string.nueva_carpeta, "", R.string.crear, alCerrar) { n, fin -> vm.crear(n, true, fin) }
+        Hoja.ArchivoNuevo -> DialogoNombre(vm, R.string.nuevo_archivo, stringResource(R.string.nombre_nuevo), R.string.crear, alCerrar) { n, fin -> vm.crear(n, false, fin) }
+        is Hoja.Renombrar -> {
+            val lista = hoja.lista
+            if (lista.size == 1) {
+                DialogoNombre(vm, R.string.renombrar, lista[0].nombre, R.string.renombrar, alCerrar) { n, fin -> vm.renombrar(listOf(lista[0].archivo), listOf(n), fin) }
+            } else {
+                val nombres = lista.map { it.nombre }
+                DialogoNombre(vm, R.string.renombrar_varios, "", R.string.renombrar, alCerrar, ayuda = { base ->
+                    if (base.isBlank()) stringResource(R.string.renombrar_ayuda) else Motor.numerar(nombres, base.trim()).let { "${it.first()} … ${it.last()}" }
+                }) { n, fin -> vm.renombrar(lista.map { it.archivo }, Motor.numerar(nombres, n), fin) }
+            }
+        }
+        is Hoja.Comprimir -> DialogoNombre(
+            vm, R.string.comprimir, hoja.lista.first().let { if (it.esCarpeta) it.nombre else File(it.ruta).nameWithoutExtension }.ifEmpty { "archivos" } + ".zip",
+            R.string.comprimir, alCerrar,
+        ) { n, fin ->
+            if (Motor.nombreValido(n)) {
+                vm.comprimir(hoja.lista.map { it.archivo }, n)
+                fin(null)
+            } else {
+                fin(Motivo.NOMBRE)
+            }
+        }
+        is Hoja.Detalles -> DialogoDetalles(vm, hoja.lista, alCerrar)
+        is Hoja.Clave -> DialogoClave(vm, hoja, alCerrar)
+        is Hoja.AbrirComo -> DialogoAbrirComo(hoja.f, alCerrar)
+        is Hoja.Fallos -> AlertDialog(
+            onDismissRequest = alCerrar,
+            title = { Text(stringResource(R.string.no_se_pudo)) },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    hoja.lista.take(100).forEach { (nombre, motivo) ->
+                        Column {
+                            Text(nombre, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                            Text(vm.explicar(motivo), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cerrar)) } },
+        )
+    }
+}
+
+/** Pide un nombre y solo se cierra si sirvió. */
+@Composable
+private fun DialogoNombre(
+    vm: ArchivosViewModel, titulo: Int, inicial: String, aceptar: Int, alCerrar: () -> Unit,
+    ayuda: (@Composable (String) -> String)? = null, alAceptar: (String, (Motivo?) -> Unit) -> Unit,
+) {
+    // Deja marcado el nombre sin la extensión, listo para escribir encima.
+    var valor by remember {
+        val fin = if (inicial.lastIndexOf('.') > 0) inicial.lastIndexOf('.') else inicial.length
+        mutableStateOf(TextFieldValue(inicial, TextRange(0, fin)))
+    }
+    var error by remember { mutableStateOf<Motivo?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    fun aceptarlo() {
+        if (ocupado) return
+        ocupado = true
+        alAceptar(valor.text.trim()) {
+            ocupado = false
+            error = it
+            if (it == null) alCerrar()
+        }
+    }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(titulo)) },
+        text = {
+            OutlinedTextField(
+                valor, { valor = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco),
+                singleLine = true, isError = error != null, label = { Text(stringResource(R.string.nombre)) },
+                supportingText = error?.let { { Text(vm.explicar(it)) } } ?: ayuda?.let { { Text(it(valor.text)) } },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { aceptarlo() }),
+            )
+        },
+        confirmButton = { TextButton(onClick = ::aceptarlo, enabled = valor.text.isNotBlank()) { Text(stringResource(aceptar), color = MaterialTheme.colorScheme.tertiary) } },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+@Composable
+private fun DialogoClave(vm: ArchivosViewModel, h: Hoja.Clave, alCerrar: () -> Unit) {
+    var clave by remember { mutableStateOf("") }
+    var otra by remember { mutableStateOf("") }
+    val corta = h.cifrar && clave.length < 8
+    val sirve = clave.isNotEmpty() && !corta && (!h.cifrar || clave == otra)
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(if (h.cifrar) R.string.cifrar else R.string.descifrar)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(if (h.cifrar) R.string.cifrar_texto else R.string.descifrar_texto, h.f.name))
+                val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                OutlinedTextField(
+                    clave, { clave = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena)) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones,
+                    supportingText = if (h.cifrar) ({ Text(stringResource(R.string.contrasena_minimo)) }) else null,
+                )
+                if (h.cifrar) {
+                    OutlinedTextField(
+                        otra, { otra = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena_otra)) },
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones, isError = otra.isNotEmpty() && otra != clave,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = sirve, onClick = {
+                alCerrar()
+                if (h.cifrar) vm.cifrar(h.f, clave.toCharArray()) else vm.descifrar(h.f, clave.toCharArray())
+            }) { Text(stringResource(if (h.cifrar) R.string.cifrar else R.string.descifrar), color = MaterialTheme.colorScheme.tertiary) }
+        },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+@Composable
+private fun DialogoAbrirComo(f: File, alCerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(R.string.abrir_como)) },
+        text = {
+            Column {
+                listOf(R.string.como_texto to "text/plain", R.string.imagenes to "image/*", R.string.audio to "audio/*", R.string.videos to "video/*", R.string.otros to "*/*").forEach { (t, mime) ->
+                    Text(
+                        stringResource(t),
+                        Modifier.fillMaxWidth().clickable { alCerrar(); Abrir.con(contexto, f, mime, elegir = true) }.padding(vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+private class Cuenta(val archivos: Int, val bytes: Long)
+
+@Composable
+private fun DialogoDetalles(vm: ArchivosViewModel, lista: List<Entrada>, alCerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    val una = lista.singleOrNull()
+    val cuenta by produceState<Cuenta?>(null, lista) {
+        value = withContext(Dispatchers.IO) {
+            var n = 0
+            var bytes = 0L
+            lista.forEach { e -> Motor.recorrer(e.archivo) { _, a -> ensureActive(); n++; bytes += a.size() } }
+            Cuenta(n, bytes)
+        }
+    }
+    var huella by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(una?.nombre ?: contarElementos(lista.size)) },
+        text = {
+            SelectionContainer {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val c = cuenta
+                    Dato(R.string.tamano, if (c == null) "…" else "${tamanoTexto(contexto, c.bytes)} (${"%,d".format(c.bytes)} B)")
+                    if (una?.esCarpeta != false) Dato(R.string.archivos, c?.let { "%,d".format(it.archivos) } ?: "…")
+                    if (una != null) {
+                        Dato(R.string.fecha, DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(una.fecha)))
+                        if (!una.esCarpeta) Dato(R.string.tipo, Abrir.mime(una.nombre))
+                        Dato(R.string.ruta, una.ruta)
+                        huella?.let { Dato(R.string.huella, it) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cerrar)) } },
+        dismissButton = {
+            if (una != null) {
+                Row {
+                    if (!una.esCarpeta && huella == null) {
+                        TextButton(onClick = {
+                            huella = "…"
+                            alcance.launch {
+                                huella = withContext(Dispatchers.IO) {
+                                    try {
+                                        Motor.huella(una.archivo) { _, _ -> ensureActive() }.joinToString("") { "%02x".format(it) }
+                                    } catch (e: java.io.IOException) {
+                                        vm.explicar(Motor.motivo(e))
+                                    }
+                                }
+                            }
+                        }) { Text("SHA-256") }
+                    }
+                    TextButton(onClick = {
+                        contexto.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, una.ruta))
+                        vm.aviso = Aviso(contexto.getString(R.string.ruta_copiada))
+                        alCerrar()
+                    }) { Text(stringResource(R.string.copiar_ruta)) }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun Dato(nombre: Int, valor: String) = Column {
+    Text(stringResource(nombre), style = MaterialTheme.typography.labelMedium)
+    Text(valor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+}

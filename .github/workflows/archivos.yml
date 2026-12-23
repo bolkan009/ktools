@@ -1,0 +1,106 @@
+name: Archivos
+# Compila el explorador de archivos, lo prueba en Android virtual y guarda las capturas.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, archivos]
+    paths: ['archivos/**', 'core/**', 'pruebas/probar_archivos.py', '.github/workflows/archivos.yml']
+permissions:
+  contents: read
+concurrency:
+  group: archivos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - name: Pruebas y compilación
+        env:
+          FIRMA_BASE64: ${{ secrets.FIRMA_BASE64 }}
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+        run: |
+          set -euo pipefail
+          export FIRMA_ARCHIVO=$RUNNER_TEMP/f.p12
+          trap 'rm -f "$FIRMA_ARCHIVO"' EXIT
+          mkdir apk
+          if [ -n "$FIRMA_BASE64" ] && [ -n "$FIRMA_CLAVE" ]; then
+            base64 -d <<<"$FIRMA_BASE64" > "$FIRMA_ARCHIVO"
+            echo propia > apk/firma.txt
+          else
+            # Sin los secretos de firma: una desechable. Para actualizar habrá que desinstalar antes.
+            export FIRMA_CLAVE=$(openssl rand -hex 16)
+            keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Ktools prueba"
+            echo desechable > apk/firma.txt
+          fi
+          bash ./gradlew :archivos:testDebugUnitTest :archivos:assembleRelease --no-daemon --stacktrace
+          cp archivos/build/outputs/apk/release/archivos-release.apk apk/ktools-archivos.apk
+      - name: Comprobar firma y que no hay permiso de internet
+        run: |
+          set -euo pipefail
+          t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$t/apksigner" verify --print-certs apk/ktools-archivos.apk
+          permisos=$("$t/aapt2" dump permissions apk/ktools-archivos.apk)
+          echo "$permisos" | tee apk/permisos.txt
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$permisos"; then
+            echo "::error::El APK pide acceso a la red"; exit 1
+          fi
+          (cd apk && sha256sum ktools-archivos.apk | tee SHA256.txt; ls -l)
+      - uses: actions/upload-artifact@v4
+        with: { name: ktools-archivos-apk, path: apk }
+  probar:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 29, target: default }
+          - { api: 31, target: default }
+          - { api: 35, target: google_apis }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: ktools-archivos-apk, path: apk }
+      - name: Acelerar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: python3 -m venv venv && venv/bin/pip install -q pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK: apk/ktools-archivos.apk
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: venv/bin/python pruebas/probar_archivos.py ${{ matrix.api }} capturas/api${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'archivos-capturas-${{ matrix.api }}', path: capturas }
+  guardar:
+    needs: probar
+    if: always() && needs.probar.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'archivos-capturas-*', path: capturas, merge-multiple: true }
+      - name: Guardar en la rama "capturas-archivos"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan capturas-archivos
+          git rm -rqf --cached .
+          git add -f capturas
+          git commit -qm "Capturas de prueba de Archivos"
+          git push -f origin capturas-archivos

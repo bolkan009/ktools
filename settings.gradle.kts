@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Ktools"
-include(":core", ":galeria")
+include(":core", ":galeria", ":archivos")
