@@ -5,19 +5,34 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Point
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import android.view.Display
+import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+/**
+ * El lado mayor con el que una foto llena la pantalla, vertical u horizontal, sin puntos de más:
+ * pedir de más hace esperar al pasar de foto y gasta memoria.
+ */
+fun ladoEnPantalla(ancho: Int, alto: Int, corto: Int, largo: Int): Int {
+    if (ancho <= 0 || alto <= 0) return largo
+    val escala = min(corto.toDouble() / min(ancho, alto), largo.toDouble() / max(ancho, alto))
+    return ceil(max(ancho, alto) * escala).toInt().coerceAtLeast(1)
+}
 
 /** Carga imágenes solo con las funciones de Android, sin librerías externas. */
 object Imagenes {
@@ -32,7 +47,7 @@ object Imagenes {
     }
 
     /** Las fotos abiertas hace poco y sus vecinas, para que pasar de una a otra sea inmediato. */
-    private val visor = LruCache<String, Bitmap>(5)
+    private val visor = LruCache<String, Bitmap>(8)
 
     /** Android necesita memoria. [todo]: también las miniaturas. */
     fun liberar(todo: Boolean) {
@@ -44,9 +59,19 @@ object Imagenes {
 
     /** Con la resolución de la pantalla: carga antes que la completa y gasta mucha menos memoria. */
     suspend fun paraPantalla(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
-        val p = contexto.resources.displayMetrics
-        enPantallaEnMemoria(medio) ?: intentar { decodificar(contexto, medio, max(p.widthPixels, p.heightPixels).coerceIn(1280, 3200)) }
+        enPantallaEnMemoria(medio) ?: intentar {
+            val (corto, largo) = pantalla(contexto)
+            decodificar(contexto, medio, { ancho, alto -> ladoEnPantalla(ancho, alto, corto, largo) }, exacta = true)
+        }
             ?.also { visor.put(clave(medio), it) }
+    }
+
+    /** Lado corto y lado largo de la pantalla entera, también lo que queda bajo las barras del sistema. */
+    private fun pantalla(contexto: Context): Pair<Int, Int> {
+        val p = Point()
+        @Suppress("DEPRECATION") // la alternativa pide una ventana, y aquí solo hace falta la medida
+        contexto.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.getRealSize(p)
+        return if (p.x > 0 && p.y > 0) min(p.x, p.y) to max(p.x, p.y) else 1080 to 2400
     }
 
     private fun clave(medio: Medio) = "${medio.uri}:${medio.modificado}"
@@ -95,13 +120,18 @@ object Imagenes {
     }
 
     /** Decodifica con la orientación ya aplicada y el lado mayor limitado a [ladoMaximo]. */
-    fun decodificar(contexto: Context, medio: Medio, ladoMaximo: Int, porSoftware: Boolean = false): Bitmap? {
+    fun decodificar(contexto: Context, medio: Medio, ladoMaximo: Int, porSoftware: Boolean = false): Bitmap? =
+        decodificar(contexto, medio, { _, _ -> ladoMaximo }, porSoftware)
+
+    /** [lado] recibe el ancho y el alto de la foto y devuelve el lado mayor que se quiere. [exacta]: en Android 8, no quedarse corto. */
+    private fun decodificar(contexto: Context, medio: Medio, lado: (Int, Int) -> Int, porSoftware: Boolean = false, exacta: Boolean = false): Bitmap? {
         val cr = contexto.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val archivo = medio.archivo()
             val origen = if (archivo != null) ImageDecoder.createSource(archivo) else ImageDecoder.createSource(cr, medio.uri)
             return ImageDecoder.decodeBitmap(origen) { decoder, info, _ ->
                 val mayor = max(info.size.width, info.size.height)
+                val ladoMaximo = lado(info.size.width, info.size.height)
                 if (mayor > ladoMaximo) {
                     val escala = ladoMaximo.toFloat() / mayor
                     decoder.setTargetSize(
@@ -116,9 +146,16 @@ object Imagenes {
         medio.abrir(contexto)?.use { BitmapFactory.decodeStream(it, null, medidas) }
         val mayor = max(medidas.outWidth, medidas.outHeight)
         if (mayor <= 0) return null
+        val ladoMaximo = lado(medidas.outWidth, medidas.outHeight)
         var muestra = 1
-        while (mayor / muestra > ladoMaximo) muestra *= 2
-        val opciones = BitmapFactory.Options().apply { inSampleSize = muestra }
+        while (mayor / (if (exacta) muestra * 2 else muestra) > ladoMaximo) muestra *= 2
+        val opciones = BitmapFactory.Options().apply {
+            inSampleSize = muestra
+            if (exacta && mayor / muestra > ladoMaximo) {
+                inDensity = mayor / muestra
+                inTargetDensity = ladoMaximo
+            }
+        }
         val mapa = medio.abrir(contexto)?.use { BitmapFactory.decodeStream(it, null, opciones) } ?: return null
         return enderezar(mapa, orientacion(contexto, medio))
     }

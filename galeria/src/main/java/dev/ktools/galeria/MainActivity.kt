@@ -62,6 +62,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        vm.recargar(soloSiCambio = true) // mientras se prepara la pantalla ya se va leyendo la lista
         contenidoConTema {
             // Quien solo viene a elegir una foto para otra app no tiene por qué configurar nada.
             if (it.configurada || eleccion) App(vm, boveda, it, if (eleccion) ::entregar else null) else PantallaBienvenida(it)

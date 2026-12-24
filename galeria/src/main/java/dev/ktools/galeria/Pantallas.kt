@@ -517,7 +517,9 @@ private fun CuadriculaFotos(
             val cuantas = posicion.layoutInfo.visibleItemsInfo.size
             val siguientes = if (primera >= antes) primera + cuantas until primera + cuantas * 2 else primera - 1 downTo primera - cuantas
             antes = primera
-            siguientes.forEach { i -> porIndice.getOrNull(i)?.let { if (Imagenes.miniaturaEnMemoria(it) == null) Imagenes.miniatura(contexto, it) } }
+            val faltan = siguientes.mapNotNull(porIndice::getOrNull).filter { Imagenes.miniaturaEnMemoria(it) == null }
+            // De dos en dos: las otras dos plazas quedan para las que ya se están viendo.
+            repeat(2) { turno -> launch { for (i in turno until faltan.size step 2) Imagenes.miniatura(contexto, faltan[i]) } }
         }
     }
     SideEffect { lugares.lista = posicion }

@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
@@ -46,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 
 /** Lee las fotos para poder buscarlas por su texto o por lo que se ve. Nada sale del teléfono. */
 object Lectura {
@@ -53,6 +56,14 @@ object Lectura {
 
     /** Nunca dos lecturas a la vez: comparten procesador, memoria e índice. */
     private val turno = Mutex()
+
+    /**
+     * Leer miles de fotos con la app abierta no debe frenarla: este hilo, y los que crea el motor desde él, ceden el paso
+     * a la pantalla. Con 10 o más Android los dejaría en los núcleos lentos y tardaría mucho más.
+     */
+    private val sinEstorbar = Executors.newSingleThreadExecutor { tarea ->
+        Thread({ Process.setThreadPriority(9); tarea.run() }, "lectura")
+    }.asCoroutineDispatcher()
 
     private fun lectorTexto(contexto: Context, hilos: Int): LectorTexto {
         fun abrir(nombre: String) = contexto.assets.open("texto/$nombre").use { it.readBytes() }
@@ -94,7 +105,7 @@ object Lectura {
     private suspend fun <L : AutoCloseable, R> recorrer(
         contexto: Context, listos: () -> Map<Long, Long>, lado: Int, crear: () -> L, alAvanzar: suspend (Int) -> Unit,
         leer: (L, Puntos, () -> Boolean) -> R, guardar: (Medio, R?) -> Unit,
-    ) = withContext(Dispatchers.Default) {
+    ) = withContext(sinEstorbar) {
         turno.withLock {
             val lista = pendientes(leerMedios(contexto, IndiceFechas.de(contexto).todas()), listos())
             alAvanzar(lista.size)
