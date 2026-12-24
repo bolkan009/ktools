@@ -68,8 +68,13 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s
 corto = open(f"{base}/corto.mp4", "rb").read(); os.remove(f"{base}/corto.mp4")
 paisaje(1200, 900, 0.35).save(f"{viaje}/ANIMADA.jpg")
 quieta = open(f"{viaje}/ANIMADA.jpg", "rb").read()
-xmp = (b'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:Description GCamera:MotionPhoto="1"><Container:Item '
-       b'Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="%d"/></rdf:Description></x:xmpmeta>' % len(corto))
+# XMP completo, con sus espacios de nombres: Android 10 no registra una foto si el XML está mal formado.
+xmp = (b'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+       b'<rdf:Description xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/" '
+       b'xmlns:Item="http://ns.google.com/photos/1.0/container/item/" GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1"><Container:Directory><rdf:Seq>'
+       b'<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary" Item:Length="0" Item:Padding="0"/></rdf:li>'
+       b'<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="%d" Item:Padding="0"/></rdf:li>'
+       b'</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>' % len(corto))
 open(f"{viaje}/ANIMADA.jpg", "wb").write(quieta[:2] + b"\xff\xe1" + (len(xmp) + 2).to_bytes(2, "big") + xmp + quieta[2:] + corto)
 os.utime(f"{viaje}/ANIMADA.jpg", (hoy.timestamp() - 9 * 86400,) * 2)
 

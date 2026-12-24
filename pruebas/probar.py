@@ -428,7 +428,7 @@ if abrir_archivo("ANIMADA"):
     foto("70-movimiento-a", 1.5); foto("70-movimiento-b", 1)
     anotar("el movimiento se ve", ImageChops.difference(centro_imagen("70-movimiento-a"), centro_imagen("70-movimiento-b")).getbbox() is not None)
     anotar("vuelve a la foto", tocar("Show photo|Ver foto"))
-else: anotar("encontrar la foto en movimiento", False)
+else: anotar("encontrar la foto en movimiento", False, sh("content query --uri content://media/external/images/media --projection _display_name --where \"_display_name like 'ANIM%'\"").strip())
 al_inicio()
 if abrir_archivo("GIRADA"):
     fuente = original("/sdcard/DCIM/Camera/GIRADA.jpg")
