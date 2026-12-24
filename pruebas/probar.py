@@ -550,7 +550,10 @@ if meses:
     tocar("Move to trash|A la papelera|Delete forever|Borrar para siempre"); foto("78-limpieza-confirmar", 2)
     tocar("Allow|Permitir" if API >= 30 else "Delete|Borrar", -1); time.sleep(3); foto("79-limpieza-fin")
     anotar("al confirmar se van las marcadas", not marcadas())
-    al_inicio(); menu("Quick cleanup|Limpieza rápida"); cx, cy = centro(buscar(r"(To review|Por revisar): .*")[0]); sh(f"input tap {cx} {cy}"); time.sleep(2)
+    for intento in range(2):  # un emulador lento puede perder el toque del menú
+        al_inicio(); menu("Quick cleanup|Limpieza rápida"); r = buscar(r"(To review|Por revisar): .*", 20); foto(f"79-limpieza-otra-vez-{intento}", 0)
+        if r: break
+    if r: cx, cy = centro(r[0]); sh(f"input tap {cx} {cy}"); time.sleep(2)
     anotar("recuerda lo ya revisado", quedan() == n0 - 2, f"({n0} -> {quedan()})")
 al_inicio()
 for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.3)} {ancho//2} {int(alto*.8)} 150")
