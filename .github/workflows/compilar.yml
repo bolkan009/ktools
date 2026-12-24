@@ -20,7 +20,7 @@ jobs:
       - name: Comprobar que no hay permiso de internet
         run: |
           set -euo pipefail
-          apk=galeria/build/outputs/apk/debug/galeria-debug.apk
+          apk=galeria/build/outputs/apk/debug/galeria-arm64-v8a-debug.apk
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           permisos=$("$aapt2" dump permissions "$apk")
           echo "$permisos"
@@ -31,4 +31,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ktools-galeria-apk
-          path: galeria/build/outputs/apk/debug/galeria-debug.apk
+          path: galeria/build/outputs/apk/debug/galeria-arm64-v8a-debug.apk

@@ -31,11 +31,13 @@ jobs:
         run: |
           set -euo pipefail
           t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk=galeria/build/outputs/apk/release/galeria-release.apk
-          "$t/apksigner" verify --print-certs "$apk"
-          p=$("$t/aapt2" dump permissions "$apk")
-          ! grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$p"
-          mv "$apk" "Ktools-Galeria-$GITHUB_REF_NAME.apk"
+          for abi in arm64-v8a armeabi-v7a; do
+            apk=galeria/build/outputs/apk/release/galeria-$abi-release.apk
+            "$t/apksigner" verify --print-certs "$apk"
+            p=$("$t/aapt2" dump permissions "$apk")
+            if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$p"; then echo "::error::Pide acceso a la red"; exit 1; fi
+            mv "$apk" "Ktools-Galeria-$GITHUB_REF_NAME-$abi.apk"
+          done
           sha256sum Ktools-Galeria-*.apk | tee SHA256.txt
       - name: Publicar
         env:

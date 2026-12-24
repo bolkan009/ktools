@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -273,10 +275,15 @@ fun PantallaPrincipal(
         ) {
             when {
                 vm.cargando || ((seccion == PRIVACIDAD || albumAbierto == DUPLICADOS) && visibles.isEmpty()) -> Unit
+                consulta != null && consulta.isBlank() -> Column(
+                    Modifier.verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Text(stringResource(R.string.buscar_ayuda), Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TarjetaTexto(vm)
+                }
                 visibles.isEmpty() -> Text(
                     stringResource(
                         when {
-                            consulta != null && consulta.isBlank() -> R.string.buscar_ayuda
                             consulta != null -> R.string.sin_resultados
                             enPapelera -> R.string.papelera_vacia
                             else -> R.string.vacio

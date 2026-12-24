@@ -345,13 +345,14 @@ private fun Galeria(
     val enPapelera = seccion == 2
     val palabraFoto = stringResource(R.string.foto)
     val palabraVideo = stringResource(R.string.video)
-    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta) {
+    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta, vm.lectura.leyendo) {
         val texto = consulta
         if (texto.isNullOrBlank()) {
             value = emptyList()
         } else {
             delay(120) // espera a que se deje de escribir
-            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas) }
+            val enTexto = vm.fotosConTexto(texto)
+            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas, enTexto) }
         }
     }
     val existentes = remember(vm.todos) { vm.todos.mapTo(HashSet()) { it.id } }

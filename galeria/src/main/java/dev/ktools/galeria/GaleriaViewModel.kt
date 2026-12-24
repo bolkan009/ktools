@@ -23,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -74,7 +75,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         Ajustes.guardarColumnas(getApplication(), columnas)
     }
 
-    private val indice = IndiceFechas(app)
+    private val indice = IndiceFechas.de(app)
 
     /** De una en una: "conservar" y "deshacer" deben guardarse en el orden en que se tocaron. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -102,7 +103,10 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         app.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observador)
-        viewModelScope.launch(Dispatchers.IO) { Compartir.borrarCopiasViejas(app) }
+        viewModelScope.launch(Dispatchers.IO) {
+            Compartir.borrarCopiasViejas(app)
+            Textos.programar(app)
+        }
     }
 
     var favoritos by mutableStateOf<Set<Long>>(emptySet())
@@ -235,8 +239,68 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         cargando = false
         papelera = withContext(Dispatchers.IO) { leerMedios(app, fechas, enPapelera = true) }
         if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
+        withContext(Dispatchers.IO) {
+            if (lista.isNotEmpty() && !Permisos.esParcial(app)) indice.conservarTextos((lista + papelera).mapTo(HashSet()) { it.id })
+        }
+        contarTextos()
         completarFechas(lista)
     }
+
+    // ---- Texto dentro de las fotos
+
+    class Lectura(val faltan: Int, val total: Int, val leyendo: Boolean)
+
+    var leerTexto by mutableStateOf(Ajustes.leerTexto(app))
+        private set
+    var lectura by mutableStateOf(Lectura(0, 0, false))
+        private set
+    private var tareaTexto: Job? = null
+
+    /** Al activarlo empieza ya, con la app abierta; el resto se lee cuando el teléfono está cargando. */
+    fun activarTexto(si: Boolean) {
+        leerTexto = si
+        Ajustes.guardarLeerTexto(getApplication(), si)
+        Textos.programar(getApplication())
+        if (si) return leerAhora()
+        val tarea = tareaTexto
+        viewModelScope.launch {
+            tarea?.cancelAndJoin()
+            withContext(Dispatchers.IO) { indice.borrarTextos() }
+            contarTextos()
+        }
+    }
+
+    fun leerAhora() {
+        if (tareaTexto?.isActive == true) return
+        val total = todos.count { !it.esVideo }
+        tareaTexto = viewModelScope.launch {
+            lectura = Lectura(lectura.faltan, total, true)
+            try {
+                Textos.completar(getApplication(), hilos = 3) { faltan -> withContext(Dispatchers.Main) { lectura = Lectura(faltan, maxOf(total, faltan), true) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Se queda con lo leído; se puede volver a intentar.
+            } finally {
+                lectura = Lectura(lectura.faltan, lectura.total, false)
+            }
+        }
+    }
+
+    fun pausarLectura() {
+        tareaTexto?.cancel()
+    }
+
+    private suspend fun contarTextos() {
+        if (tareaTexto?.isActive == true) return
+        val lista = todos
+        val faltan = withContext(Dispatchers.IO) { Textos.pendientes(lista, indice.textosListos()).size }
+        lectura = Lectura(faltan, lista.count { !it.esVideo }, false)
+    }
+
+    /** Para cada palabra de la búsqueda, las fotos que la llevan escrita. */
+    suspend fun fotosConTexto(consulta: String): Map<String, Set<Long>> =
+        if (!leerTexto) emptyMap() else withContext(Dispatchers.IO) { Busqueda.palabras(consulta).filter { it.length > 1 }.associateWith(indice::conTexto) }
 
     /** Cambia cada vez que Android añade, borra o modifica una foto. Null si no se puede saber. */
     private fun sello(app: Application): String? {

@@ -11,8 +11,10 @@ abierto. La primera es la **Galería**.
 
 **[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
 
-## Galería 0.10
+## Galería 0.11
 
+- **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
+  del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto
 - **A tu gusto desde el principio:** al instalar eliges el estilo Original o el Clásico, parecido a las apps de siempre, y
   la letra: Puntos, la de tu teléfono o Roboto. Se puede cambiar en Ajustes
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
@@ -62,7 +64,11 @@ abierto. La primera es la **Galería**.
   Privacidad o si tocas *Comprobar* en los detalles.
 - Borrar la ubicación de los originales funciona con JPEG, HEIC, AVIF, MP4 y MOV. En las fotos en movimiento avisa de que no revisa el video interno.
 - Guarda en el teléfono únicamente tus ajustes, favoritos y etiquetas, qué fotos decidiste conservar, los últimos cierres inesperados, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
-- Dependencias: AndroidX, Jetpack Compose, las corrutinas de Kotlin y ZXing (Apache 2.0) para leer QR.
+- Si activas la búsqueda de texto, también guarda lo que leyó en cada foto. Queda en el espacio privado de la app, **sin
+  cifrar por la app**, e incluye los álbumes ocultos, que no salen en los resultados. Se borra al apagarla.
+- Dependencias: AndroidX, Jetpack Compose, las corrutinas de Kotlin y ZXing (Apache 2.0) para leer QR,
+  ONNX Runtime (MIT) para ejecutar los modelos y dos modelos de PaddleOCR (Apache 2.0) para leer texto. ONNX Runtime se
+  queda en la 1.22: las versiones más nuevas para Android piden internet e incluyen telemetría.
 
 ## Probar
 
@@ -81,4 +87,5 @@ Cada cambio en la app se prueba solo en Android 10, 12 y 15 virtuales.
 
 ## Licencia
 
-Código: GPLv3 (`LICENSE`). Fuentes Doto y Roboto: SIL OFL 1.1 (carpeta `licencias`).
+Código: GPLv3 (`LICENSE`). Fuentes Doto y Roboto: SIL OFL 1.1 (carpeta `licencias`). Modelos de PaddleOCR: Apache 2.0.
+Se preparan con `modelos/preparar_texto.py`.

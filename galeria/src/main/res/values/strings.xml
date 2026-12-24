@@ -201,4 +201,15 @@
         <item quantity="many">%1$d para borrar · %2$s</item>
         <item quantity="other">%1$d para borrar · %2$s</item>
     </plurals>
+    <string name="busqueda">Búsqueda</string>
+    <string name="texto_titulo">Buscar el texto de tus fotos</string>
+    <string name="texto_explica">Escribe “factura” o “wifi” y encuentra capturas, recibos y documentos que lo digan. Se lee dentro de tu teléfono, sin internet, y el texto se guarda solo en esta app.</string>
+    <string name="texto_avance">Leídas %1$d de %2$d fotos. Las demás se leen solas mientras el teléfono carga.</string>
+    <string name="texto_listo">Listo: ya se puede buscar en el texto de tus %1$d fotos.</string>
+    <string name="texto_apagar">Al apagarlo se borra el texto leído. Tus fotos no cambian.</string>
+    <string name="activar">Activar</string>
+    <string name="pausar">Pausar</string>
+    <string name="leer_ahora">Leer ahora</string>
+    <string name="leer_texto">Leer texto</string>
+    <string name="sin_texto">No encontré texto en esta foto.</string>
 </resources>

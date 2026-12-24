@@ -112,6 +112,7 @@ fun Visor(
     var pasando by remember { mutableStateOf(presentacion) }
     var menu by remember { mutableStateOf(false) }
     var codigo by remember { mutableStateOf(false) }
+    var texto by remember { mutableStateOf(false) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
 
     LaunchedEffect(paginas.settledPage) { medios.getOrNull(paginas.settledPage)?.let(alVer) }
@@ -277,6 +278,7 @@ fun Visor(
                             if (!actual.esVideo) {
                                 opcion(R.string.editar) { acciones.editar(actual) }
                                 opcion(R.string.usar_como) { acciones.usarComo(actual) }
+                                opcion(R.string.leer_texto) { texto = true }
                                 opcion(R.string.leer_codigo) { codigo = true }
                             }
                             opcion(R.string.etiquetas) { acciones.etiquetar(listOf(actual)) }
@@ -289,6 +291,7 @@ fun Visor(
             }
         }
     }
+    if (texto) DialogoTexto(actual) { texto = false }
     if (codigo) DialogoCodigo(actual) { codigo = false }
     if (detalles) Detalles(actual) { detalles = false }
 }

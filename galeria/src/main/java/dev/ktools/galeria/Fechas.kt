@@ -88,7 +88,7 @@ object Exif {
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 5) {
+class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 6) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -97,6 +97,7 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
         crearFavoritos(db)
         crearEtiquetas(db)
         crearConservadas(db)
+        crearTextos(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
@@ -104,6 +105,7 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
         if (vieja < 3) crearFavoritos(db)
         if (vieja < 4) crearEtiquetas(db)
         if (vieja < 5) crearConservadas(db)
+        if (vieja < 6) crearTextos(db)
     }
 
     // Guarda si hay ubicación o no, nunca cuál es.
@@ -119,6 +121,42 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
 
     // Fotos que la persona ya decidió conservar en la limpieza rápida, para no volver a preguntar.
     private fun crearConservadas(db: SQLiteDatabase) = db.execSQL("CREATE TABLE conservadas (id INTEGER PRIMARY KEY)")
+
+    // Lo que se leyó en cada foto, sin acentos ni mayúsculas. Vacío si no tiene texto.
+    private fun crearTextos(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE textos (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, texto TEXT NOT NULL)")
+
+    /** Fotos ya leídas y la fecha de modificación que tenían entonces. */
+    fun textosListos(): Map<Long, Long> {
+        val mapa = HashMap<Long, Long>()
+        readableDatabase.query("textos", arrayOf("id", "modificado"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) mapa[c.getLong(0)] = c.getLong(1)
+        }
+        return mapa
+    }
+
+    fun guardarTexto(medio: Medio, texto: String) = enLote { db ->
+        val fila = ContentValues().apply {
+            put("id", medio.id)
+            put("modificado", medio.modificado)
+            put("texto", texto)
+        }
+        db.insertWithOnConflict("textos", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun conTexto(palabra: String): Set<Long> {
+        val ids = HashSet<Long>()
+        readableDatabase.rawQuery("SELECT id FROM textos WHERE instr(texto, ?) > 0", arrayOf(palabra)).use { c -> while (c.moveToNext()) ids += c.getLong(0) }
+        return ids
+    }
+
+    /** Olvida el texto de las fotos que ya no están: por ejemplo, las que se borraron o pasaron a la bóveda. */
+    fun conservarTextos(existentes: Set<Long>) {
+        val sobran = textosListos().keys - existentes
+        if (sobran.isNotEmpty()) enLote { db -> sobran.forEach { db.delete("textos", "id = ?", arrayOf(it.toString())) } }
+    }
+
+    fun borrarTextos() = enLote { it.delete("textos", null, null) }
 
     fun conservadas(): Set<Long> {
         val ids = HashSet<Long>()
@@ -250,6 +288,19 @@ class IndiceFechas(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", 
                 put("fecha", fecha)
             }
             db.insertWithOnConflict("fechas", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var unico: IndiceFechas? = null
+
+        /** Uno solo para toda la app: la lectura de texto escribe mientras la galería lee. */
+        fun de(contexto: Context): IndiceFechas = unico ?: synchronized(this) {
+            unico ?: IndiceFechas(contexto.applicationContext).also {
+                it.setWriteAheadLoggingEnabled(true)
+                unico = it
+            }
         }
     }
 }

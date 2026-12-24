@@ -196,4 +196,15 @@
         <item quantity="one">%1$d to delete · %2$s</item>
         <item quantity="other">%1$d to delete · %2$s</item>
     </plurals>
+    <string name="busqueda">Search</string>
+    <string name="texto_titulo">Search text in your photos</string>
+    <string name="texto_explica">Type “invoice” or “wifi” to find screenshots, receipts and documents that say it. It is read on your phone, with no internet, and the text is stored only in this app.</string>
+    <string name="texto_avance">%1$d of %2$d photos read. The rest are read while your phone charges.</string>
+    <string name="texto_listo">Done: you can search the text in your %1$d photos.</string>
+    <string name="texto_apagar">Turning it off deletes the text that was read. Your photos do not change.</string>
+    <string name="activar">Turn on</string>
+    <string name="pausar">Pause</string>
+    <string name="leer_ahora">Read now</string>
+    <string name="leer_texto">Read text</string>
+    <string name="sin_texto">No text found in this photo.</string>
 </resources>

@@ -368,6 +368,23 @@ al_inicio()
 if abrir_archivo("CODIGO"):
     anotar("leer QR", menu("Read QR code|Leer código QR") and bool(buscar("https://ejemplo.mx/ktools", 12))); foto("41-qr"); tocar("Close|Cerrar")
 else: anotar("buscar el QR", False)
+
+# Texto dentro de las fotos
+al_inicio()
+if abrir_archivo("NOTA_7"):
+    anotar("leer el texto de una foto", menu("Read text|Leer texto") and bool(buscar(r"(?s)FARMACIA SAN PABLO.*482\.50.*", 40))); foto("41-texto"); tocar("Close|Cerrar")
+else: anotar("encontrar la nota", False)
+al_inicio(); buscar_fotos("azucena"); anotar("sin activarlo no busca dentro de las fotos", not buscar(FOTO, 2))
+al_inicio(); tocar("Search|Buscar"); sh("input keyevent 111"); foto("41-texto-oferta", 1)
+anotar("activar la lectura de texto", tocar("Turn on|Activar")); foto("41-texto-leyendo", 1)
+anotar("lee todas las fotos", bool(buscar("(Done: you can search|Listo: ya se puede buscar).*", 300))); foto("41-texto-listo", 0)
+al_inicio(); buscar_fotos("azucena"); anotar("encuentra una foto por el texto que lleva", len(buscar(FOTO, 8)) == 1); foto("41-texto-hallado")
+adb("push", f"{MEDIOS}/NOTA_8.png", "/sdcard/Pictures/Viaje/"); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Viaje/NOTA_8.png"); time.sleep(4)
+sh("input keyevent 3"); r = sh(f"cmd jobscheduler run -f {APP} 1"); time.sleep(20)
+al_inicio(); buscar_fotos("heliotropo"); anotar("lee las nuevas en segundo plano", len(buscar(FOTO, 8)) == 1, r.strip())
+al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search text in your photos|Buscar el texto de tus fotos"); foto("41-texto-ajustes")
+anotar("se puede apagar", bool(buscar("Turn on|Activar", 6)))
+al_inicio(); buscar_fotos("azucena"); anotar("al apagarlo olvida el texto", not buscar(FOTO, 2))
 al_inicio()
 if abrir_archivo("WA0007"):
     menu("Tags|Etiquetas"); escribir("New tag|Etiqueta nueva", "playa"); foto("42-etiquetas"); tocar("Done|Listo")
@@ -607,12 +624,12 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
     anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
     al_inicio(); anotar("la versión final lee un QR", abrir_archivo("CODIGO") and menu("Read QR code|Leer código QR") and bool(buscar(".*ejemplo.mx.*", 20))); atras()
+    al_inicio(); anotar("la versión final lee texto", abrir_archivo("NOTA_7") and menu("Read text|Leer texto") and bool(buscar("(?s)FARMACIA.*", 40))); atras()
     al_inicio(); menu("Quick cleanup|Limpieza rápida"); anotar("la versión final agrupa la limpieza", len(buscar(r"(To review|Por revisar): .*", 15)) >= 2); atras()
     al_inicio(); anotar("la versión final abre un álbum", tocar("Albums|Álbumes") and tocar("Camera") and len(buscar(TODO, 8)) > 3); atras(); al_inicio()
     if copia_ajustes:
         tocar("Settings|Ajustes")
-        for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.8)} {ancho//2} {int(alto*.3)} 250"); time.sleep(1)
-        tocar("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("ktools-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
+        en_ajustes("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("ktools-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
         buscar_fotos("playa"); anotar("tras reinstalar recupera las etiquetas", len(buscar(FOTO, 8)) == 1); foto("60-recuperado")
 errores = errores_previos + "".join(b for b in re.split(r"(?=.*FATAL EXCEPTION)", adb("logcat", "-d", "-b", "crash"), flags=re.M)
                                     if "shell-induced crash" not in b)  # ese lo provocó la prueba

@@ -132,6 +132,9 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 if (vm.ocultos.isNotEmpty()) {
                     Interruptor(R.string.mostrar_ocultos, null, vm.mostrarOcultos) { vm.mostrarOcultos = it }
                 }
+                Etiqueta(R.string.busqueda)
+                if (vm.leerTexto) Interruptor(R.string.texto_titulo, R.string.texto_apagar, true) { vm.activarTexto(false) }
+                TarjetaTexto(vm, Modifier.padding(horizontal = 20.dp))
                 Etiqueta(R.string.respaldo)
                 Text(
                     stringResource(R.string.respaldo_texto), Modifier.padding(horizontal = 20.dp),

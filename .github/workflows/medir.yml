@@ -35,4 +35,4 @@ jobs:
           profile: pixel_6
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/release/galeria-release.apk foto.jpg
+          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/release/galeria-x86_64-release.apk foto.jpg

@@ -2,7 +2,7 @@
 import colorsys, datetime, os, random, shutil, subprocess, sys
 import piexif
 import segno
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 base = sys.argv[1]
 random.seed(7)
@@ -80,3 +80,13 @@ os.utime(f"{viaje}/ANIMADA.jpg", (hoy.timestamp() - 9 * 86400,) * 2)
 
 codigo = segno.make("https://ejemplo.mx/ktools", error="m").to_pil(scale=12).convert("RGB")
 lienzo = paisaje(1200, 1600, 0.55); lienzo.paste(codigo, (350, 600)); lienzo.save(f"{viaje}/CODIGO.png")
+
+
+def nota(archivo, renglones):
+    im = Image.new("RGB", (1080, 1400), "#F4F1E8"); d = ImageDraw.Draw(im); letra = ImageFont.load_default(56)
+    for i, r in enumerate(renglones): d.text((90, 160 + i * 130), r, fill="#222222", font=letra)
+    im.save(archivo); os.utime(archivo, (hoy.timestamp() - 9 * 86400,) * 2)
+
+
+nota(f"{viaje}/NOTA_7.png", ["FARMACIA SAN PABLO", "Folio azucena 20481", "Total a pagar 482.50"])
+nota(f"{base}/NOTA_8.png", ["Clave del wifi", "heliotropo 7788"])  # llega después, para probar la lectura en segundo plano

@@ -48,6 +48,8 @@ object Ajustes {
     fun guardarPrestado(contexto: Context, si: Boolean) { prefs(contexto).edit().putBoolean("prestado", si).commit() }
     fun fallosBorrados(contexto: Context) = prefs(contexto).getLong("fallos_borrados", 0)
     fun guardarFallosBorrados(contexto: Context, cuando: Long) = prefs(contexto).edit().putLong("fallos_borrados", cuando).apply()
+    fun leerTexto(contexto: Context) = prefs(contexto).getBoolean("leer_texto", false)
+    fun guardarLeerTexto(contexto: Context, si: Boolean) = prefs(contexto).edit().putBoolean("leer_texto", si).apply()
     fun guardarBloqueo(contexto: Context, activo: Boolean) =
         prefs(contexto).edit().putBoolean("bloqueo", activo).apply()
 }
