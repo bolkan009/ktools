@@ -91,6 +91,7 @@ jobs:
           - { api: 29, target: default }
           - { api: 31, target: default }
           - { api: 35, target: google_apis }
+          - { api: 36, target: google_apis }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -131,6 +132,7 @@ jobs:
           - { api: 29, target: default }
           - { api: 31, target: default }
           - { api: 35, target: google_apis }
+          - { api: 36, target: google_apis }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4

@@ -27,6 +27,7 @@ Galería → Notas → Archivos → Calculadora y grabadora → Cámara. Todas c
 - [x] Firma fija
 - [x] 0.3 Mapa del espacio, comparar carpetas, velocidad y tiempo restante, ZIP con contraseña, y RAR, 7z y TAR en solo lectura
 - [x] 0.4 RAR y 7z con contraseña; `Android/data` y `Android/obb` con Shizuku, opcional y desactivado por defecto
+- [ ] 1.0 Estilo Clásico, letra del sistema, más temas, animaciones, Android 16 y revisión de seguridad
 - [ ] RAR antiguos (RAR4) sólidos: libarchive no los admite
 
 ## Red

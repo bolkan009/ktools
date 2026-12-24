@@ -20,12 +20,12 @@ tasks.named("preBuild") { dependsOn(deLaGaleria) }
 
 android {
     namespace = "dev.ktools.archivos"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         // Provisional: cámbialo antes de publicar, después ya no se puede.
         applicationId = "app.alkoba.archivos"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 6
         versionName = "1.0"
         // Los teléfonos de hoy (64 y 32 bits) y los Android virtuales. Cada uno añade más de 1 MB.

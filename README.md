@@ -11,7 +11,7 @@ abierto. Ya están la **Galería** y **Archivos**. Si quieres ver tu PC o tu NAS
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Archivos 0.4
+## Archivos 1.0
 
 Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de no perder nada.
 
@@ -23,6 +23,9 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
 - **Comparar carpetas:** qué falta en cada una y qué no es igual, leyendo el contenido y no solo la fecha, y copiar lo que falta
 - **Espacio:** qué ocupa cada tipo y cada carpeta, archivos grandes, duplicados idénticos y carpetas vacías
 - Pestañas, y dos paneles en tabletas y en horizontal
+- **Dos estilos:** el Original, de puntos, y el Clásico, con los iconos y barras de siempre en Android y los colores de tu fondo de
+  pantalla (Android 12 o posterior). Aparte se eligen el tema y la letra: Puntos, la de tu teléfono o Roboto. Hay un tema de alto contraste
+- Asa para recorrer carpetas largas y tirar hacia abajo para actualizar
 - Búsqueda que muestra resultados según aparecen, con comodines y filtros de fecha, tamaño y tipo
 - ZIP: crear, también con contraseña (AES-256), extraer y mirar dentro sin descomprimir
 - RAR y 7z, también con contraseña, y TAR: mirar dentro y extraer. Rechaza los que intentan escribir fuera de su carpeta
@@ -43,7 +46,7 @@ eso exigiría el permiso de internet.
 Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
 huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, que siempre pregunta).
 
-## Red 0.1
+## Red 1.0
 
 El complemento que conecta Archivos con tu PC, tu NAS o un servidor. Es la única app de Alkoba con permiso de internet, y no pide ningún otro.
 

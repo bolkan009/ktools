@@ -11,7 +11,7 @@ val claveFirma: String? = System.getenv("FIRMA_CLAVE")
 
 android {
     namespace = "dev.ktools.galeria"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         // Provisional: cámbialo antes de publicar, después ya no se puede.
         applicationId = "app.alkoba.galeria"

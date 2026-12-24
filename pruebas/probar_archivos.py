@@ -60,7 +60,7 @@ def papelera_vieja():
     print("   papelera antigua:", sh(f"mkdir -p {SD}/.KtoolsPapelera/1-vieja/datos; echo hola > {SD}/.KtoolsPapelera/1-vieja/datos/vieja.txt; printf 'ruta=Documents/vieja.txt\\nfecha=4000000000000\\n' > {SD}/.KtoolsPapelera/1-vieja/info") or "creada", flush=True)
     return hay(".KtoolsPapelera/1-vieja/info") and hay(".KtoolsPapelera/1-vieja/datos/vieja.txt")
 esperar(papelera_vieja, 90)
-sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1")
+sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1")
 sh("svc power stayon true; input keyevent 82")
 for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
 sh(f"mkdir -p {SD}/Documents/Vacia")
