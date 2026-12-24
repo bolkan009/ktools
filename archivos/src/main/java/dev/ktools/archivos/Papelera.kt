@@ -13,10 +13,15 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
 
     private fun raizDe(f: File): File? = raices().filter { Motor.esDentro(f, it) }.maxByOrNull { it.path.length }
 
-    /** La papelera de la versión 0.2, cuando la app se llamaba Ktools, pasa a ser esta. */
+    /** La papelera de la versión 0.2, cuando la app se llamaba Ktools, pasa a ser esta. Si ya hay una nueva, se juntan. */
     fun heredar() = raices().forEach { raiz ->
         val vieja = File(raiz, ".KtoolsPapelera")
-        if (vieja.isDirectory) runCatching { Motor.colocar(vieja, File(raiz, NOMBRE)) }
+        val nueva = File(raiz, NOMBRE)
+        if (!vieja.isDirectory) return@forEach
+        if (runCatching { Motor.colocar(vieja, nueva) }.isSuccess) return@forEach
+        nueva.mkdirs()
+        vieja.listFiles()?.filter { it.isDirectory }?.forEach { runCatching { Motor.colocar(it, File(nueva, it.name)) } }
+        if (vieja.listFiles()?.all { it.name == ".nomedia" } == true) vieja.deleteRecursively()
     }
 
     fun tirar(f: File): Tirado {

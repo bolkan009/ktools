@@ -57,6 +57,17 @@ class CompararTest {
         assertTrue(File(a, "viaje/dia 2/2.jpg").exists())
     }
 
+    @Test fun heredaLaPapeleraAunqueYaHayaOtra() {
+        val c = File(tmp.root, ".KtoolsPapelera/1-vieja").apply { File(this, "datos").mkdirs() }
+        File(c, "datos/vieja.txt").writeText("hola")
+        File(c, "info").writeText("ruta=Documents/vieja.txt\nfecha=5\n")
+        File(tmp.root, ".KtoolsPapelera/.nomedia").createNewFile()
+        papelera.tirar(tmp.newFile("nueva.txt"))
+        papelera.heredar()
+        assertEquals(setOf("nueva.txt", "vieja.txt"), papelera.listar().map { it.original.name }.toSet())
+        assertFalse(File(tmp.root, ".KtoolsPapelera").exists())
+    }
+
     @Test fun igualesDespuesDeCompletar() {
         listOf("contenido.txt", "largo.txt", "choque").forEach { File(a, it).deleteRecursively(); File(b, it).deleteRecursively() }
         val d = Comparar.comparar(a, b, nada)

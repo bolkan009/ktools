@@ -87,11 +87,11 @@ private fun Casilla(p: Mapa.Parte, c: Mapa.Caja, mayor: Boolean, alTocar: () -> 
     val tamano = tamanoTexto(LocalContext.current, p.bytes)
     val colores = MaterialTheme.colorScheme
     val forma = RoundedCornerShape(minOf(16f, c.ancho / 4, c.alto / 4).dp)
-    // La mayor lleva el color de acento; las carpetas, fondo; los archivos sueltos, solo borde.
-    val texto = if (mayor) colores.onSecondary else colores.onSurface
+    // Las carpetas llevan fondo y los archivos sueltos solo borde. La mayor, el borde de acento.
+    val fondo = if (p.entrada.esCarpeta) Modifier.background(colores.surfaceVariant) else Modifier
     val pintado = when {
-        mayor -> Modifier.background(colores.secondary)
-        p.entrada.esCarpeta -> Modifier.background(colores.surfaceVariant)
+        mayor -> fondo.border(2.dp, colores.secondary, forma)
+        p.entrada.esCarpeta -> fondo
         else -> Modifier.border(1.dp, colores.outline, forma)
     }
     Box(
@@ -103,9 +103,9 @@ private fun Casilla(p: Mapa.Parte, c: Mapa.Caja, mayor: Boolean, alTocar: () -> 
     ) {
         if (c.ancho < 64 || c.alto < 44) return@Box
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (c.ancho > 110 && c.alto > 120) DibujoPuntos(dibujo(p.entrada.tipo), Modifier.padding(bottom = 6.dp).size(30.dp), texto)
-            Text(p.entrada.nombre, style = MaterialTheme.typography.labelLarge, color = texto, maxLines = if (c.alto > 90) 2 else 1, overflow = TextOverflow.Ellipsis)
-            Text(tamano, style = MaterialTheme.typography.bodySmall, color = texto, maxLines = 1)
+            if (c.ancho > 110 && c.alto > 120) DibujoPuntos(dibujo(p.entrada.tipo), Modifier.padding(bottom = 6.dp).size(30.dp))
+            Text(p.entrada.nombre, style = MaterialTheme.typography.labelLarge, maxLines = if (c.alto > 90) 2 else 1, overflow = TextOverflow.Ellipsis)
+            Text(tamano, style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant, maxLines = 1)
         }
     }
 }

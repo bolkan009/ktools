@@ -110,7 +110,7 @@ def ir(ruta):
     """Vuelve a la raíz tocando Archivos y baja carpeta a carpeta."""
     sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2)
     bien = tocar("Archivos", -1)
-    for c in ruta: bien = tocar(re.escape(c)) and bien
+    for c in ruta: bien = hasta(re.escape(c)) and bien
     return bien
 
 
@@ -219,7 +219,7 @@ mantener(r"COMPRA\.txt"); tocar("Mover a la papelera")
 anotar("a la papelera", esperar(lambda: not hay("Documents/COMPRA.txt"))); foto("09-deshacer", .2)
 anotar("deshacer", tocar("Deshacer", espera=4) and esperar(lambda: hay("Documents/COMPRA.txt")))
 mantener(r"COMPRA\.txt"); tocar("Mover a la papelera"); esperar(lambda: not hay("Documents/COMPRA.txt"))
-tocar("Papelera", -1); anotar("se ve en la papelera", bool(buscar(r"COMPRA\.txt"))); anotar("hereda la papelera de Ktools", bool(buscar(r"vieja\.txt"))); foto("10-papelera")
+tocar("Papelera", -1); anotar("se ve en la papelera", bool(buscar(r"COMPRA\.txt"))); anotar("hereda la papelera de Ktools", bool(buscar(r"vieja\.txt")), sh(f"find {SD}/.KtoolsPapelera {SD}/.AlkobaPapelera | tr '\\n' ' '")); foto("10-papelera")
 tocar(r"COMPRA\.txt"); tocar("Restaurar"); anotar("restaurar", esperar(lambda: hay("Documents/COMPRA.txt")))
 
 ir(["Documents"]); tocar(r"COMPRA\.txt"); time.sleep(1); foto("11-editor")
@@ -356,7 +356,7 @@ ir(["Pictures"]); tocar(r"ConClave\.zip"); tocar("Extraer todo"); rellenar(0, "c
 anotar("extraer ZIP con contraseña", esperar(lambda: hay("Pictures/ConClave/Viaje/foto 6.jpg"), 25) and huella("Pictures/ConClave/Viaje/foto 6.jpg") == huella("Pictures/Viaje/foto 6.jpg"))
 
 # --- 0.3: RAR, 7z y TAR ---
-def extraer(nombre): ir(["Comprimidos"]); return tocar(re.escape(nombre)) and tocar("Extraer todo")
+def extraer(nombre): ir(["Comprimidos"]); return hasta(re.escape(nombre)) and tocar("Extraer todo")
 ir(["Comprimidos"]); tocar(r"nuevo\.rar"); anotar("mirar dentro de un RAR", bool(buscar(r"test3\.bin"))); foto("42-rar")
 tocar("Extraer todo"); anotar("extraer RAR 5", esperar(lambda: hay("Comprimidos/nuevo/test4.bin")))
 extraer("antiguo.rar"); anotar("extraer RAR 4", esperar(lambda: leer("Comprimidos/antiguo/testdir/test.txt") == "test text document"))
@@ -367,7 +367,7 @@ anotar("RAR con contraseña: lo explica", bool(buscar("Los RAR y 7z con contrase
 bien = hashlib.sha256(GRANDE).hexdigest()
 if shutil.which("7z"):
     extraer("siete.7z"); anotar("extraer 7z", esperar(lambda: hay("Comprimidos/siete/datos.bin")) and huella("Comprimidos/siete/datos.bin") == bien and leer("Comprimidos/siete/Año nuevo/ñandú.txt") == "hola 7z")
-    extraer("siete-clave.7z"); time.sleep(2); anotar("7z con contraseña: no deja restos", not hay("Comprimidos/siete-clave"))
+    extraer("siete-clave.7z"); anotar("7z con contraseña: lo explica y no deja restos", bool(buscar("Los RAR y 7z con contraseña.*")) and not hay("Comprimidos/siete-clave"))
 else: anotar("hay 7z para hacer las pruebas", False)
 extraer("cinta.tar.gz"); anotar("extraer TAR", esperar(lambda: hay("Comprimidos/cinta/datos.bin")) and huella("Comprimidos/cinta/datos.bin") == bien and leer("Comprimidos/cinta/Año nuevo/ñandú.txt") == "hola 7z")
 extraer("malo.tar"); time.sleep(2); anotar("TAR malicioso rechazado", not hay("escapado2.txt") and not hay("Comprimidos/malo"))
