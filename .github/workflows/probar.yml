@@ -21,7 +21,7 @@ jobs:
       - name: Compilar versión de prueba y versión final (con firma desechable)
         run: |
           export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
-          keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -dname CN=Prueba
+          keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -validity 10000 -dname CN=Prueba
           bash ./gradlew :galeria:assembleDebug :galeria:assembleRelease --no-daemon
           mkdir apk && cp galeria/build/outputs/apk/debug/galeria-debug.apk galeria/build/outputs/apk/release/galeria-release.apk apk/
       - uses: actions/upload-artifact@v4
@@ -100,7 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           v=$(grep -oP 'versionName = "\K[^"]+' galeria/build.gradle.kts)
-          mv apk/galeria-debug.apk "Ktools-Galeria-$v-prueba.apk"
+          # La optimizada: la de depuración es la misma app, pero Android la ejecuta mucho más despacio.
+          mv apk/galeria-release.apk "Ktools-Galeria-$v-prueba.apk"
           sha256sum "Ktools-Galeria-$v-prueba.apk" > "Ktools-Galeria-$v-prueba.apk.sha256"
           cat > notas.md <<'FIN'
           **Versión de prueba**, con firma temporal. Para Android 8 o posterior.

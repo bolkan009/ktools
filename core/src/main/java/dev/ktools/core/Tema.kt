@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -19,15 +20,28 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 private val FuentePuntos = FontFamily(Font(R.font.doto, FontWeight.Black))
-private val TitulosDePuntos = staticCompositionLocalOf { true }
+
+@OptIn(ExperimentalTextApi::class)
+private val FuenteRoboto = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.roboto, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+private val LocalLetra = staticCompositionLocalOf { Letra.PUNTOS }
+
+/** Forma de las pantallas: la propia de la serie o la clásica de Material. */
+val LocalEstilo = staticCompositionLocalOf { Estilo.ORIGINAL }
 
 /** Colores de un tema. Todos los textos cumplen un contraste mínimo de 4.5:1 (WCAG AA). */
 class Tonos(
@@ -78,6 +92,13 @@ enum class Tema(val nombre: Int, val claro: Tonos?, val oscuro: Tonos?) {
         Tonos(0xFF170C10, 0xFF2A181F, 0xFFFBE8ED, 0xFFC9A5B0, 0xFFFF8FB0, 0xFF170C10, 0xFFFF9DBA, 0xFFFF8FB0, 0xFF170C10),
     ),
 
+    /** Azul y grises neutros, como las apps que ya vienen en el teléfono. */
+    CLASICO(
+        R.string.tema_clasico,
+        Tonos(0xFFFFFFFF, 0xFFEEF1F6, 0xFF1F1F1F, 0xFF55595E, 0xFF0B57D0, 0xFFFFFFFF, 0xFF0B57D0, 0xFF0B57D0, 0xFFFFFFFF),
+        Tonos(0xFF131314, 0xFF282A2C, 0xFFE3E3E3, 0xFFC4C7C5, 0xFFA8C7FA, 0xFF062E6F, 0xFFA8C7FA, 0xFFA8C7FA, 0xFF062E6F),
+    ),
+
     /** Colores del fondo de pantalla. Android 12 o posterior. */
     TELEFONO(R.string.tema_telefono, null, null);
 
@@ -93,6 +114,19 @@ enum class Modo(val nombre: Int) {
     OSCURO(R.string.modo_oscuro),
 }
 
+/** PUNTOS solo cambia los títulos: en textos pequeños costaría leerla. */
+enum class Letra(val nombre: Int) {
+    PUNTOS(R.string.letra_puntos),
+    SISTEMA(R.string.letra_sistema),
+    ROBOTO(R.string.letra_roboto),
+}
+
+/** Cada estilo trae sus colores y su letra, que después se pueden cambiar por separado. */
+enum class Estilo(val nombre: Int, val tema: Tema, val letra: Letra) {
+    ORIGINAL(R.string.estilo_original, Tema.PUNTOS, Letra.PUNTOS),
+    CLASICO(R.string.estilo_clasico, Tema.CLASICO, Letra.ROBOTO),
+}
+
 /** Apariencia elegida. Se guarda solo en el teléfono. */
 class Apariencia(contexto: Context) {
     private val prefs = contexto.applicationContext.getSharedPreferences("apariencia", Context.MODE_PRIVATE)
@@ -105,8 +139,36 @@ class Apariencia(contexto: Context) {
         private set
     var negroPuro by mutableStateOf(prefs.getBoolean("negro", false))
         private set
-    var titulosDePuntos by mutableStateOf(prefs.getBoolean("puntos", true))
+    var estilo by mutableStateOf(Estilo.entries.firstOrNull { it.name == prefs.getString("estilo", null) } ?: Estilo.ORIGINAL)
         private set
+    var letra by mutableStateOf(
+        Letra.entries.firstOrNull { it.name == prefs.getString("letra", null) }
+            ?: if (prefs.getBoolean("puntos", true)) Letra.PUNTOS else Letra.SISTEMA, // así se guardaba hasta la 0.9
+    )
+        private set
+
+    /** false hasta que la persona pasa por la bienvenida. */
+    var configurada by mutableStateOf(prefs.getBoolean("configurada", false))
+        private set
+
+    /** Los colores y la letra solo cambian si eran los del estilo anterior: lo elegido a mano se respeta. */
+    fun elegir(nuevo: Estilo) {
+        val anterior = estilo
+        estilo = nuevo
+        prefs.edit().putString("estilo", nuevo.name).apply()
+        if (tema == anterior.tema) elegir(nuevo.tema)
+        if (letra == anterior.letra) elegir(nuevo.letra)
+    }
+
+    fun elegir(nueva: Letra) {
+        letra = nueva
+        prefs.edit().putString("letra", nueva.name).apply()
+    }
+
+    fun terminarBienvenida() {
+        configurada = true
+        prefs.edit().putBoolean("configurada", true).apply()
+    }
 
     fun elegir(nuevo: Tema) {
         tema = nuevo
@@ -121,11 +183,6 @@ class Apariencia(contexto: Context) {
     fun usarNegroPuro(si: Boolean) {
         negroPuro = si
         prefs.edit().putBoolean("negro", si).apply()
-    }
-
-    fun usarPuntos(si: Boolean) {
-        titulosDePuntos = si
-        prefs.edit().putBoolean("puntos", si).apply()
     }
 
     @Composable
@@ -179,23 +236,47 @@ private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
 
 /** Tema compartido por todas las apps de Ktools. */
 @Composable
-fun KtoolsTema(esquema: ColorScheme, titulosDePuntos: Boolean, contenido: @Composable () -> Unit) {
-    CompositionLocalProvider(TitulosDePuntos provides titulosDePuntos) {
-        MaterialTheme(colorScheme = esquema, content = contenido)
+fun KtoolsTema(esquema: ColorScheme, estilo: Estilo, letra: Letra, contenido: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalEstilo provides estilo, LocalLetra provides letra) {
+        MaterialTheme(colorScheme = esquema, typography = if (letra == Letra.ROBOTO) TextosRoboto else TextosSistema, content = contenido)
     }
 }
 
-/** Título con tipografía de puntos, si la persona la dejó activada. Solo para encabezados. */
+private val TextosSistema = Typography()
+private val TextosRoboto = Typography().run {
+    fun TextStyle.roboto() = copy(fontFamily = FuenteRoboto)
+    Typography(
+        displayLarge.roboto(), displayMedium.roboto(), displaySmall.roboto(),
+        headlineLarge.roboto(), headlineMedium.roboto(), headlineSmall.roboto(),
+        titleLarge.roboto(), titleMedium.roboto(), titleSmall.roboto(),
+        bodyLarge.roboto(), bodyMedium.roboto(), bodySmall.roboto(),
+        labelLarge.roboto(), labelMedium.roboto(), labelSmall.roboto(),
+    )
+}
+
+fun Letra.familia(): FontFamily = when (this) {
+    Letra.PUNTOS -> FuentePuntos
+    Letra.SISTEMA -> FontFamily.Default
+    Letra.ROBOTO -> FuenteRoboto
+}
+
+/** Título con la letra elegida. Solo para encabezados. */
 @Composable
 fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
-    val puntos = TitulosDePuntos.current
+    TituloCon(texto, LocalLetra.current, LocalEstilo.current, modifier, tamano)
+}
+
+@Composable
+fun TituloCon(texto: String, letra: Letra, estilo: Estilo, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
+    val puntos = letra == Letra.PUNTOS
+    val medida = if (estilo == Estilo.CLASICO && !puntos) tamano * 0.8f else tamano
     Text(
         text = texto,
         modifier = modifier,
-        fontFamily = if (puntos) FuentePuntos else null,
-        fontWeight = if (puntos) FontWeight.Black else FontWeight.SemiBold,
-        fontSize = tamano,
-        lineHeight = tamano * 1.15f,
+        fontFamily = letra.familia(),
+        fontWeight = if (puntos) FontWeight.Black else if (estilo == Estilo.CLASICO) FontWeight.Medium else FontWeight.SemiBold,
+        fontSize = medida,
+        lineHeight = medida * 1.15f,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )

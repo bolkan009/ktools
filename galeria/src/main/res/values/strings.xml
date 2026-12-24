@@ -89,7 +89,11 @@
     <string name="tema">Tema</string>
     <string name="negro_puro">Negro puro</string>
     <string name="negro_puro_texto">En modo oscuro, usa fondo negro. Ahorra batería en pantallas OLED.</string>
-    <string name="titulos_puntos">Títulos de puntos</string>
+    <string name="estilo">Estilo</string>
+    <string name="letra">Tipo de letra</string>
+    <string name="bienvenida">Hazla a tu gusto</string>
+    <string name="bienvenida_texto">Elige cómo quieres ver tu galería. Puedes cambiarlo después en Ajustes.</string>
+    <string name="continuar">Continuar</string>
     <string name="por_fila">Fotos por fila</string>
     <string name="favoritos">Favoritos</string>
     <string name="favorito">Favorito</string>

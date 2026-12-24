@@ -5,7 +5,7 @@ on:
     paths: ['pruebas/medir.py', '.github/workflows/medir.yml']
   workflow_dispatch:
     inputs:
-      anterior: { default: v0.8.0-prueba, description: 'Versión con la que se compara' }
+      anterior: { default: v0.9.0-prueba, description: 'Versión con la que se compara' }
 permissions:
   contents: read
 jobs:
@@ -17,10 +17,12 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - name: Preparar las dos versiones
-        env: { GH_TOKEN: '${{ github.token }}', ANTERIOR: "${{ inputs.anterior || 'v0.8.0-prueba' }}" }
+        env: { GH_TOKEN: '${{ github.token }}', ANTERIOR: "${{ inputs.anterior || 'v0.9.0-prueba' }}" }
         run: |
           set -euo pipefail
-          bash ./gradlew :galeria:assembleDebug --no-daemon
+          export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
+          keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -dname CN=Prueba
+          bash ./gradlew :galeria:assembleRelease --no-daemon
           gh release download "$ANTERIOR" --pattern '*.apk' --output anterior.apk
           python3 -m venv venv && venv/bin/pip install -q pillow
           venv/bin/python -c "from PIL import Image; Image.linear_gradient('L').resize((1600, 1200)).convert('RGB').save('foto.jpg', quality=80)"
@@ -33,4 +35,4 @@ jobs:
           profile: pixel_6
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/debug/galeria-debug.apk foto.jpg
+          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/release/galeria-release.apk foto.jpg

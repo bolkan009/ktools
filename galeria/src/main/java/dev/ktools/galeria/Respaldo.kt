@@ -2,6 +2,8 @@ package dev.ktools.galeria
 
 import android.content.Context
 import dev.ktools.core.Apariencia
+import dev.ktools.core.Estilo
+import dev.ktools.core.Letra
 import dev.ktools.core.Modo
 import dev.ktools.core.Tema
 import org.json.JSONArray
@@ -16,7 +18,8 @@ object Respaldo {
         put("tema", apariencia.tema.name)
         put("modo", apariencia.modo.name)
         put("negro", apariencia.negroPuro)
-        put("puntos", apariencia.titulosDePuntos)
+        put("estilo", apariencia.estilo.name)
+        put("letra", apariencia.letra.name)
         put("columnas", Ajustes.columnas(contexto))
         put("orden", Ajustes.orden(contexto).name)
         put("ocultos", JSONArray(Ajustes.ocultos(contexto).toList()))
@@ -33,10 +36,13 @@ object Respaldo {
         val marcas = (0 until a.length()).map { i ->
             a.getJSONObject(i).let { Marca(it.getString("n"), it.getLong("b"), if (it.has("e")) it.getString("e") else null) }
         }
+        Estilo.entries.firstOrNull { it.name == o.optString("estilo") }?.let(apariencia::elegir) // antes que sus colores y su letra
         Tema.disponibles.firstOrNull { it.name == o.optString("tema") }?.let(apariencia::elegir)
         Modo.entries.firstOrNull { it.name == o.optString("modo") }?.let(apariencia::elegir)
         apariencia.usarNegroPuro(o.optBoolean("negro"))
-        apariencia.usarPuntos(o.optBoolean("puntos", true))
+        // Los respaldos de la 0.9 o anteriores solo dicen si los títulos eran de puntos.
+        val letra = Letra.entries.firstOrNull { it.name == o.optString("letra") }
+        apariencia.elegir(letra ?: if (o.optBoolean("puntos", true)) Letra.PUNTOS else Letra.SISTEMA)
         Ajustes.guardarColumnas(contexto, o.optInt("columnas", 3).coerceIn(COLUMNAS))
         Orden.entries.firstOrNull { it.name == o.optString("orden") }?.let { Ajustes.guardarOrden(contexto, it) }
         o.optJSONArray("ocultos")?.let { l -> Ajustes.guardarOcultos(contexto, (0 until l.length()).map { l.getLong(it) }.toSet()) }

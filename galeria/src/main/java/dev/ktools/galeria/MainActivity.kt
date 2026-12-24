@@ -2,6 +2,7 @@ package dev.ktools.galeria
 
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,6 +21,7 @@ import dev.ktools.core.colores
 /** Aplica el tema elegido y mantiene las barras del teléfono a juego. */
 fun ComponentActivity.contenidoConTema(contenido: @Composable (Apariencia) -> Unit) {
     val apariencia = Apariencia(this)
+    pedirMasCuadros()
     setContent {
         val oscura = apariencia.esOscura()
         val esquema = remember(apariencia.tema, oscura, apariencia.negroPuro) {
@@ -34,8 +36,19 @@ fun ComponentActivity.contenidoConTema(contenido: @Composable (Apariencia) -> Un
             )
             window.setBackgroundDrawable(ColorDrawable(esquema.background.toArgb()))
         }
-        KtoolsTema(esquema, apariencia.titulosDePuntos) { contenido(apariencia) }
+        KtoolsTema(esquema, apariencia.estilo, apariencia.letra) { contenido(apariencia) }
     }
+}
+
+/** Pide la frecuencia más alta de la pantalla: hay teléfonos de 90 o 120 Hz que dejan en 60 a las apps que no la piden. */
+private fun ComponentActivity.pedirMasCuadros() {
+    @Suppress("DEPRECATION")
+    val pantalla = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+    val actual = pantalla.mode
+    val mejor = pantalla.supportedModes
+        .filter { it.physicalWidth == actual.physicalWidth && it.physicalHeight == actual.physicalHeight }
+        .maxByOrNull { it.refreshRate } ?: return
+    if (mejor.refreshRate > 61f) window.attributes = window.attributes.apply { preferredDisplayModeId = mejor.modeId }
 }
 
 open class MainActivity : ComponentActivity() {
@@ -49,7 +62,10 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        contenidoConTema { App(vm, boveda, it, if (eleccion) ::entregar else null) }
+        contenidoConTema {
+            // Quien solo viene a elegir una foto para otra app no tiene por qué configurar nada.
+            if (it.configurada || eleccion) App(vm, boveda, it, if (eleccion) ::entregar else null) else PantallaBienvenida(it)
+        }
     }
 
     @Suppress("DEPRECATION") // en Android 14+ solo llegan los dos avisos que usamos

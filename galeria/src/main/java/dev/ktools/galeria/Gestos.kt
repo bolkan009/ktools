@@ -178,12 +178,12 @@ fun Modifier.asirDeslizador(control: ControlDeslizador, alMover: (Int) -> Unit) 
 
 /** Dibuja el asa y, al arrastrarla, el mes por el que va. */
 @Composable
-fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<Int, LocalDate>>) {
+fun Deslizador(control: ControlDeslizador, lista: LazyGridState, dias: List<Pair<Int, LocalDate>>) {
     val densidad = LocalDensity.current
     val asa = with(densidad) { ALTO_ASA.toPx() }
     val separacion = with(densidad) { 52.dp.roundToPx() }
     var alto by remember { mutableIntStateOf(0) }
-    val activo = control.largo && (control.arrastrando || moviendose)
+    val activo = control.largo && (control.arrastrando || lista.isScrollInProgress)
     val opacidad by animateFloatAsState(
         if (activo) 1f else 0.4f, if (activo) tween(120) else tween(500, delayMillis = 1200), label = "asa",
     )
@@ -191,12 +191,13 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
 
     Box(Modifier.fillMaxSize().onSizeChanged { alto = it.height }) {
         if (!control.largo) return@Box
-        val y = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
+        // Se lee al colocar el asa, no al componer: así mover la lista no obliga a rehacer nada.
+        fun y() = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
         if (control.arrastrando) {
             dias.lastOrNull { it.first <= control.indice }?.let { (_, dia) ->
                 Text(
                     dia.format(formato),
-                    Modifier.align(Alignment.TopEnd).offset { IntOffset(-separacion, y + 8.dp.roundToPx()) }
+                    Modifier.align(Alignment.TopEnd).offset { IntOffset(-separacion, y() + 8.dp.roundToPx()) }
                         .clip(CircleShape).background(MaterialTheme.colorScheme.primary)
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -205,7 +206,7 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
             }
         }
         Box(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y) }.size(36.dp, ALTO_ASA)
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y()) }.size(36.dp, ALTO_ASA)
                 .systemGestureExclusion() // que el borde no se confunda con el gesto "atrás"
                 .graphicsLayer { alpha = opacidad },
             contentAlignment = Alignment.Center,

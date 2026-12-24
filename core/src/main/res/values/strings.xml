@@ -10,4 +10,10 @@
     <string name="modo_automatico">Automático</string>
     <string name="modo_claro">Claro</string>
     <string name="modo_oscuro">Oscuro</string>
+    <string name="tema_clasico">Clásico</string>
+    <string name="letra_puntos">Puntos</string>
+    <string name="letra_sistema">Del sistema</string>
+    <string name="letra_roboto" translatable="false">Roboto</string>
+    <string name="estilo_original">Original</string>
+    <string name="estilo_clasico">Clásico</string>
 </resources>

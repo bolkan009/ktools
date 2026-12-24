@@ -6,13 +6,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -61,6 +62,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,24 +73,40 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -95,9 +115,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.ktools.core.Estilo
+import dev.ktools.core.LocalEstilo
 import dev.ktools.core.TituloPuntos
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -129,6 +154,7 @@ fun PantallaPrincipal(
     soloFavoritos: Boolean,
     alFiltrarFavoritos: (Boolean) -> Unit,
     ultimaVista: Long?,
+    lugares: Lugares,
 ) {
     val enPapelera = seccion == 2
     // En la lista de álbumes no hay fotos sueltas que filtrar.
@@ -138,7 +164,7 @@ fun PantallaPrincipal(
     val posiciones = remember { HashMap<String, LazyGridState>() }
     val posicion = posiciones.getOrPut(if (consulta != null) "buscar" else "$seccion/$albumAbierto") { LazyGridState() }
     val aparecer = remember(seccion, albumAbierto) { Animatable(0f) }
-    LaunchedEffect(aparecer) { aparecer.animateTo(1f, tween(260)) }
+    LaunchedEffect(aparecer) { aparecer.animateTo(1f, tween(180, easing = LinearOutSlowInEasing)) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
@@ -242,7 +268,7 @@ fun PantallaPrincipal(
         Box(
             Modifier.weight(1f).fillMaxWidth().graphicsLayer {
                 alpha = aparecer.value
-                translationY = (1f - aparecer.value) * 18.dp.toPx()
+                translationY = (1f - aparecer.value) * 10.dp.toPx()
             },
         ) {
             when {
@@ -267,21 +293,58 @@ fun PantallaPrincipal(
                     }
                     CuadriculaAlbumes(albumes, vm.todasLasEtiquetas, posicion, { alBuscar(it) }, alMantenerAlbum) { alAbrirAlbum(it) }
                 }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion, ultimaVista) {
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion, ultimaVista, lugares) {
                     vm.cambiarColumnas(vm.columnas + it)
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Pestana(R.string.fotos, seccion == 0, Modifier.weight(1f)) { alCambiarSeccion(0) }
-            Pestana(R.string.albumes, seccion == 1, Modifier.weight(1f)) { alCambiarSeccion(1) }
-            if (hayPapelera) Pestana(R.string.papelera, enPapelera, Modifier.weight(1f)) { alCambiarSeccion(2) }
-            Pestana(R.string.privacidad, seccion == PRIVACIDAD, Modifier.weight(1f)) { alCambiarSeccion(PRIVACIDAD) }
-        }
+        BarraSecciones(seccion, alCambiarSeccion)
     }
+}
+
+@Composable
+private fun BarraSecciones(seccion: Int, alCambiar: (Int) -> Unit) {
+    if (LocalEstilo.current == Estilo.CLASICO) {
+        NavigationBar {
+            PestanaClasica(IconoFotos, R.string.fotos, seccion == 0) { alCambiar(0) }
+            PestanaClasica(IconoAlbumes, R.string.albumes, seccion == 1) { alCambiar(1) }
+            if (hayPapelera) PestanaClasica(Icons.Filled.Delete, R.string.papelera, seccion == 2) { alCambiar(2) }
+            PestanaClasica(Icons.Filled.Lock, R.string.privacidad, seccion == PRIVACIDAD) { alCambiar(PRIVACIDAD) }
+        }
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Pestana(R.string.fotos, seccion == 0, Modifier.weight(1f)) { alCambiar(0) }
+        Pestana(R.string.albumes, seccion == 1, Modifier.weight(1f)) { alCambiar(1) }
+        if (hayPapelera) Pestana(R.string.papelera, seccion == 2, Modifier.weight(1f)) { alCambiar(2) }
+        Pestana(R.string.privacidad, seccion == PRIVACIDAD, Modifier.weight(1f)) { alCambiar(PRIVACIDAD) }
+    }
+}
+
+@Composable
+private fun RowScope.PestanaClasica(icono: ImageVector, texto: Int, activa: Boolean, alTocar: () -> Unit) = NavigationBarItem(
+    selected = activa,
+    onClick = alTocar,
+    icon = { Icon(icono, null) },
+    label = { Text(stringResource(texto), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    colors = NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.tertiary,
+        indicatorColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
+    ),
+)
+
+private fun icono(nombre: String, trazo: String) = ImageVector.Builder(nombre, 24.dp, 24.dp, 24f, 24f)
+    .addPath(PathParser().parsePathString(trazo).toNodes(), PathFillType.EvenOdd, fill = SolidColor(Color.Black)).build()
+
+/** Dos iconos propios: la librería completa de iconos pesa demasiado. */
+private val IconoFotos by lazy(LazyThreadSafetyMode.NONE) {
+    icono("Fotos", "M5,3h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2h-14a2,2 0,0 1,-2 -2v-14a2,2 0,0 1,2 -2zM6,18h12l-3.8,-5.2l-3,3.9l-2.2,-2.6z")
+}
+private val IconoAlbumes by lazy(LazyThreadSafetyMode.NONE) {
+    icono("Albumes", "M8,2h12a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-12a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM9,14h10l-3.2,-4.4l-2.5,3.2l-1.8,-2.1zM2,6h2v14h14v2h-14a2,2 0,0 1,-2 -2z")
 }
 
 @Composable
@@ -388,6 +451,7 @@ private fun CuadriculaFotos(
     columnas: Int,
     posicion: LazyGridState,
     ultimaVista: Long?,
+    lugares: Lugares,
     alPellizcar: (Int) -> Unit,
 ) {
     // Sin orden por fecha no hay separadores: todo va en un solo grupo sin día.
@@ -422,13 +486,40 @@ private fun CuadriculaFotos(
     val control = remember(posicion) { ControlDeslizador(posicion) }
     val total = extra + medios.size + porDia.count { it.first != null }
     SideEffect { control.total = total }
+    // Las lambdas no cambian entre una selección y otra: solo se rehacen las celdas que cambian de verdad.
+    val marcadas by rememberUpdatedState(seleccion)
+    val seleccionar by rememberUpdatedState(alSeleccionar)
+    val abrir by rememberUpdatedState(alAbrir)
+    val mantener = remember { { m: Medio -> seleccionar(if (m.id in marcadas) marcadas - m.id else marcadas + m.id) } }
+    val tocar = remember { { m: Medio -> if (marcadas.isEmpty()) abrir(m) else mantener(m) } }
+    val clasico = LocalEstilo.current == Estilo.CLASICO
+
+    // Prepara las miniaturas de la pantalla que viene, según hacia dónde se mueve la lista.
+    val contexto = LocalContext.current
+    val porIndice = remember(porDia, extra) {
+        ArrayList<Medio?>(medios.size + porDia.size + 1).apply {
+            repeat(extra) { add(null) }
+            porDia.forEach { (dia, lista) -> if (dia != null) add(null); addAll(lista) }
+        }
+    }
+    LaunchedEffect(posicion, porIndice) {
+        var antes = 0
+        snapshotFlow { posicion.firstVisibleItemIndex }.collectLatest { primera ->
+            val cuantas = posicion.layoutInfo.visibleItemsInfo.size
+            val siguientes = if (primera >= antes) primera + cuantas until primera + cuantas * 2 else primera - 1 downTo primera - cuantas
+            antes = primera
+            siguientes.forEach { i -> porIndice.getOrNull(i)?.let { if (Imagenes.miniaturaEnMemoria(it) == null) Imagenes.miniatura(contexto, it) } }
+        }
+    }
+    SideEffect { lugares.lista = posicion }
+    val margen = with(LocalDensity.current) { 4.dp.toPx() }
     val saltar: (Int) -> Unit = { indice -> alcance.launch { posicion.scrollToItem(indice) } }
     Box(Modifier.fillMaxSize().asirDeslizador(control, saltar).pellizcar(alPellizcar)) {
         LazyVerticalGrid(
             // En horizontal y en tabletas caben más con el mismo tamaño.
             columns = GridCells.Fixed((columnas * ancho / 400f).roundToInt().coerceAtLeast(columnas)),
             state = posicion,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onGloballyPositioned { lugares.origen = it.positionInRoot() + Offset(margen, 0f) },
             contentPadding = PaddingValues(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -452,59 +543,64 @@ private fun CuadriculaFotos(
                     )
                 }
                 items(delDia, key = { it.id }, contentType = { "medio" }) { medio ->
-                    val elegida = medio.id in seleccion
-                    fun alternar() = alSeleccionar(if (elegida) seleccion - medio.id else seleccion + medio.id)
-                    val tipo = stringResource(if (medio.esVideo) R.string.video else R.string.foto)
-                    val encogida by animateFloatAsState(if (elegida) 0.86f else 1f, label = "elegida")
-                    Box(
-                        Modifier.animateItem().aspectRatio(1f)
-                            .semantics { contentDescription = "$tipo, ${LocalDate.ofEpochDay(medio.dia)}"; selected = elegida }
-                            .combinedClickable(
-                                onLongClick = { alternar() },
-                                onClick = { if (seleccion.isEmpty()) alAbrir(medio) else alternar() },
-                            ),
-                    ) {
-                        Miniatura(
-                            medio,
-                            Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = encogida
-                                scaleY = encogida
-                                shape = RoundedCornerShape(if (elegida) 14.dp else 5.dp)
-                                clip = true
-                            },
-                        )
-                        if (medio.esVideo) {
-                            Text(
-                                DateUtils.formatElapsedTime(medio.duracion / 1000),
-                                Modifier.align(Alignment.BottomEnd).padding(4.dp)
-                                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        if (medio.id in favoritos) {
-                            Icon(
-                                Icons.Filled.Favorite, stringResource(R.string.favorito),
-                                Modifier.align(Alignment.BottomStart).padding(5.dp).size(22.dp)
-                                    .background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(4.dp),
-                                tint = Color.White,
-                            )
-                        }
-                        if (elegida) {
-                            Icon(
-                                Icons.Filled.Check, null,
-                                Modifier.padding(5.dp).size(26.dp).clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondary)
-                                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape).padding(5.dp),
-                                tint = MaterialTheme.colorScheme.onSecondary,
-                            )
-                        }
-                    }
+                    Celda(medio, medio.id in seleccion, medio.id in favoritos, clasico, Modifier.animateItem(), tocar, mantener)
                 }
             }
         }
-        Deslizador(control, posicion.isScrollInProgress, inicios)
+        Deslizador(control, posicion, inicios)
+    }
+}
+
+/** Una foto de la cuadrícula. Aparte, para que al marcar una no se rehagan las demás. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Celda(
+    medio: Medio, elegida: Boolean, favorita: Boolean, clasico: Boolean, modifier: Modifier,
+    alTocar: (Medio) -> Unit, alMantener: (Medio) -> Unit,
+) {
+    val tipo = stringResource(if (medio.esVideo) R.string.video else R.string.foto)
+    val encogida by animateFloatAsState(if (elegida) 0.86f else 1f, label = "elegida")
+    Box(
+        modifier.aspectRatio(1f)
+            .semantics { contentDescription = "$tipo, ${LocalDate.ofEpochDay(medio.dia)}"; selected = elegida }
+            .combinedClickable(onLongClick = { alMantener(medio) }, onClick = { alTocar(medio) }),
+    ) {
+        Miniatura(
+            medio,
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = encogida
+                scaleY = encogida
+                shape = RoundedCornerShape(if (elegida) 14.dp else 5.dp)
+                clip = elegida || !clasico
+            },
+        )
+        if (medio.esVideo) {
+            Text(
+                DateUtils.formatElapsedTime(medio.duracion / 1000),
+                Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        if (favorita) {
+            Icon(
+                Icons.Filled.Favorite, stringResource(R.string.favorito),
+                Modifier.align(Alignment.BottomStart).padding(5.dp).size(22.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(4.dp),
+                tint = Color.White,
+            )
+        }
+        if (elegida) {
+            Icon(
+                Icons.Filled.Check, null,
+                Modifier.padding(5.dp).size(26.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondary)
+                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape).padding(5.dp),
+                tint = MaterialTheme.colorScheme.onSecondary,
+            )
+        }
     }
 }
 
@@ -528,6 +624,7 @@ private fun CuadriculaAlbumes(
     alMantener: (Album) -> Unit,
     alAbrir: (Long) -> Unit,
 ) {
+    val esquina = RoundedCornerShape(if (LocalEstilo.current == Estilo.CLASICO) 12.dp else 24.dp)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = posicion,
@@ -545,12 +642,12 @@ private fun CuadriculaAlbumes(
         }
         items(albumes, key = { it.id }) { album ->
             Column(
-                Modifier.animateItem().clip(RoundedCornerShape(24.dp)).combinedClickable(
+                Modifier.animateItem().clip(esquina).combinedClickable(
                     onLongClick = { if (album.id != FAVORITOS) alMantener(album) },
                     onClick = { alAbrir(album.id) },
                 ),
             ) {
-                Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+                Portada(album, Modifier.fillMaxWidth().aspectRatio(1f).clip(esquina))
                 Text(
                     album.nombre, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -594,17 +691,53 @@ fun Miniatura(
             fallo = true
             alFallar()
         }
-        opacidad.animateTo(1f, tween(180))
+        opacidad.animateTo(1f, tween(120))
     }
     if (grande && !medio.esVideo) {
         LaunchedEffect(medio.uri, medio.modificado) { Imagenes.paraPantalla(contexto, medio)?.let { mapa = it; fallo = false } }
     }
-    Box(modifier.background(fondo), contentAlignment = Alignment.Center) {
-        mapa?.let {
-            Image(remember(it) { it.asImageBitmap() }, null, Modifier.fillMaxSize().graphicsLayer { alpha = opacidad.value }, contentScale = escala)
-        }
+    // La foto se pinta sobre el fondo, sin piezas intermedias, y al llegar solo hay que volver a dibujar.
+    val imagen = remember(medio.uri, medio.modificado) { derivedStateOf { mapa?.asImageBitmap() } }
+    Box(
+        modifier.drawBehind {
+            drawRect(fondo)
+            imagen.value?.let { dibujar(it, escala, opacidad.value) }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         if (fallo) {
             Icon(Icons.Filled.Warning, stringResource(R.string.danada), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** Dibuja la imagen centrada. Lo que no cabe se recorta de la propia imagen. */
+private fun DrawScope.dibujar(imagen: ImageBitmap, escala: ContentScale, opacidad: Float) {
+    val factor = escala.computeScaleFactor(Size(imagen.width.toFloat(), imagen.height.toFloat()), size)
+    if (factor.scaleX <= 0f || factor.scaleY <= 0f) return
+    val ancho = minOf(size.width, imagen.width * factor.scaleX)
+    val alto = minOf(size.height, imagen.height * factor.scaleY)
+    val parte = IntSize(
+        (ancho / factor.scaleX).roundToInt().coerceIn(1, imagen.width), (alto / factor.scaleY).roundToInt().coerceIn(1, imagen.height),
+    )
+    drawImage(
+        imagen,
+        srcOffset = IntOffset((imagen.width - parte.width) / 2, (imagen.height - parte.height) / 2),
+        srcSize = parte,
+        dstOffset = IntOffset(((size.width - ancho) / 2).roundToInt(), ((size.height - alto) / 2).roundToInt()),
+        dstSize = IntSize(ancho.roundToInt().coerceAtLeast(1), alto.roundToInt().coerceAtLeast(1)),
+        alpha = opacidad,
+    )
+}
+
+/** Dónde está cada foto de la cuadrícula en la pantalla, para abrirla y cerrarla desde su sitio. */
+class Lugares {
+    var lista: LazyGridState? = null
+    var origen = Offset.Zero
+
+    fun de(id: Long): Rect? = Snapshot.withoutReadObservation {
+        val vista = lista?.layoutInfo ?: return null
+        val celda = vista.visibleItemsInfo.firstOrNull { it.key == id } ?: return null
+        Rect(origen + Offset(celda.offset.x.toFloat(), celda.offset.y.toFloat()), Size(celda.size.width.toFloat(), celda.size.height.toFloat()))
     }
 }

@@ -85,7 +85,10 @@ anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
 if API >= 33:
     sh(f"cmd locale set-app-locales {APP} --locales es-MX")
 sh("cmd uimode night yes"); adb("logcat", "-c")
-sh(f"am start -W -n {APP}/.MainActivity"); foto("01-permiso", 4)
+sh(f"am start -W -n {APP}/.MainActivity"); foto("00-bienvenida", 4)
+bienvenida = bool(buscar("Make it yours|Hazla a tu gusto", 15))
+tocar("Classic|Clásico"); foto("00-bienvenida-clasica", 1); tocar("System|Del sistema"); foto("00-bienvenida-sistema", 1); tocar("Original"); tocar("Dots|Puntos")
+anotar("bienvenida con estilo y letra", bienvenida and tocar("Continue|Continuar")); foto("01-permiso", 3)
 anotar("pantalla de permiso", tocar("Allow access|Permitir acceso")); foto("02-dialogo-sistema")
 anotar("aceptar permiso", tocar("Allow all|Allow|Permitir todo|Permitir"))
 if API < 33: tocar("Allow|Permitir", espera=2)
@@ -252,6 +255,19 @@ if r:
     anotar("álbum Favoritos tras reabrir", tocar("Favorites|Favoritos") and len(buscar(TODO)) == 1)
     foto("35-favoritos"); atras()
 
+def en_ajustes(patron):
+    """Baja por la pantalla de ajustes hasta que se vea la opción."""
+    for _ in range(4):
+        if tocar(patron, espera=1): return True
+        sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.45)} 400"); time.sleep(1)
+    return False
+
+
+def pasar_temas(desde, hasta):
+    r = buscar("Dots|Puntos|Forest|Bosque|Lilac|Lila", 3); y = centro(r[0])[1] if r else int(alto * .3)
+    sh(f"input swipe {int(ancho*desde)} {y} {int(ancho*hasta)} {y} 300"); time.sleep(1)
+
+
 # Gestos y apariencia
 tocar("Photos|Fotos")
 if tocar(FOTO):
@@ -270,9 +286,9 @@ else:
     for n in range(1, 4): os.remove(f"{SALIDA}/26-gif-{n}.png")
 tocar("Back|Atrás", espera=3)
 antes_n = len(buscar(TODO))
-tocar("Settings|Ajustes"); foto("27-apariencia"); tocar("5"); tocar("Back|Atrás")
+tocar("Settings|Ajustes"); foto("27-apariencia"); en_ajustes("5"); tocar("Back|Atrás")
 foto("28-cinco-por-fila"); n = len(buscar(TODO)); anotar("más fotos por fila", n > antes_n, f"({antes_n} -> {n})")
-tocar("Settings|Ajustes"); tocar("3"); tocar("Back|Atrás")
+tocar("Settings|Ajustes"); en_ajustes("3"); tocar("Back|Atrás")
 for _ in range(3): sh(f"input swipe {ancho//2} {int(alto*.3)} {ancho//2} {int(alto*.8)} 100")  # al principio
 time.sleep(2)
 asa_y = .17 if API >= 35 else .145
@@ -284,13 +300,18 @@ for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Li
                    ("Lilac|Lila", "Dark|Oscuro"), ("Cherry|Cerezo", "Light|Claro"), ("From phone|Del teléfono", "Dark|Oscuro")):
     nombre = tema.split("|")[1].split()[-1].lower()
     tocar("Settings|Ajustes")
-    if not buscar(tema, 1): sh(f"input swipe {int(ancho*.9)} {int(alto*.22)} {int(ancho*.1)} {int(alto*.22)} 300"); time.sleep(1)
+    if not buscar(tema, 1): pasar_temas(.9, .1)
+    if not buscar(tema, 1): pasar_temas(.9, .1)
     if tocar(tema, espera=2):
         anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5)
     else: tocar("Back|Atrás")
 sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); foto("32-tema-recordado")
-tocar("Settings|Ajustes"); sh(f"input swipe {int(ancho*.1)} {int(alto*.22)} {int(ancho*.95)} {int(alto*.22)} 300"); time.sleep(1)
+tocar("Settings|Ajustes"); pasar_temas(.1, .95); pasar_temas(.1, .95)
 anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
+# Estilo clásico: colores, letra y barra propios, y vuelta al original
+tocar("Settings|Ajustes"); anotar("estilo clásico", tocar("Classic|Clásico")); foto("36-ajustes-clasico", 1); tocar("Back|Atrás"); foto("37-fotos-clasico", 2)
+anotar("la barra clásica cambia de sección", tocar("Albums|Álbumes")); foto("38-albumes-clasico", 2); tocar("Photos|Fotos")
+tocar("Settings|Ajustes"); anotar("volver al estilo original", tocar("Original")); tocar("Back|Atrás"); foto("39-original", 1.5)
 
 # ---- Funciones de la 0.8
 def abrir_archivo(nombre, patron=FOTO):
@@ -565,8 +586,12 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
         sh(f"pm grant {APP} android.permission.{p}")
     sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
+    tocar("Classic|Clásico", espera=15); anotar("bienvenida en la versión final", tocar("Continue|Continuar")); time.sleep(2)
     anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
     anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
+    al_inicio(); anotar("la versión final lee un QR", abrir_archivo("CODIGO") and menu("Read code|Leer código") and bool(buscar(".*ejemplo.mx.*", 20))); atras()
+    al_inicio(); menu("Quick cleanup|Limpieza rápida"); anotar("la versión final agrupa la limpieza", len(buscar(r"(To review|Por revisar): .*", 15)) >= 2); atras()
+    al_inicio(); anotar("la versión final abre un álbum", tocar("Albums|Álbumes") and tocar("Camera") and len(buscar(TODO, 8)) > 3); atras(); al_inicio()
     if copia_ajustes:
         tocar("Settings|Ajustes")
         for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.8)} {ancho//2} {int(alto*.3)} 250"); time.sleep(1)

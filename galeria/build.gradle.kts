@@ -17,8 +17,8 @@ android {
         applicationId = "dev.ktools.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.9.0"
+        versionCode = 9
+        versionName = "0.10.0"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
@@ -61,6 +61,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Aplica al instalar la lista de código que conviene tener ya compilado (baseline-prof.txt).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Lee códigos QR y de barras. Es Java puro y no pide permisos.
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")

@@ -8,6 +8,10 @@ import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,12 +61,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +85,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +99,8 @@ fun Visor(
     soloVer: Boolean = false,
     /** El teléfono lo tiene otra persona: ni datos ni salida sin permiso. */
     prestado: Boolean = false,
+    /** Dónde está la foto en la lista: de ahí sale al abrir y ahí vuelve al cerrar. */
+    lugar: (Long) -> Rect? = { null },
     alVer: (Medio) -> Unit = {},
     alCerrar: () -> Unit,
 ) {
@@ -148,15 +162,25 @@ fun Visor(
     val entrada = remember { Animatable(0f) }
     val bajada = remember { Animatable(0f) }
     val limite = with(LocalDensity.current) { 110.dp.toPx() }
-    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+    var origen by remember { mutableStateOf(lugar(inicial)) }
+    var cerrando by remember { mutableStateOf(false) }
+    var listo by remember { mutableStateOf(false) }
+    val quieta by remember { derivedStateOf { bajada.value == 0f } }
+    LaunchedEffect(Unit) {
+        entrada.animateTo(1f, tween(240))
+        listo = true
+    }
     fun cerrar() {
         if (prestado) {
             alcance.launch { bajada.animateTo(0f) }
             alCerrar()
             return
         }
+        if (cerrando) return
+        cerrando = true
+        origen = lugar(actual.id)
         alcance.launch {
-            entrada.animateTo(0f, tween(150))
+            entrada.animateTo(0f, tween(if (origen == null) 150 else 220))
             alCerrar()
         }
     }
@@ -175,14 +199,37 @@ fun Visor(
         HorizontalPager(
             state = paginas,
             modifier = Modifier.fillMaxSize().graphicsLayer {
-                val tamano = (0.92f + 0.08f * entrada.value) * (1f - 0.35f * (bajada.value / size.height).coerceIn(0f, 1f))
-                alpha = entrada.value
-                scaleX = tamano
-                scaleY = tamano
-                translationY = bajada.value
+                val p = entrada.value
+                val encogida = 1f - 0.35f * (bajada.value / size.height).coerceIn(0f, 1f)
+                val celda = origen
+                val enCelda = celda?.let { tamanoEnCelda(it, actual, size) }
+                if (celda == null || enCelda == null) {
+                    alpha = p
+                    scaleX = (0.92f + 0.08f * p) * encogida
+                    translationX = 0f
+                    translationY = bajada.value
+                } else {
+                    alpha = 1f
+                    scaleX = entre(enCelda, encogida, p)
+                    translationX = entre(celda.center.x - size.width / 2, 0f, p)
+                    translationY = entre(celda.center.y - size.height / 2, bajada.value, p)
+                }
+                scaleY = scaleX
+            }.drawWithContent {
+                val p = entrada.value
+                val celda = origen
+                val enCelda = if (p < 1f) celda?.let { tamanoEnCelda(it, actual, size) } else null
+                if (celda == null || enCelda == null) {
+                    drawContent()
+                } else { // empieza cuadrada, como en la lista, y se abre hasta mostrar la foto entera
+                    val x = entre(celda.width / enCelda / 2, size.width / 2, p)
+                    val y = entre(celda.height / enCelda / 2, size.height / 2, p)
+                    clipRect(center.x - x, center.y - y, center.x + x, center.y + y) { this@drawWithContent.drawContent() }
+                }
             },
             pageSpacing = 16.dp,
-            beyondViewportPageCount = 1, // la anterior y la siguiente ya están listas
+            // La anterior y la siguiente ya están listas, pero sin estorbar mientras se abre esta.
+            beyondViewportPageCount = if (listo) 1 else 0,
             key = { medios.getOrNull(it)?.id ?: -it.toLong() },
         ) { pagina ->
             val medio = medios.getOrNull(pagina) ?: return@HorizontalPager
@@ -192,7 +239,7 @@ fun Visor(
                 pasando = false
             }
         }
-        AnimatedVisibility(conBotones && bajada.value == 0f, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+        AnimatedVisibility(conBotones && quieta && !cerrando, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).statusBarsPadding().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -246,6 +293,17 @@ fun Visor(
     if (detalles) Detalles(actual) { detalles = false }
 }
 
+private fun entre(a: Float, b: Float, avance: Float) = a + (b - a) * avance
+
+/** Cuánto hay que encoger el visor para que la foto llene su celda, o null si aún no se sabe su forma. */
+private fun tamanoEnCelda(celda: Rect, medio: Medio, pantalla: Size): Float? {
+    val mapa = Imagenes.enPantallaEnMemoria(medio) ?: Imagenes.miniaturaEnMemoria(medio) ?: return null
+    if (pantalla.minDimension <= 0f) return null
+    val proporcion = mapa.width.toFloat() / mapa.height
+    val ancho = minOf(pantalla.width, pantalla.height * proporcion)
+    return maxOf(celda.width / ancho, celda.height * proporcion / ancho)
+}
+
 @Composable
 private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar: () -> Unit) {
     val contexto = LocalContext.current
@@ -276,10 +334,16 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
     }
     // La versión con todo el detalle solo se carga al ampliar, y se suelta al pasar a otra foto.
     var detallada by remember(medio.uri) { mutableStateOf<Bitmap?>(null) }
-    val ampliada = escala > 1.4f
+    val ampliada by remember(medio.uri) { derivedStateOf { escala > 1.4f } }
     LaunchedEffect(medio.uri, ampliada, visible) {
         if (!visible) detallada = null
         else if (ampliada && detallada == null) detallada = Imagenes.completa(contexto, medio)
+    }
+
+    fun dentro(punto: Offset, zoom: Float, area: IntSize): Offset {
+        val limiteX = area.width * (zoom - 1f) / 2f
+        val limiteY = area.height * (zoom - 1f) / 2f
+        return Offset(punto.x.coerceIn(-limiteX, limiteX), punto.y.coerceIn(-limiteY, limiteY))
     }
 
     // Amplía alrededor de los dedos sin dejar que la foto se salga de la pantalla.
@@ -287,10 +351,26 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
         val nueva = (escala * zoom).coerceIn(1f, 8f)
         val foco = centro - Offset(area.width / 2f, area.height / 2f)
         val movido = foco - (foco - mover) * (nueva / escala) + desplazo
-        val limiteX = area.width * (nueva - 1f) / 2f
-        val limiteY = area.height * (nueva - 1f) / 2f
         escala = nueva
-        mover = Offset(movido.x.coerceIn(-limiteX, limiteX), movido.y.coerceIn(-limiteY, limiteY))
+        mover = dentro(movido, nueva, area)
+    }
+
+    val alcance = rememberCoroutineScope()
+    val animacion = remember(medio.uri) { arrayOfNulls<Job>(1) } // un toque la detiene
+    fun ampliarSuave(meta: Float, centro: Offset, area: IntSize) {
+        animacion[0]?.cancel()
+        animacion[0] = alcance.launch {
+            Animatable(escala).animateTo(meta, tween(240)) { transformar(value / escala, Offset.Zero, centro, area) }
+        }
+    }
+    fun soltarConImpulso(velocidad: Offset, area: IntSize) {
+        animacion[0]?.cancel()
+        animacion[0] = alcance.launch {
+            AnimationState(Offset.VectorConverter, mover, velocidad).animateDecay(exponentialDecay(frictionMultiplier = 1.6f)) {
+                mover = dentro(value, escala, area)
+                if (mover != value && mover.x != value.x && mover.y != value.y) cancelAnimation() // topó en una esquina
+            }
+        }
     }
 
     Box(
@@ -299,16 +379,22 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
                 detectTapGestures(
                     onTap = { alTocar() },
                     onDoubleTap = { punto ->
-                        transformar(if (escala > 1f) 0f else 3f, Offset.Zero, punto, size)
+                        ampliarSuave(if (escala > 1f) 1f else 3f, punto, size)
                     },
                 )
             }
             .pointerInput(medio.uri) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val toque = awaitFirstDown(requireUnconsumed = false)
+                    animacion[0]?.cancel()
+                    val velocimetro = VelocityTracker()
+                    var unDedo = true
+                    velocimetro.addPointerInputChange(toque)
                     do {
                         val evento = awaitPointerEvent()
                         val dedos = evento.changes.count { it.pressed }
+                        if (dedos > 1) unDedo = false
+                        evento.changes.firstOrNull { it.id == toque.id }?.let(velocimetro::addPointerInputChange)
                         // Con un dedo y sin zoom, el gesto queda libre para pasar de foto.
                         if (dedos > 1 || (dedos == 1 && escala > 1f)) {
                             val centro = evento.calculateCentroid(useCurrent = false)
@@ -318,6 +404,11 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
                             evento.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (evento.changes.any { it.pressed })
+                    if (unDedo && escala > 1f) {
+                        val v = velocimetro.calculateVelocity()
+                        val velocidad = Offset(v.x, v.y)
+                        if (velocidad.getDistance() > 200.dp.toPx()) soltarConImpulso(velocidad, size)
+                    }
                 }
             },
         contentAlignment = Alignment.Center,

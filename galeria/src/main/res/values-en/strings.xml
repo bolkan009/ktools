@@ -86,7 +86,11 @@
     <string name="tema">Theme</string>
     <string name="negro_puro">Pure black</string>
     <string name="negro_puro_texto">In dark mode, uses a black background. Saves battery on OLED screens.</string>
-    <string name="titulos_puntos">Dotted titles</string>
+    <string name="estilo">Style</string>
+    <string name="letra">Font</string>
+    <string name="bienvenida">Make it yours</string>
+    <string name="bienvenida_texto">Choose how your gallery looks. You can change it later in Settings.</string>
+    <string name="continuar">Continue</string>
     <string name="por_fila">Photos per row</string>
     <string name="favoritos">Favorites</string>
     <string name="favorito">Favorite</string>

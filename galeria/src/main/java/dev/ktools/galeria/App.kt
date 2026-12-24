@@ -191,6 +191,7 @@ private fun Galeria(
     var limpiando by rememberSaveable { mutableStateOf(false) }
     var soloFavoritos by rememberSaveable { mutableStateOf(false) }
     var ultimaVista by remember { mutableStateOf<Long?>(null) }
+    val lugares = remember { Lugares() }
     var confirmarPrestamo by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarLimpieza by remember { mutableStateOf<List<Medio>?>(null) }
@@ -401,6 +402,7 @@ private fun Galeria(
             soloFavoritos = soloFavoritos,
             alFiltrarFavoritos = { soloFavoritos = it },
             ultimaVista = ultimaVista,
+            lugares = lugares,
             albumAbierto = albumAbierto,
             alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
             visibles = visibles,
@@ -421,7 +423,7 @@ private fun Galeria(
 
         val abierto = visorAbierto
         if (abierto != null && visibles.isNotEmpty()) {
-            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones, presentacion = presentacion, alVer = { ultimaVista = it.id }) {
+            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones, presentacion = presentacion, lugar = lugares::de, alVer = { ultimaVista = it.id }) {
                 visorAbierto = null
                 presentacion = false
             }

@@ -49,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ktools.core.Apariencia
+import dev.ktools.core.Estilo
+import dev.ktools.core.Letra
 import dev.ktools.core.Modo
 import dev.ktools.core.Tema
 import dev.ktools.core.TituloPuntos
@@ -100,6 +102,10 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                Etiqueta(R.string.estilo)
+                Opciones(Estilo.entries.map { stringResource(it.nombre) }, apariencia.estilo.ordinal) {
+                    apariencia.elegir(Estilo.entries[it])
+                }
                 Etiqueta(R.string.tema)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -113,7 +119,10 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     apariencia.elegir(Modo.entries[it])
                 }
                 Interruptor(R.string.negro_puro, R.string.negro_puro_texto, apariencia.negroPuro, apariencia::usarNegroPuro)
-                Interruptor(R.string.titulos_puntos, null, apariencia.titulosDePuntos, apariencia::usarPuntos)
+                Etiqueta(R.string.letra)
+                Opciones(Letra.entries.map { stringResource(it.nombre) }, apariencia.letra.ordinal) {
+                    apariencia.elegir(Letra.entries[it])
+                }
                 Etiqueta(R.string.por_fila)
                 Opciones(COLUMNAS.map { it.toString() }, vm.columnas - COLUMNAS.first) { vm.cambiarColumnas(COLUMNAS.first + it) }
                 Etiqueta(R.string.privacidad)
@@ -156,7 +165,7 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
 }
 
 @Composable
-private fun Etiqueta(texto: Int) {
+internal fun Etiqueta(texto: Int) {
     Text(
         stringResource(texto), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
         style = MaterialTheme.typography.titleMedium,
@@ -206,7 +215,7 @@ private fun TarjetaTema(tema: Tema, oscura: Boolean, negroPuro: Boolean, elegida
 }
 
 @Composable
-private fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Unit) {
+internal fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Unit) {
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),

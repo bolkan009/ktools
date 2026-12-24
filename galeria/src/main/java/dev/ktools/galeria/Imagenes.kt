@@ -27,7 +27,7 @@ object Imagenes {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val hilosMiniatura = Dispatchers.IO.limitedParallelism(4)
 
-    private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
+    private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 4).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
@@ -83,7 +83,9 @@ object Imagenes {
     private fun crearMiniatura(contexto: Context, medio: Medio): Bitmap? {
         val cr = contexto.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return cr.loadThumbnail(medio.uri, Size(LADO_MINIATURA, LADO_MINIATURA), null)
+            val mini = cr.loadThumbnail(medio.uri, Size(LADO_MINIATURA, LADO_MINIATURA), null)
+            // Se sube aquí a la memoria gráfica. Si no, Android lo haría al dibujarla y la lista daría tirones.
+            return mini.copy(Bitmap.Config.HARDWARE, false) ?: mini
         }
         return if (medio.esVideo) {
             MediaStore.Video.Thumbnails.getThumbnail(cr, medio.id, MediaStore.Video.Thumbnails.MINI_KIND, null)
