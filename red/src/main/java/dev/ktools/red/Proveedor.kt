@@ -40,7 +40,7 @@ class Proveedor : DocumentsProvider() {
     }
 
     private fun <T> pedir(id: String, accion: (Servidor) -> T): T = try {
-        Sesiones.usar(context!!, id, accion)
+        Sesiones.usar(context!!, id, accion = accion)
     } catch (e: ErrorRed) {
         throw FileNotFoundException(explicar(context!!, e))
     }

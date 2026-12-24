@@ -3,7 +3,7 @@
 **No eres el producto.** *Antes, Ktools.*
 
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
-abierto. Ya están la **Galería** y **Archivos**.
+abierto. Ya están la **Galería** y **Archivos**. Si quieres ver tu PC o tu NAS, hay un complemento aparte: **Red**.
 
 | Fotos | Privacidad | Temas | Arena |
 |---|---|---|---|
@@ -11,7 +11,7 @@ abierto. Ya están la **Galería** y **Archivos**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Archivos 0.3
+## Archivos 0.4
 
 Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de no perder nada.
 
@@ -25,7 +25,7 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
 - Pestañas, y dos paneles en tabletas y en horizontal
 - Búsqueda que muestra resultados según aparecen, con comodines y filtros de fecha, tamaño y tipo
 - ZIP: crear, también con contraseña (AES-256), extraer y mirar dentro sin descomprimir
-- RAR, 7z y TAR: mirar dentro y extraer. Rechaza los que intentan escribir fuera de su carpeta
+- RAR y 7z, también con contraseña, y TAR: mirar dentro y extraer. Rechaza los que intentan escribir fuera de su carpeta
 - Cifrado de archivos con contraseña (AES-256-GCM), renombrar varios a la vez, favoritos, editor de texto y bloqueo con huella
 - **Carpetas cifradas:** lo que mueves dentro se cifra, nombres incluidos, se comprueba y el original se quita. Para ver un
   archivo no se escribe descifrado en ningún sitio, y la carpeta se cierra sola al minuto de salir. El original se borra de forma
@@ -33,13 +33,25 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
 - **Datos ocultos de las fotos:** muestra dónde y con qué se tomó. Al compartir, envía una copia sin la ubicación; si no puede
   asegurarlo, avisa antes
 - **Otras apps:** abre carpetas de las apps que las ofrecen a Android, como Nextcloud o Termux, y trae archivos sueltos de las demás
+- **`Android/data` y `Android/obb`:** opcional y apagado de serie. Necesita [Shizuku](https://shizuku.rikka.app), porque Android cierra esas carpetas
+- **PC o NAS:** con el complemento Alkoba Red. Archivos sigue sin permiso de internet
 - Tarjeta SD y USB en Android 11 o posterior; en versiones anteriores Android puede no dejar escribir en ellas
 
-**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z con contraseña ni los crea, y no conecta por sí misma con nubes ni
-con la red local, porque eso exigiría el permiso de internet.
+**Lo que no hace:** no crea RAR ni 7z, no abre los RAR sólidos del formato antiguo (RAR4) y no conecta por sí misma con nubes ni con la red local, porque
+eso exigiría el permiso de internet.
 
 Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
 huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, que siempre pregunta).
+
+## Red 0.1
+
+El complemento que conecta Archivos con tu PC, tu NAS o un servidor. Es la única app de Alkoba con permiso de internet, y no pide ningún otro.
+
+- Carpetas de Windows y NAS (SMB 2 y 3), SSH (SFTP) y WebDAV
+- Solo se conecta a los servidores que añadas. Las contraseñas se guardan cifradas con una llave que no sale del teléfono
+- Comprueba que el servidor es el de siempre: en SSH, y en WebDAV con certificado propio, enseña su huella y avisa si cambia
+- Un archivo que ya existía solo se reemplaza cuando el nuevo ha llegado entero
+- También funciona desde el selector de archivos de Android, para abrir o guardar en el NAS desde otras apps
 
 ## Galería 0.5
 
@@ -61,7 +73,7 @@ huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, qu
 
 ## Privacidad que puedes comprobar
 
-- **No declara el permiso `INTERNET`.** Cada compilación revisa el APK y falla si alguna librería lo agrega.
+- **Ni Galería ni Archivos declaran el permiso `INTERNET`.** Solo lo tiene Red, que es opcional y va aparte. Cada compilación revisa el APK y falla si alguna librería lo agrega.
 - Las fotos JPEG y PNG se limpian sin perder calidad. Los demás formatos, como HEIC y WebP, se convierten a JPEG.
 - Los videos MP4, MOV y 3GP se comparten sin ubicación, y los GIF sin comentarios ni datos ocultos. Un video puede
   conservar otros datos, como la fecha. Si algo no se puede limpiar, la app avisa antes de compartirlo.
@@ -70,8 +82,8 @@ huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, qu
   Privacidad o si tocas *Comprobar* en los detalles.
 - La limpieza funciona con JPEG, MP4 y MOV. En las fotos en movimiento avisa de que no revisa el video interno.
 - Guarda en el teléfono únicamente tus ajustes, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
-- Dependencias: solo AndroidX, Jetpack Compose y las corrutinas de Kotlin. Archivos usa además zip4j y libarchive, para los
-  archivos comprimidos.
+- Dependencias: solo AndroidX, Jetpack Compose y las corrutinas de Kotlin. Archivos usa además zip4j, libarchive y XZ para los
+  archivos comprimidos, y la API de Shizuku. Red usa smbj, JSch y OkHttp.
 
 ## Probar
 
