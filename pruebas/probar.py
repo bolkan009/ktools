@@ -308,6 +308,16 @@ for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Li
 sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); foto("32-tema-recordado")
 tocar("Settings|Ajustes"); pasar_temas(.1, .95); pasar_temas(.1, .95)
 anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
+# Abrir y cerrar una foto a cámara lenta: debe salir de su celda y volver a ella
+sh("settings put global animator_duration_scale 10"); time.sleep(1); r = buscar(FOTO)
+if len(r) > 4:
+    cx, cy = centro(r[4])
+    for paso, orden in (("abrir", f"input tap {cx} {cy}"), ("cerrar", "input keyevent 4")):
+        sh(f"{orden}; for i in 1 2 3; do sleep 0.3; screencap -p /data/local/tmp/t$i.png; done")
+        for i in (1, 2, 3): open(f"{SALIDA}/90-{paso}-{i}.png", "wb").write(adb("exec-out", "cat", f"/data/local/tmp/t{i}.png", binario=True))
+        time.sleep(4)
+sh("settings put global animator_duration_scale 0"); time.sleep(1)
+anotar("al cerrar despacio vuelve la cuadrícula", bool(buscar("Settings|Ajustes", 5)))
 # Estilo clásico: colores, letra y barra propios, y vuelta al original
 tocar("Settings|Ajustes"); anotar("estilo clásico", tocar("Classic|Clásico")); foto("36-ajustes-clasico", 1); tocar("Back|Atrás"); foto("37-fotos-clasico", 2)
 anotar("la barra clásica cambia de sección", tocar("Albums|Álbumes")); foto("38-albumes-clasico", 2); tocar("Photos|Fotos")
@@ -561,8 +571,15 @@ if len(r) > 2:
     anotar("Terminar pide el PIN y regresa", tocar("Finish|Terminar") and not buscar("Albums|Álbumes", 3)); pin(); foto("88-terminado")
     anotar("la galería vuelve completa", entrar())
 al_inicio()
+
+
+def tocar_bloqueo():
+    sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.35)} 500"); time.sleep(1)  # que no quede cortado abajo
+    return en_ajustes("Lock the gallery|Bloquear la galería")
+
+
 tocar("Settings|Ajustes"); foto("19-ajustes")
-anotar("tocar el bloqueo", tocar("Lock the gallery|Bloquear la galería", -1)); pin()
+anotar("tocar el bloqueo", tocar_bloqueo()); pin()
 tocar("Back|Atrás", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
 anotar("al volver no enseña las fotos", not buscar(TODO, 2))
@@ -576,7 +593,7 @@ pin()
 if not buscar(TODO, 4):  # el emulador a veces va lento
     tocar("Unlock|Desbloquear", espera=3); pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
-tocar("Settings|Ajustes"); tocar("Lock the gallery|Bloquear la galería", -1); pin(); tocar("Back|Atrás", espera=5)
+tocar("Settings|Ajustes"); tocar_bloqueo(); pin(); tocar("Back|Atrás", espera=5)
 sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
 anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")

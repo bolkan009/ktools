@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,8 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ktools.core.Apariencia
@@ -240,14 +239,14 @@ internal fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Uni
 
 @Composable
 private fun Interruptor(titulo: Int, texto: Int?, valor: Boolean, alCambiar: (Boolean) -> Unit) {
-    val nombre = stringResource(titulo)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        // Toda la fila sirve para cambiarlo, no solo el interruptor.
+        Modifier.fillMaxWidth().toggleable(valor, role = Role.Switch, onValueChange = alCambiar).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(nombre, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(titulo), style = MaterialTheme.typography.bodyLarge)
             if (texto != null) {
                 Text(
                     stringResource(texto),
@@ -256,6 +255,6 @@ private fun Interruptor(titulo: Int, texto: Int?, valor: Boolean, alCambiar: (Bo
                 )
             }
         }
-        Switch(valor, alCambiar, Modifier.semantics { contentDescription = nombre })
+        Switch(valor, null)
     }
 }

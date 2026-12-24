@@ -66,6 +66,12 @@ enum class Tema(val nombre: Int, val claro: Tonos?, val oscuro: Tonos?) {
         Tonos(0xFFFFFFFF, 0xFFF0F0F2, 0xFF0A0A0A, 0xFF5A5A60, 0xFFD71921, 0xFFFFFFFF, 0xFFC4141C, 0xFF0A0A0A, 0xFFFFFFFF),
         Tonos(0xFF000000, 0xFF1A1A1C, 0xFFFFFFFF, 0xFFB4B4BA, 0xFFD71921, 0xFFFFFFFF, 0xFFFF6B66, 0xFFFFFFFF, 0xFF000000),
     ),
+    /** Azul y grises neutros, como las apps que ya vienen en el teléfono. */
+    CLASICO(
+        R.string.tema_clasico,
+        Tonos(0xFFFFFFFF, 0xFFEEF1F6, 0xFF1F1F1F, 0xFF55595E, 0xFF0B57D0, 0xFFFFFFFF, 0xFF0B57D0, 0xFF0B57D0, 0xFFFFFFFF),
+        Tonos(0xFF131314, 0xFF282A2C, 0xFFE3E3E3, 0xFFC4C7C5, 0xFFA8C7FA, 0xFF062E6F, 0xFFA8C7FA, 0xFFA8C7FA, 0xFF062E6F),
+    ),
     MEDIANOCHE(
         R.string.tema_medianoche,
         Tonos(0xFFF5F8FF, 0xFFE4EBFA, 0xFF0E1A33, 0xFF4C5A78, 0xFF2F5FD0, 0xFFFFFFFF, 0xFF2450B8, 0xFF2F5FD0, 0xFFFFFFFF),
@@ -90,13 +96,6 @@ enum class Tema(val nombre: Int, val claro: Tonos?, val oscuro: Tonos?) {
         R.string.tema_cerezo,
         Tonos(0xFFFFF6F8, 0xFFFAE3E9, 0xFF301820, 0xFF74525D, 0xFFBF3B66, 0xFFFFFFFF, 0xFFA82E56, 0xFFBF3B66, 0xFFFFFFFF),
         Tonos(0xFF170C10, 0xFF2A181F, 0xFFFBE8ED, 0xFFC9A5B0, 0xFFFF8FB0, 0xFF170C10, 0xFFFF9DBA, 0xFFFF8FB0, 0xFF170C10),
-    ),
-
-    /** Azul y grises neutros, como las apps que ya vienen en el teléfono. */
-    CLASICO(
-        R.string.tema_clasico,
-        Tonos(0xFFFFFFFF, 0xFFEEF1F6, 0xFF1F1F1F, 0xFF55595E, 0xFF0B57D0, 0xFFFFFFFF, 0xFF0B57D0, 0xFF0B57D0, 0xFFFFFFFF),
-        Tonos(0xFF131314, 0xFF282A2C, 0xFFE3E3E3, 0xFFC4C7C5, 0xFFA8C7FA, 0xFF062E6F, 0xFFA8C7FA, 0xFFA8C7FA, 0xFF062E6F),
     ),
 
     /** Colores del fondo de pantalla. Android 12 o posterior. */
