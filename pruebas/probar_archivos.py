@@ -1,5 +1,5 @@
 """Maneja Archivos en un Android virtual, comprueba el disco después de cada acción y toma capturas."""
-import io, os, re, shutil, subprocess, tarfile, tempfile, time, zipfile
+import hashlib, io, os, re, shutil, subprocess, tarfile, tempfile, time, zipfile
 from PIL import Image, ImageDraw
 from manejar import *
 

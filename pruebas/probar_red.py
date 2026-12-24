@@ -29,7 +29,9 @@ def inicio():
 
 
 def campo(cual, texto):
-    rellenar(cual, texto)
+    """Escribe en un campo, quitando lo que tuviera."""
+    c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]; x, y = centro(c[cual]); sh(f"input tap {x} {y}"); time.sleep(1.2)
+    sh("input keyevent 123; input keyevent " + "67 " * 12); sh(f"input text '{texto}'"); time.sleep(.8)
     if "mInputShown=true" in sh("dumpsys input_method"): atras()
 
 
@@ -67,7 +69,7 @@ def ida_y_vuelta(nombre, camino, lado):
     anotar(f"{nombre}: no quedan restos", not [f for _, _, fs in os.walk(f"{S}/{lado}") for f in fs if "alkparte" in f])
     tocar("Nueva carpeta"); escribir("Nueva1"); tocar("Crear", -1); anotar(f"{nombre}: crear carpeta", esperar(lambda: os.path.isdir(f"{S}/{lado}/Nueva1")))
     time.sleep(1); mantener("Nueva1"); tocar("Renombrar"); escribir("Otra1"); tocar("Renombrar", -1); anotar(f"{nombre}: renombrar", esperar(lambda: os.path.isdir(f"{S}/{lado}/Otra1")))
-    buscar(r"Otra1"); mantener(r"grande\.bin"); tocar("Viaje"); tocar("Copiar"); hasta("Documents"); tocar("Crear"); tocar("Nueva carpeta"); escribir(nombre); tocar("Crear", -1); time.sleep(1)
+    buscar(r"Otra1"); mantener(r"grande\.bin"); tocar("Viaje"); tocar("Copiar"); tocar("Memoria interna", espera=3); hasta("Documents"); tocar("Crear"); tocar("Nueva carpeta"); escribir(nombre); tocar("Crear", -1); time.sleep(1)
     if not hay(f"Documents/{nombre}"): sh(f"mkdir -p {SD}/Documents/{nombre}")
     hasta(nombre); tocar("Copiar aquí")
     bien = esperar(lambda: hay(f"Documents/{nombre}/grande.bin") and hay(f"Documents/{nombre}/Viaje/vacio.txt"), 60)
@@ -95,7 +97,7 @@ os.system("sudo pkill -f 'addr :8080'"); time.sleep(2); inicio(); hasta("Nube")
 anotar("servidor apagado: lo explica", bool(buscar("No se pudo conectar.*", 40))); foto("10-apagado", 0)
 
 # --- Nadie más puede pedir una conexión por la puerta de Alkoba Archivos ---
-sh("input keyevent 3"); sh(f"am start -W -a {RED}.ELEGIR -p {RED}"); time.sleep(2)
+sh("input keyevent 3"); sh(f"am start -a {RED}.ELEGIR -p {RED}"); time.sleep(2)
 anotar("otras apps no pueden pedir conexiones", not buscar("Elige conexión", 2))
 sh(f"am start -W -n {RED}/dev.ktools.red.MainActivity"); time.sleep(2); foto("11-lista", 0)
 anotar("la lista de conexiones", bool(buscar("Samba")) and bool(buscar("Servidor", 1)) and bool(buscar("Nube", 1)))

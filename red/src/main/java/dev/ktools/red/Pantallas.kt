@@ -185,6 +185,15 @@ private fun PantallaFormulario(vm: RedViewModel, f: Formulario, alGuardar: (Cone
             }
             Suave(stringResource(when (f.tipo) { Datos.Tipo.SMB -> R.string.detalle_smb; Datos.Tipo.SFTP -> R.string.detalle_sftp; else -> R.string.detalle_dav }))
             Campo(f.direccion, f::escribirDireccion, R.string.direccion, R.string.direccion_ayuda, KeyboardType.Uri)
+            if (f.tipo == Datos.Tipo.DAV) {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(f.cifrada, role = Role.Switch) { f.cifrada = it }, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.cifrada), Modifier.weight(1f))
+                    Switch(f.cifrada, null)
+                }
+                if (!f.cifrada) Text(stringResource(R.string.sin_cifrar), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+            }
             Campo(f.usuario, { f.usuario = it }, R.string.usuario, teclado = KeyboardType.Email)
             OutlinedTextField(
                 f.clave, { f.clave = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.clave)) },
@@ -196,15 +205,6 @@ private fun PantallaFormulario(vm: RedViewModel, f: Formulario, alGuardar: (Cone
             Campo(f.carpeta, { f.carpeta = it }, R.string.carpeta, if (f.tipo == Datos.Tipo.SMB) R.string.carpeta_smb else null, KeyboardType.Uri)
             Campo(f.puerto, { t -> f.puerto = t.filter(Char::isDigit).take(5) }, R.string.puerto, teclado = KeyboardType.Number, pista = f.tipoReal.puerto.toString())
             Campo(f.nombre, { f.nombre = it }, R.string.nombre)
-            if (f.tipo == Datos.Tipo.DAV) {
-                Row(
-                    Modifier.fillMaxWidth().toggleable(f.cifrada, role = Role.Switch) { f.cifrada = it }, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.cifrada), Modifier.weight(1f))
-                    Switch(f.cifrada, null)
-                }
-                if (!f.cifrada) Text(stringResource(R.string.sin_cifrar), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
-            }
         }
         // Siempre a la vista, también con el teclado abierto.
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
