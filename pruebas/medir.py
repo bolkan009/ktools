@@ -23,6 +23,20 @@ def cpu():
     c = sh(f"cat /proc/$(pidof {APP})/stat").rsplit(")", 1)[-1].split(); return (int(c[11]) + int(c[12])) * 10
 
 
+def principal():
+    """CPU del hilo que prepara cada cuadro: no depende de que el emulador dibuje por software."""
+    c = sh(f"p=$(pidof {APP}); cat /proc/$p/task/$p/stat").rsplit(")", 1)[-1].split(); return (int(c[11]) + int(c[12])) * 10
+
+
+def tocar_foto():
+    """Abre una foto y comprueba que se abrió."""
+    for y in (.5, .6, .4, .7):
+        time.sleep(2); sh(f"input tap {ancho//2} {int(alto*y)}"); time.sleep(3)
+        sh("uiautomator dump /sdcard/v.xml")
+        if re.search('content-desc="Share"', sh("cat /sdcard/v.xml")): return
+    print("No se abrió ninguna foto")
+
+
 sh("svc power stayon true; input keyevent 82; settings put global hide_error_dialogs 1; mkdir -p /sdcard/DCIM/Muchas")
 adb("push", sys.argv[3], "/data/local/tmp/f.jpg")
 sh(f"cd /sdcard/DCIM/Muchas; i=0; while [ $i -lt {CUANTAS} ]; do d=$((i/20)); cp /data/local/tmp/f.jpg "
@@ -35,6 +49,7 @@ for nombre, apk in (("anterior", sys.argv[1]), ("nueva", sys.argv[2])):
     sh("uiautomator dump /sdcard/v.xml"); b = re.search(r'text="Continue"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/v.xml"))
     if b: x0, y0, x1, y1 = map(int, b.groups()); sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
     time.sleep(45)  # primera vez: lee las fechas
+    print(sh(f"cmd package compile -m speed-profile -f {APP}"))  # lo que Android hace solo mientras el teléfono carga
     abrir, volver = [], []
     for _ in range(6):
         sh(f"am force-stop {APP}"); time.sleep(2); t = time.time(); sh(f"am start -n {APP}/.MainActivity")
@@ -42,12 +57,12 @@ for nombre, apk in (("anterior", sys.argv[1]), ("nueva", sys.argv[2])):
         abrir.append(time.time() - t); time.sleep(4)
     for _ in range(6):
         sh("input keyevent 3"); time.sleep(2); a = cpu(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4); volver.append(cpu() - a)
-    sh(f"dumpsys gfxinfo {APP} reset"); c0 = cpu()
+    sh(f"dumpsys gfxinfo {APP} reset"); c0 = cpu(); h0 = principal()
     for _ in range(12): sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.3)} 120"); time.sleep(.6)
-    c_lista = cpu() - c0; lista = sh(f"dumpsys gfxinfo {APP}")
-    sh(f"input tap {ancho//2} {alto//2}"); time.sleep(3); sh(f"dumpsys gfxinfo {APP} reset"); c0 = cpu()
+    c_lista = f"{cpu() - c0} ms, hilo principal {principal() - h0}"; lista = sh(f"dumpsys gfxinfo {APP}")
+    tocar_foto(); sh(f"dumpsys gfxinfo {APP} reset"); c0 = cpu(); h0 = principal()
     for _ in range(12): sh(f"input swipe {int(ancho*.85)} {alto//2} {int(ancho*.1)} {alto//2} 120"); time.sleep(.8)
-    c_visor = cpu() - c0; visor = sh(f"dumpsys gfxinfo {APP}")
+    c_visor = f"{cpu() - c0} ms, hilo principal {principal() - h0}"; visor = sh(f"dumpsys gfxinfo {APP}")
     def dato(t, que): return (re.findall(que + r": (.*)", t) or ["?"])[0]
     print(f"MEDIDA {nombre}: abrir {statistics.median(abrir):.2f} s {[round(x, 2) for x in abrir]} · CPU al volver {statistics.median(volver)} ms {volver}")
     for que, t, c in (("lista", lista, c_lista), ("visor", visor, c_visor)):

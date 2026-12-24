@@ -11,8 +11,10 @@ abierto. La primera es la **Galería**.
 
 **[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
 
-## Galería 0.9
+## Galería 0.10
 
+- **A tu gusto desde el principio:** al instalar eliges el estilo Original o el Clásico, parecido a las apps de siempre, y
+  la letra: Puntos, la de tu teléfono o Roboto. Se puede cambiar en Ajustes
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
 - **Qué revela este archivo:** muestra si una foto o video lleva tu ubicación, y también la cámara y la fecha.
   Si no se puede comprobar, lo dice en vez de darte falsa tranquilidad
@@ -31,7 +33,7 @@ abierto. La primera es la **Galería**.
 - Leer códigos QR de una foto, presentación y fondo de pantalla
 - Otras apps pueden abrir fotos con la Galería o pedirle una, que se entrega sin ubicación ni datos ocultos
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
-- **Temas:** Puntos, Medianoche, Bosque, Arena, Lila, Cerezo o los colores de tu teléfono (Android 12+), en claro u
+- **Temas:** Puntos, Medianoche, Bosque, Arena, Lila, Cerezo, Clásico o los colores de tu teléfono (Android 12+), en claro u
   oscuro, con negro puro opcional
 - Favoritos, con su propio álbum. En Ajustes puedes guardar un archivo con favoritos, etiquetas y tema para
   recuperarlos si reinstalas
@@ -79,4 +81,4 @@ Cada cambio en la app se prueba solo en Android 10, 12 y 15 virtuales.
 
 ## Licencia
 
-Código: GPLv3 (`LICENSE`). Fuente Doto: SIL OFL 1.1 (`licencias/Doto-OFL.txt`).
+Código: GPLv3 (`LICENSE`). Fuentes Doto y Roboto: SIL OFL 1.1 (carpeta `licencias`).
