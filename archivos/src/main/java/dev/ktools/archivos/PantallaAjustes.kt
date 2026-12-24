@@ -48,7 +48,7 @@ import dev.ktools.core.Tema
 import dev.ktools.core.colores
 
 @Composable
-fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alCerrar: () -> Unit) {
+fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alVerLicencias: () -> Unit, alCerrar: () -> Unit) {
     val contexto = LocalContext.current
     val a = vm.ajustes
     // Tanto para activarlo como para quitarlo hay que demostrar que el teléfono es tuyo.
@@ -91,6 +91,7 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alCerrar: () 
                     stringResource(R.string.acerca), Modifier.padding(horizontal = 20.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Fila("documento", stringResource(R.string.licencias), stringResource(R.string.licencias_texto), alTocar = alVerLicencias)
             }
         }
     }

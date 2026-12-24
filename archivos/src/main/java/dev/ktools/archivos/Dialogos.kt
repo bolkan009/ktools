@@ -95,17 +95,8 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
                 }) { n, fin -> vm.renombrar(lista.map { it.archivo }, Motor.numerar(nombres, n), fin) }
             }
         }
-        is Hoja.Comprimir -> DialogoNombre(
-            vm, R.string.comprimir, hoja.lista.first().let { if (it.esCarpeta) it.nombre else File(it.ruta).nameWithoutExtension }.ifEmpty { "archivos" } + ".zip",
-            R.string.comprimir, alCerrar,
-        ) { n, fin ->
-            if (Motor.nombreValido(n)) {
-                vm.comprimir(hoja.lista.map { it.archivo }, n)
-                fin(null)
-            } else {
-                fin(Motivo.NOMBRE)
-            }
-        }
+        is Hoja.Comprimir -> DialogoComprimir(vm, hoja.lista, alCerrar)
+        Hoja.Licencias -> DialogoLicencias(alCerrar)
         is Hoja.NuevaCifrada -> DialogoNuevaCifrada(vm, hoja.padre, alCerrar)
         is Hoja.Sacar -> hoja.s.carpeta.parentFile!!.let { destino ->
             Dialogo(stringResource(R.string.sacar), stringResource(R.string.sacar_texto, destino.path.removePrefix(vm.volumenes[0].raiz).ifEmpty { vm.volumenes[0].nombre }), R.string.sacar, alCerrar) {
@@ -177,6 +168,99 @@ private fun DialogoNombre(
         },
         confirmButton = { TextButton(onClick = ::aceptarlo, enabled = valor.text.isNotBlank()) { Text(stringResource(aceptar), color = MaterialTheme.colorScheme.tertiary) } },
         dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+@Composable
+private fun DialogoComprimir(vm: ArchivosViewModel, lista: List<Entrada>, alCerrar: () -> Unit) {
+    var nombre by remember {
+        val base = lista.first().let { if (it.esCarpeta) it.nombre else File(it.ruta).nameWithoutExtension }.ifEmpty { "archivos" }
+        mutableStateOf(TextFieldValue("$base.zip", TextRange(0, base.length)))
+    }
+    var clave by remember { mutableStateOf("") }
+    var otra by remember { mutableStateOf("") }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    val malo = nombre.text.isNotBlank() && !Motor.nombreValido(nombre.text.trim())
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        properties = SIN_CIERRE_ACCIDENTAL,
+        title = { Text(stringResource(R.string.comprimir)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    nombre, { nombre = it }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, isError = malo, label = { Text(stringResource(R.string.nombre)) },
+                    supportingText = if (malo) ({ Text(vm.explicar(Motivo.NOMBRE)) }) else null,
+                )
+                val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                OutlinedTextField(
+                    clave, { clave = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena_opcional)) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones,
+                )
+                if (clave.isNotEmpty()) {
+                    OutlinedTextField(
+                        otra, { otra = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.contrasena_otra)) },
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = opciones, isError = otra.isNotEmpty() && otra != clave,
+                    )
+                    Text(stringResource(R.string.zip_clave_texto), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = nombre.text.isNotBlank() && !malo && (clave.isEmpty() || clave == otra), onClick = {
+                alCerrar()
+                vm.comprimir(lista.map { it.archivo }, nombre.text.trim(), clave.takeIf { it.isNotEmpty() }?.toCharArray())
+            }) { Text(stringResource(R.string.comprimir), color = MaterialTheme.colorScheme.tertiary) }
+        },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+/** Solo se cierra con una contraseña que ya se comprobó. */
+@Composable
+fun DialogoClaveZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alAbrir: (CharArray) -> Unit) {
+    val alcance = rememberCoroutineScope()
+    var clave by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<Motivo?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    fun probar() {
+        if (ocupado || clave.isEmpty()) return
+        ocupado = true
+        val c = clave.toCharArray()
+        alcance.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Zips.claveSirve(f, c) } }
+            ocupado = false
+            if (r.getOrNull() == true) alAbrir(c) else error = r.exceptionOrNull()?.let(Motor::motivo) ?: Motivo.CONTRASENA
+        }
+    }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        properties = SIN_CIERRE_ACCIDENTAL,
+        title = { Text(f.name) },
+        text = {
+            OutlinedTextField(
+                clave, { clave = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, label = { Text(stringResource(R.string.contrasena)) },
+                visualTransformation = PasswordVisualTransformation(), isError = error != null, supportingText = error?.let { { Text(vm.explicar(it)) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { probar() }),
+            )
+        },
+        confirmButton = { TextButton(enabled = clave.isNotEmpty() && !ocupado, onClick = ::probar) { Text(stringResource(R.string.abrir), color = MaterialTheme.colorScheme.tertiary) } },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
+    )
+}
+
+@Composable
+private fun DialogoLicencias(alCerrar: () -> Unit) {
+    val contexto = LocalContext.current
+    val texto = remember { contexto.resources.openRawResource(R.raw.licencias).bufferedReader().use { it.readText() } }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(stringResource(R.string.licencias)) },
+        text = { Text(texto, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall) },
+        confirmButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cerrar)) } },
     )
 }
 

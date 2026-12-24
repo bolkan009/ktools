@@ -76,6 +76,7 @@ sealed interface Hoja {
     data class NuevaAjena(val s: SitioAjeno) : Hoja
     data class RenombrarAjeno(val s: SitioAjeno, val d: Documento) : Hoja
     data class AbrirComo(val f: File) : Hoja
+    data object Licencias : Hoja
     data class Fallos(val lista: List<Pair<String, Motivo>>) : Hoja
 }
 
@@ -143,7 +144,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         when {
             e.esCarpeta && Boveda.es(f) -> vm.entrarCifrada(f)
             e.esCarpeta -> vm.abrir(Origen.Carpeta(e.ruta))
-            extension(e.nombre) in setOf("zip", "jar", "cbz") -> zip = f
+            Zips.abre(e.nombre) -> zip = f
             Boveda.esSuyo(e.nombre) && Boveda.es(f.parentFile!!) -> vm.entrarCifrada(f.parentFile!!)
             f.name.endsWith(Cifrado.EXTENSION, ignoreCase = true) -> hoja = Hoja.Clave(f, cifrar = false)
             esTexto(e.nombre) && e.tamano <= Textos.MAXIMO -> texto = f
@@ -169,6 +170,8 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
             when {
                 s is SitioCifrado -> PantallaCifrada(vm, s) { hoja = it }
                 s is SitioAjeno -> PantallaAjena(vm, s) { hoja = it }
+                vm.comparacion != null -> PantallaComparar(vm, vm.comparacion!!) { hoja = it }
+                vm.mapa != null -> PantallaMapa(vm, vm.mapa!!)
                 vm.seccion == INICIO -> PantallaInicio(vm, { ajustes = true }, { hoja = it }, ::abrir)
                 vm.seccion == CARPETAS -> PantallaCarpetas(vm, ::abrir, { hoja = it }) { ajustes = true }
                 vm.seccion == PAPELERA -> PantallaPapelera(vm)
@@ -178,6 +181,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         BarraTarea()
         BarraAviso(vm) { hoja = Hoja.Fallos(it) }
         BarraPegar(vm)
+        BarraComparar(vm)
         val p = vm.panel
         val sitio = vm.sitio
         if (sitio != null && sitio.seleccion.isNotEmpty()) {
@@ -203,7 +207,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         ajustes,
         enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
         exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
-    ) { PantallaAjustes(vm, apariencia) { ajustes = false } }
+    ) { PantallaAjustes(vm, apariencia, { hoja = Hoja.Licencias }) { ajustes = false } }
     zip?.let { f ->
         PantallaZip(vm, f, { zip = null }, { hoja = Hoja.AbrirComo(it) })
     }
@@ -260,9 +264,8 @@ private fun BarraTarea() {
     Tarjeta {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val velocidad = if (t.porSegundo > 0) " · ${tamanoTexto(contexto, t.porSegundo)}/s" else ""
                 val parte = if (t.fraccion >= 0) " ${(t.fraccion * 100).toInt()} %" else ""
-                Text(stringResource(t.titulo) + parte + velocidad, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(t.titulo) + parte, style = MaterialTheme.typography.labelLarge)
                 if (t.fraccion >= 0) {
                     LinearProgressIndicator(
                         progress = { t.fraccion }, modifier = Modifier.fillMaxWidth(),
@@ -273,6 +276,7 @@ private fun BarraTarea() {
                         Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
+                ritmoTexto(contexto, t).let { if (it.isNotEmpty()) Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Text(
                     t.nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -314,6 +318,25 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
                         Text(stringResource(R.string.deshacer), color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarraComparar(vm: ArchivosViewModel) {
+    val f = vm.comparando ?: return
+    if (Tareas.actual != null) return
+    Tarjeta {
+        Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.comparar_nombre, f.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(onClick = { vm.comparando = null }) { Text(stringResource(R.string.cancelar)) }
+            val aqui = vm.panel.carpeta?.takeIf { vm.seccion == CARPETAS && vm.sitio == null && it != f.path }
+            Button(onClick = { if (aqui != null) vm.comparar(f, File(aqui)) else vm.irASeccion(CARPETAS) }) {
+                Text(stringResource(if (aqui != null) R.string.con_esta else R.string.elegir_carpeta))
             }
         }
     }

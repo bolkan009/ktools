@@ -26,8 +26,10 @@ android {
         applicationId = "app.alkoba.archivos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3"
+        // Los teléfonos de hoy (64 y 32 bits) y los Android virtuales. Cada uno añade más de 1 MB.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
@@ -53,6 +55,8 @@ android {
     }
     sourceSets["main"].java.srcDir(layout.buildDirectory.dir("deLaGaleria"))
     buildFeatures { compose = true }
+    // Comprimida, la biblioteca nativa pesa menos de la mitad en la descarga.
+    packaging { jniLibs { useLegacyPackaging = true } }
     // No incrusta en el APK la lista de dependencias cifrada para Google.
     dependenciesInfo {
         includeInApk = false
@@ -71,5 +75,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("me.zhanghai.android.libarchive:library:1.1.7")
     testImplementation("junit:junit:4.13.2")
 }

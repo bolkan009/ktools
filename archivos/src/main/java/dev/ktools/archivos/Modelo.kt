@@ -26,7 +26,7 @@ enum class Tipo(private vararg val extensiones: String) {
         "json", "xml", "yaml", "yml", "log", "html", "htm", "ini", "conf", "srt", "tex",
     ),
     APK("apk", "apks", "xapk", "apkm"),
-    COMPRIMIDO("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "jar", "cbz"),
+    COMPRIMIDO("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "jar", "cbz", "cbr"),
     CIFRADO("ktc", "kta", "ktools"),
     OTRO,
     ;

@@ -32,6 +32,8 @@ object Tareas {
         var nombre by mutableStateOf("")
         var fraccion by mutableFloatStateOf(-1f) // -1: todavía no se sabe
         var porSegundo by mutableLongStateOf(0L)
+        var restan by mutableLongStateOf(-1L) // segundos; -1: todavía no se sabe
+        @Volatile internal var ritmo: Ritmo? = null
         internal var trabajo: Job? = null
         fun cancelar() = trabajo?.cancel()
     }
@@ -39,6 +41,13 @@ object Tareas {
     var actual by mutableStateOf<Tarea?>(null)
         private set
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Velocidad media de la operación que acaba de terminar, y cuánto procesó. */
+    var ultima: Pair<Long, Long> = 0L to 0L
+        private set
+
+    /** Para las operaciones que solo saben cuánto hay que hacer cuando ya empezaron. */
+    fun fijarTotal(bytes: Long) { actual?.ritmo?.total = bytes }
 
     /** Devuelve false si ya hay otra en marcha. [alTerminar] recibe null si se canceló. */
     fun <T> lanzar(contexto: Context, titulo: Int, total: () -> Long, accion: (Control) -> T, alTerminar: (Result<T>?) -> Unit): Boolean {
@@ -55,19 +64,19 @@ object Tareas {
             try {
                 resultado = Result.success(
                     withContext(Dispatchers.IO) {
-                        val cuanto = total()
-                        val inicio = SystemClock.elapsedRealtime()
-                        var hechos = 0L
+                        val ritmo = Ritmo(total(), SystemClock.elapsedRealtime())
+                        tarea.ritmo = ritmo
                         var ultima = 0L
                         accion(Control { bytes, nombre ->
                             ensureActive()
-                            hechos += bytes
+                            ritmo.sumar(bytes)
                             val ahora = SystemClock.elapsedRealtime()
                             if (ahora - ultima > 120) {
                                 ultima = ahora
                                 tarea.nombre = nombre
-                                if (cuanto > 0) tarea.fraccion = (hechos.toFloat() / cuanto).coerceIn(0f, 1f)
-                                if (ahora - inicio > 1000) tarea.porSegundo = hechos * 1000 / (ahora - inicio)
+                                if (ritmo.total > 0) tarea.fraccion = (ritmo.hechos.toFloat() / ritmo.total).coerceIn(0f, 1f)
+                                tarea.porSegundo = ritmo.porSegundo(ahora)
+                                tarea.restan = ritmo.restan(ahora)
                             }
                         })
                     },
@@ -78,6 +87,7 @@ object Tareas {
                 resultado = Result.failure(e)
             } finally {
                 aviso.cancel()
+                ultima = tarea.ritmo?.let { it.media(SystemClock.elapsedRealtime()) to it.hechos } ?: (0L to 0L)
                 actual = null
                 alTerminar(resultado)
             }
@@ -114,7 +124,7 @@ class Servicio : Service() {
         val f = t?.fraccion ?: 1f
         // Sin nombres de archivos: la notificación puede verse con el teléfono bloqueado.
         return Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_aviso)
-            .setContentTitle(getString(t?.titulo ?: R.string.app_name))
+            .setContentTitle(getString(t?.titulo ?: R.string.app_name)).setContentText(t?.let { ritmoTexto(this, it) })
             .setProgress(100, (f * 100).toInt().coerceAtLeast(0), f < 0).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(abrir)
             .addAction(Notification.Action.Builder(null, getString(R.string.cancelar), cancelar).build()).build()
     }

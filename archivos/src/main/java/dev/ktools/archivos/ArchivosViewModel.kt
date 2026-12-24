@@ -60,6 +60,11 @@ class Dudosos(val archivos: List<File>, val nombres: List<String>)
 /** Mensaje breve. Con [deshacer], ofrece devolver a su sitio lo que se acaba de tirar. */
 class Aviso(val texto: String, val deshacer: List<Papelera.Tirado> = emptyList(), val fallos: List<Pair<String, Motivo>> = emptyList())
 
+/** El mapa del espacio: dónde está y por dónde empezó. */
+class MapaAbierto(val raiz: String) {
+    var ruta by mutableStateOf(raiz)
+}
+
 class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     val ajustes = Ajustes(app)
     var volumenes by mutableStateOf(Volumen.todos(app))
@@ -97,6 +102,11 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var paraEnviar by mutableStateOf<List<File>?>(null)
     var dudosos by mutableStateOf<Dudosos?>(null)
+    var mapa by mutableStateOf<MapaAbierto?>(null)
+
+    /** Primera carpeta elegida para comparar, mientras se busca la segunda. */
+    var comparando by mutableStateOf<File?>(null)
+    var comparacion by mutableStateOf<Comparar.Diferencias?>(null)
     private var salida = 0L
     private var cierre: Job? = null
 
@@ -381,6 +391,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             Motivo.NO_EXISTE -> R.string.error_no_existe
             Motivo.ZIP -> R.string.error_zip
             Motivo.CONTRASENA -> R.string.error_contrasena
+            Motivo.FALTA_CLAVE -> R.string.error_falta_clave
+            Motivo.SIN_SOPORTE -> R.string.error_sin_soporte
             Motivo.OTRO -> R.string.error_otro
         },
     )
@@ -449,8 +461,14 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             { c -> Motor.pasar(p.archivos, destino, p.mover, respuesta ?: Conflicto.CONSERVAR, papelera, c).also { Abrir.avisarCambios(app, it.cambios) } },
         ) { r ->
             portapapeles = null
-            resumir(r, if (p.mover) R.plurals.movidos else R.plurals.copiados)
+            resumir(r, if (p.mover) R.plurals.movidos else R.plurals.copiados).conVelocidad()
         }
+    }
+
+    /** "3 copiados y comprobados · 1,2 GB a 85 MB/s", si duró lo bastante para que diga algo. */
+    private fun Aviso.conVelocidad(): Aviso {
+        val (media, bytes) = Tareas.ultima
+        return if (media <= 0) this else Aviso(texto + " · " + texto(R.string.velocidad_media, tamanoTexto(app, bytes), tamanoTexto(app, media)), deshacer, fallos)
     }
 
     private fun guardarRecibidos(uris: List<Uri>, destino: File) = operar(R.string.guardando, { 0L }, { c ->
@@ -561,18 +579,74 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         antes + despues
     }, alTerminar)
 
-    fun comprimir(archivos: List<File>, nombre: String) {
+    /** Con [clave], el contenido del ZIP queda cifrado. */
+    fun comprimir(archivos: List<File>, nombre: String, clave: CharArray? = null) {
         val carpeta = File(panel.carpeta ?: archivos[0].parent!!)
         val limpio = Motor.limpiarNombre(nombre.removeSuffix(".zip"))
         operar(R.string.comprimiendo, { archivos.sumOf(Motor::tamano) }, { c ->
-            Motor.libre(File(carpeta, "$limpio.zip")).also { Zips.comprimir(archivos, it, c) }
+            try {
+                Motor.libre(File(carpeta, "$limpio.zip")).also { Zips.comprimir(archivos, it, c, clave) }
+            } finally {
+                clave?.fill(' ')
+            }
         }) { Aviso(texto(R.string.creado, it.name)) }
     }
 
-    fun extraer(zip: File) = operar(
-        R.string.extrayendo, { runCatching { Zips.listar(zip).sumOf { it.tamano } }.getOrDefault(0) },
-        { c -> Zips.extraer(zip, zip.parentFile!!, c).also { Abrir.avisarCambios(app, listOf(it)) } },
-    ) { Aviso(texto(R.string.creado, it.name)) }
+    fun extraer(zip: File, clave: CharArray? = null) {
+        var saltados = 0
+        operar(
+            R.string.extrayendo, { runCatching { Zips.listar(zip).sumOf { it.tamano } }.getOrDefault(0) },
+            { c -> Zips.extraer(zip, zip.parentFile!!, c, clave) { saltados = it }.also { Abrir.avisarCambios(app, listOf(it)) } },
+        ) { Aviso(texto(R.string.creado, it.name) + if (saltados > 0) " · " + cuantos(R.plurals.enlaces_saltados, saltados) else "") }
+    }
+
+    // --- Comparar ---
+    fun comparar(a: File, b: File) {
+        comparando = null
+        if (Motor.esDentro(a, b) || Motor.esDentro(b, a)) {
+            aviso = Aviso(texto(R.string.comparar_dentro))
+            return
+        }
+        operar(R.string.comparar_en_curso, { 0L }, { c -> Comparar.comparar(a, b, c, Tareas::fijarTotal) }) { d ->
+            if (d.nada) return@operar Aviso(texto(R.string.identicas, d.iguales))
+            salirDelSitio()
+            comparacion = d
+            null
+        }
+    }
+
+    /** Copia a un lado lo que solo está en el otro. */
+    fun completar(d: Comparar.Diferencias, aB: Boolean) {
+        val faltan = if (aB) d.soloA else d.soloB
+        operar(R.string.copiando, { faltan.sumOf { it.bytes } }, { c ->
+            Comparar.completar(if (aB) d.a else d.b, if (aB) d.b else d.a, faltan, papelera, c).also { Abrir.avisarCambios(app, it.cambios) }
+        }) { r ->
+            // Si todo fue bien, no hace falta volver a leer las dos carpetas. Si no, la lista ya no es de fiar.
+            comparacion = if (r.fallos.isNotEmpty() || r.saltados > 0) null else Comparar.Diferencias(
+                d.a, d.b, if (aB) emptyList() else d.soloA, if (aB) d.soloB else emptyList(), d.distintos, d.iguales + faltan.sumOf { it.archivos }, d.ilegibles,
+            )
+            resumir(r, R.plurals.copiados).conVelocidad()
+        }
+    }
+
+    // --- Mapa ---
+    fun abrirMapa(ruta: String) {
+        salirDelSitio()
+        mapa = MapaAbierto(ruta)
+        if (revisados == null && indice == null) indexar()
+    }
+
+    fun subirMapa(m: MapaAbierto) { if (m.ruta == m.raiz) mapa = null else m.ruta = File(m.ruta).parent!! }
+
+    /** Una carpeta se abre en el mapa; un archivo se enseña en la suya, ya elegido, para borrarlo o moverlo. */
+    fun tocarMapa(m: MapaAbierto, e: Entrada) {
+        if (e.esCarpeta) {
+            m.ruta = e.ruta
+        } else {
+            abrir(Origen.Carpeta(File(e.ruta).parent!!))
+            panel.seleccion = setOf(e.ruta)
+        }
+    }
 
     fun cifrar(f: File, contrasena: CharArray) = operar(R.string.cifrando, { f.length() }, { c ->
         try {
@@ -603,6 +677,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun salirDelSitio() {
         (sitio as? SitioCifrado)?.boveda?.cerrar()
         sitio = null
+        mapa = null
+        comparacion = null
     }
 
     fun entrarCifrada(f: File) {

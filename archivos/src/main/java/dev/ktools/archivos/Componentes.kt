@@ -54,6 +54,18 @@ import androidx.compose.ui.unit.dp
 
 fun tamanoTexto(contexto: Context, bytes: Long): String = Formatter.formatShortFileSize(contexto, bytes)
 
+/** "85 MB/s · quedan 2 min", o lo que se sepa hasta ahora. */
+fun ritmoTexto(contexto: Context, t: Tareas.Tarea): String = listOfNotNull(
+    if (t.porSegundo > 0) "${tamanoTexto(contexto, t.porSegundo)}/s" else null,
+    if (t.restan >= 0) contexto.getString(R.string.quedan, tiempoTexto(t.restan)) else null,
+).joinToString(" · ")
+
+private fun tiempoTexto(segundos: Long) = when {
+    segundos < 60 -> "${segundos.coerceAtLeast(1)} s"
+    segundos < 3600 -> "${(segundos + 30) / 60} min"
+    else -> "${segundos / 3600} h ${segundos % 3600 / 60} min"
+}
+
 /** "12 dic", o "12 dic 2024" si no es de este año. */
 fun fechaTexto(contexto: Context, fecha: Long): String =
     DateUtils.formatDateTime(contexto, fecha, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
@@ -78,6 +90,7 @@ private val DIBUJOS = mapOf(
     "grande" to "#...#...#|.#..#..#.|..#.#.#..|.........|###.o.###|.........|..#.#.#..|.#..#..#.|#...#...#",
     "ubicacion" to "..#####..|.#..#..#.|#...#...#|#...#...#|####o####|#...#...#|#...#...#|.#..#..#.|..#####..",
     "agregar" to ".........|....#....|....#....|....#....|.###o###.|....#....|....#....|....#....|.........",
+    "mapa" to ".........|#####.###|#####.###|#####.###|#####....|#####.o#.|#####.##.|#####....|.........",
     "vacia" to ".........|####.....|#...#####|#.......#|#.......#|#.......#|#......o#|#########|.........",
 )
 

@@ -153,7 +153,7 @@
     <string name="error_existe">Ya existe algo con ese nombre</string>
     <string name="error_nombre">Ese nombre no sirve. Evita / \\ : * ? \" &lt; > |</string>
     <string name="error_no_existe">Ya no está ahí</string>
-    <string name="error_zip">El ZIP está dañado, tiene contraseña o contiene rutas peligrosas</string>
+    <string name="error_zip">El archivo comprimido está dañado, usa un formato no compatible o contiene rutas peligrosas</string>
     <string name="error_contrasena">Contraseña incorrecta o archivo dañado</string>
     <string name="error_otro">Android no lo permitió</string>
     <string name="tamano">Tamaño</string>
@@ -210,6 +210,34 @@
     <string name="ubicacion_si">Contiene una, pero no se pudo leer</string>
     <string name="ubicacion_no_se">No se puede comprobar en este formato</string>
     <string name="en_movimiento">Es una foto en movimiento: lleva un video dentro. Al compartirla sin ubicación, el video se quita.</string>
+    <string name="mapa">Mapa del espacio</string>
+    <string name="mapa_detalle">Qué ocupa más, de un vistazo</string>
+    <string name="ver_mapa">Ver en el mapa</string>
+    <string name="ver_carpeta">Ver carpeta</string>
+    <string name="mapa_total">%1$s en archivos</string>
+    <string name="mapa_sistema">%1$s son apps y sistema</string>
+    <string name="mapa_resto">Y %1$s más pequeños: %2$s</string>
+    <string name="comparar">Comparar</string>
+    <string name="comparar_con">Comparar con…</string>
+    <string name="comparar_nombre">Comparar «%1$s»</string>
+    <string name="con_esta">Con esta carpeta</string>
+    <string name="comparar_en_curso">Comparando</string>
+    <string name="comparar_dentro">Una carpeta está dentro de la otra: no se pueden comparar</string>
+    <string name="identicas">Son iguales: mismos nombres y contenido. Archivos: %1$d</string>
+    <string name="solo_en">Solo en %1$s</string>
+    <string name="distintos">Distintos</string>
+    <string name="copiar_lo_que_falta">Copiar a %1$s lo que le falta</string>
+    <string name="iguales">Archivos iguales: %1$d</string>
+    <string name="comparar_ilegibles">No se pudieron leer:</string>
+    <string name="distinto_texto">Tiene el mismo nombre en las dos carpetas, pero el contenido no es igual.</string>
+    <string name="quedan">quedan %1$s</string>
+    <string name="velocidad_media">%1$s a %2$s/s</string>
+    <string name="contrasena_opcional">Contraseña (opcional)</string>
+    <string name="zip_clave_texto">Cifra el contenido con AES-256, pero los nombres de los archivos se siguen viendo. Se abre con esta app, 7-Zip o WinRAR; el Explorador de Windows no puede. Si la olvidas, nadie podrá recuperarla.</string>
+    <string name="error_falta_clave">Hace falta la contraseña</string>
+    <string name="error_sin_soporte">Los RAR y 7z con contraseña todavía no se pueden abrir</string>
+    <string name="licencias">Licencias</string>
+    <string name="licencias_texto">Del código de otros que usa esta app</string>
     <plurals name="elementos">
         <item quantity="one">%d elemento</item>
         <item quantity="many">%d elementos</item>
@@ -284,5 +312,10 @@
         <item quantity="one">Ubicación quitada en %d copia</item>
         <item quantity="many">Ubicación quitada en %d copias</item>
         <item quantity="other">Ubicación quitada en %d copias</item>
+    </plurals>
+    <plurals name="enlaces_saltados">
+        <item quantity="one">%d enlace sin extraer</item>
+        <item quantity="many">%d enlaces sin extraer</item>
+        <item quantity="other">%d enlaces sin extraer</item>
     </plurals>
 </resources>

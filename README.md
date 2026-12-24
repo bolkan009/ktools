@@ -11,7 +11,7 @@ abierto. Ya están la **Galería** y **Archivos**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-## Archivos 0.2
+## Archivos 0.3
 
 Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de no perder nada.
 
@@ -19,10 +19,13 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
   Lo que se reemplaza también va a la papelera
 - **Copias comprobadas:** cada copia se vuelve a leer y se compara su huella SHA-256. Al mover entre memorias, el original
   solo se borra si coinciden
+- **Mapa del espacio:** todo en rectángulos a escala; toca una carpeta para entrar en ella
+- **Comparar carpetas:** qué falta en cada una y qué no es igual, leyendo el contenido y no solo la fecha, y copiar lo que falta
 - **Espacio:** qué ocupa cada tipo y cada carpeta, archivos grandes, duplicados idénticos y carpetas vacías
 - Pestañas, y dos paneles en tabletas y en horizontal
 - Búsqueda que muestra resultados según aparecen, con comodines y filtros de fecha, tamaño y tipo
-- ZIP: crear, extraer y mirar dentro sin descomprimir. Rechaza los que intentan escribir fuera de su carpeta
+- ZIP: crear, también con contraseña (AES-256), extraer y mirar dentro sin descomprimir
+- RAR, 7z y TAR: mirar dentro y extraer. Rechaza los que intentan escribir fuera de su carpeta
 - Cifrado de archivos con contraseña (AES-256-GCM), renombrar varios a la vez, favoritos, editor de texto y bloqueo con huella
 - **Carpetas cifradas:** lo que mueves dentro se cifra, nombres incluidos, se comprueba y el original se quita. Para ver un
   archivo no se escribe descifrado en ningún sitio, y la carpeta se cierra sola al minuto de salir. El original se borra de forma
@@ -32,7 +35,7 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
 - **Otras apps:** abre carpetas de las apps que las ofrecen a Android, como Nextcloud o Termux, y trae archivos sueltos de las demás
 - Tarjeta SD y USB en Android 11 o posterior; en versiones anteriores Android puede no dejar escribir en ellas
 
-**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z, y no conecta por sí misma con nubes ni
+**Lo que no hace:** no entra en `Android/data` (Android lo impide), no abre RAR ni 7z con contraseña ni los crea, y no conecta por sí misma con nubes ni
 con la red local, porque eso exigiría el permiso de internet.
 
 Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
@@ -67,7 +70,8 @@ huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, qu
   Privacidad o si tocas *Comprobar* en los detalles.
 - La limpieza funciona con JPEG, MP4 y MOV. En las fotos en movimiento avisa de que no revisa el video interno.
 - Guarda en el teléfono únicamente tus ajustes, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
-- Dependencias: solo AndroidX, Jetpack Compose y las corrutinas de Kotlin.
+- Dependencias: solo AndroidX, Jetpack Compose y las corrutinas de Kotlin. Archivos usa además zip4j y libarchive, para los
+  archivos comprimidos.
 
 ## Probar
 

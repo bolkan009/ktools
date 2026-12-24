@@ -1,5 +1,5 @@
 """Maneja Archivos en un Android virtual, comprueba el disco después de cada acción y toma capturas."""
-import hashlib, io, os, re, subprocess, sys, tempfile, time, zipfile
+import hashlib, io, os, re, shutil, subprocess, sys, tarfile, tempfile, time, zipfile
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
@@ -146,6 +146,25 @@ crear("Download/apuntes.zip", b.getvalue())
 b = io.BytesIO()
 with zipfile.ZipFile(b, "w") as z: z.writestr("../../escapado.txt", "mal")
 crear("Download/malicioso.zip", b.getvalue())
+# Comprimidos de otros programas: los RAR vienen de las pruebas de libarchive, y el 7z y los TAR se hacen aquí.
+for f in os.listdir("pruebas/comprimidos"):
+    if f.endswith(".rar"): crear(f"Comprimidos/{f}", open(f"pruebas/comprimidos/{f}", "rb").read())
+p7 = tempfile.mkdtemp(); os.makedirs(f"{p7}/Año nuevo"); GRANDE = os.urandom(3_000_000)
+open(f"{p7}/Año nuevo/ñandú.txt", "w").write("hola 7z"); open(f"{p7}/datos.bin", "wb").write(GRANDE)
+if shutil.which("7z"):
+    subprocess.run(["7z", "a", "-bd", f"{p7}/siete.7z", "Año nuevo", "datos.bin"], cwd=p7, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["7z", "a", "-bd", "-pclave123", f"{p7}/siete-clave.7z", "datos.bin"], cwd=p7, check=True, stdout=subprocess.DEVNULL)
+    for f in ("siete.7z", "siete-clave.7z"): crear(f"Comprimidos/{f}", open(f"{p7}/{f}", "rb").read())
+b = io.BytesIO()
+with tarfile.open(fileobj=b, mode="w:gz") as z: z.add(f"{p7}/Año nuevo", "./Año nuevo"); z.add(f"{p7}/datos.bin", "./datos.bin")
+crear("Comprimidos/cinta.tar.gz", b.getvalue())
+b = io.BytesIO()
+with tarfile.open(fileobj=b, mode="w") as z:
+    i = tarfile.TarInfo("../../escapado2.txt"); i.size = 3; z.addfile(i, io.BytesIO(b"mal"))
+crear("Comprimidos/malo.tar", b.getvalue())
+for lado in ("Uno", "Dos"): crear(f"Comparar/{lado}/igual.txt", "lo mismo"); crear(f"Comparar/{lado}/sub/tambien.txt", "igual")
+crear("Comparar/Uno/viaje/dia 1.txt", "falta en dos"); crear("Comparar/Dos/suelto.txt", "falta en uno")
+crear("Comparar/Uno/cambia.txt", "abc"); crear("Comparar/Dos/cambia.txt", "abX")
 
 sh(f"mkdir -p {SD}/.KtoolsPapelera/1-vieja/datos; echo hola > {SD}/.KtoolsPapelera/1-vieja/datos/vieja.txt; printf 'ruta=Documents/vieja.txt\\nfecha=4000000000000\\n' > {SD}/.KtoolsPapelera/1-vieja/info")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1")
@@ -304,6 +323,54 @@ ir(["Download"]); mantener(r"Factura luz\.pdf"); tocar("Copiar"); tocar("Inicio"
 anotar("copiar a otra app", esperar(lambda: hay("Documents/Destino/Factura luz.pdf")) and huella("Documents/Destino/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
 buscar(r"Factura luz\.pdf"); mantener("Trabajo"); tocar("Copiar"); tocar("Copiar aquí")
 anotar("traer una carpeta de otra app", esperar(lambda: leer("Download/Trabajo/informe 10.txt") == "diez"))
+
+# --- 0.3: mapa del espacio ---
+sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Espacio", -1); buscar("Liberar espacio", 30)
+anotar("mapa del espacio", hasta("Mapa del espacio") and bool(buscar("Download, .*", 20))); foto("34-mapa")
+anotar("entrar en una carpeta del mapa", tocar("Download, .*") and bool(buscar(r"Curso completo\.mp4, .*"))); foto("35-mapa-carpeta")
+tocar(r"Curso completo\.mp4, .*"); anotar("un archivo del mapa sale elegido en su carpeta", bool(buscar("1")) and bool(buscar("Mover a la papelera"))); foto("36-mapa-elegido", .5)
+
+# --- 0.3: comparar carpetas ---
+ir(["Comparar"]); mantener("Uno"); tocar("Dos"); tocar("Más opciones"); tocar("Comparar")
+anotar("comparar", bool(buscar("Solo en A · 1", 20)) and bool(buscar("Distintos · 1")) and bool(buscar("Solo en B · 1"))); foto("37-comparar")
+tocar("Copiar a B lo que le falta")
+anotar("copiar lo que falta", esperar(lambda: hay("Comparar/Uno/suelto.txt") or hay("Comparar/Dos/viaje/dia 1.txt")) and bool(buscar("Solo en A · 0")))
+tocar("Solo en B · 1"); tocar("Copiar a A lo que le falta")
+anotar("y al otro lado", esperar(lambda: hay("Comparar/Uno/suelto.txt") and hay("Comparar/Dos/viaje/dia 1.txt")))
+anotar("lo distinto no se toca", leer("Comparar/Uno/cambia.txt") == "abc" and leer("Comparar/Dos/cambia.txt") == "abX")
+tocar("Distintos · 1"); foto("38-distintos")
+sh(f"rm {SD}/Comparar/*/cambia.txt"); ir(["Comparar"]); mantener("Uno"); tocar("Más opciones"); tocar("Comparar con…"); tocar("Dos"); foto("39-comparar-con")
+tocar("Con esta carpeta"); anotar("dice que son iguales", bool(buscar("Son iguales.*Archivos: 4", 6)))
+
+# --- 0.3: ZIP con contraseña ---
+ir(["Pictures"]); mantener("Viaje"); tocar("Comprimir"); sh("input text ConClave"); time.sleep(.8); rellenar(1, "clave123"); rellenar(2, "clave123"); foto("40-zip-clave"); tocar("Comprimir", -1)
+if not esperar(lambda: hay("Pictures/ConClave.zip"), 15): atras(); tocar("Comprimir", -1, 3)
+anotar("crear ZIP con contraseña", esperar(lambda: hay("Pictures/ConClave.zip")))
+open(f"{p7}/c.zip", "wb").write(adb("exec-out", "cat", f"{SD}/Pictures/ConClave.zip", binario=True))
+if shutil.which("7z"):
+    prueba = lambda clave: subprocess.run(["7z", "t", f"-p{clave}", f"{p7}/c.zip"], capture_output=True).returncode == 0
+    anotar("7-Zip lo abre solo con la contraseña", prueba("clave123") and not prueba("otra"))
+ir(["Pictures"]); tocar(r"ConClave\.zip"); tocar("Extraer todo"); rellenar(0, "mala"); tocar("Abrir", -1)
+anotar("otra contraseña no abre el ZIP", bool(buscar("Contraseña incorrecta.*"))); foto("41-zip-pide")
+ir(["Pictures"]); tocar(r"ConClave\.zip"); tocar("Extraer todo"); rellenar(0, "clave123"); tocar("Abrir", -1)
+anotar("extraer ZIP con contraseña", esperar(lambda: hay("Pictures/ConClave/Viaje/foto 6.jpg"), 25) and huella("Pictures/ConClave/Viaje/foto 6.jpg") == huella("Pictures/Viaje/foto 6.jpg"))
+
+# --- 0.3: RAR, 7z y TAR ---
+def extraer(nombre): ir(["Comprimidos"]); return tocar(re.escape(nombre)) and tocar("Extraer todo")
+ir(["Comprimidos"]); tocar(r"nuevo\.rar"); anotar("mirar dentro de un RAR", bool(buscar(r"test3\.bin"))); foto("42-rar")
+tocar("Extraer todo"); anotar("extraer RAR 5", esperar(lambda: hay("Comprimidos/nuevo/test4.bin")))
+extraer("antiguo.rar"); anotar("extraer RAR 4", esperar(lambda: leer("Comprimidos/antiguo/testdir/test.txt") == "test text document"))
+anotar("los enlaces no se extraen", not hay("Comprimidos/antiguo/testlink"))
+extraer("partido.part3.rar"); anotar("RAR en partes", esperar(lambda: hay("Comprimidos/partido/ppmd_lzss_conversion_test.txt")), sh(f"ls -l {SD}/Comprimidos/partido"))
+ir(["Comprimidos"]); tocar(r"con-clave\.rar")
+anotar("RAR con contraseña: lo explica", bool(buscar("Los RAR y 7z con contraseña.*"))); foto("43-rar-clave", 0)
+bien = hashlib.sha256(GRANDE).hexdigest()
+if shutil.which("7z"):
+    extraer("siete.7z"); anotar("extraer 7z", esperar(lambda: hay("Comprimidos/siete/datos.bin")) and huella("Comprimidos/siete/datos.bin") == bien and leer("Comprimidos/siete/Año nuevo/ñandú.txt") == "hola 7z")
+    extraer("siete-clave.7z"); time.sleep(2); anotar("7z con contraseña: no deja restos", not hay("Comprimidos/siete-clave"))
+else: anotar("hay 7z para hacer las pruebas", False)
+extraer("cinta.tar.gz"); anotar("extraer TAR", esperar(lambda: hay("Comprimidos/cinta/datos.bin")) and huella("Comprimidos/cinta/datos.bin") == bien and leer("Comprimidos/cinta/Año nuevo/ñandú.txt") == "hola 7z")
+extraer("malo.tar"); time.sleep(2); anotar("TAR malicioso rechazado", not hay("escapado2.txt") and not hay("Comprimidos/malo"))
 
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
 for nombre in ("Bosque", "Medianoche"):

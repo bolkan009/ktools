@@ -152,7 +152,7 @@
     <string name="error_existe">Something with that name already exists</string>
     <string name="error_nombre">That name won’t work. Avoid / \\ : * ? \" &lt; > |</string>
     <string name="error_no_existe">It’s no longer there</string>
-    <string name="error_zip">The ZIP is damaged, password-protected or contains unsafe paths</string>
+    <string name="error_zip">The archive is damaged, uses an unsupported format or contains unsafe paths</string>
     <string name="error_contrasena">Wrong password or damaged file</string>
     <string name="error_otro">Android didn’t allow it</string>
     <string name="tamano">Size</string>
@@ -209,6 +209,34 @@
     <string name="ubicacion_si">It has one, but it couldn’t be read</string>
     <string name="ubicacion_no_se">Can’t be checked in this format</string>
     <string name="en_movimiento">This is a motion photo with a video inside. Sharing it without location removes the video.</string>
+    <string name="mapa">Storage map</string>
+    <string name="mapa_detalle">What takes up the most, at a glance</string>
+    <string name="ver_mapa">View on the map</string>
+    <string name="ver_carpeta">View folder</string>
+    <string name="mapa_total">%1$s in files</string>
+    <string name="mapa_sistema">%1$s is apps and system</string>
+    <string name="mapa_resto">And %1$s smaller: %2$s</string>
+    <string name="comparar">Compare</string>
+    <string name="comparar_con">Compare with…</string>
+    <string name="comparar_nombre">Compare “%1$s”</string>
+    <string name="con_esta">With this folder</string>
+    <string name="comparar_en_curso">Comparing</string>
+    <string name="comparar_dentro">One folder is inside the other, so they cannot be compared</string>
+    <string name="identicas">They match: same names and contents. Files: %1$d</string>
+    <string name="solo_en">Only in %1$s</string>
+    <string name="distintos">Different</string>
+    <string name="copiar_lo_que_falta">Copy to %1$s what it lacks</string>
+    <string name="iguales">Identical files: %1$d</string>
+    <string name="comparar_ilegibles">Could not be read:</string>
+    <string name="distinto_texto">It has the same name in both folders, but the contents differ.</string>
+    <string name="quedan">%1$s left</string>
+    <string name="velocidad_media">%1$s at %2$s/s</string>
+    <string name="contrasena_opcional">Password (optional)</string>
+    <string name="zip_clave_texto">Encrypts the contents with AES-256, but file names stay visible. Opens with this app, 7-Zip or WinRAR; Windows Explorer cannot open it. If you forget it, nobody can recover it.</string>
+    <string name="error_falta_clave">The password is needed</string>
+    <string name="error_sin_soporte">Password-protected RAR and 7z files cannot be opened yet</string>
+    <string name="licencias">Licenses</string>
+    <string name="licencias_texto">For other people\'s code used in this app</string>
     <plurals name="elementos">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
@@ -268,5 +296,9 @@
     <plurals name="limpias">
         <item quantity="one">Location removed from %d copy</item>
         <item quantity="other">Location removed from %d copies</item>
+    </plurals>
+    <plurals name="enlaces_saltados">
+        <item quantity="one">%d link not extracted</item>
+        <item quantity="other">%d links not extracted</item>
     </plurals>
 </resources>

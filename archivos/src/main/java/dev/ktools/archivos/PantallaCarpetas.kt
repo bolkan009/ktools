@@ -137,7 +137,12 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
                 Opcion(if (elegidas.all { it.ruta in vm.ajustes.favoritos }) R.string.quitar_favorito else R.string.agregar_favorito) {
                     vm.alternarFavoritos(elegidas.map { it.ruta })
                 }
-                if (una != null && una.esCarpeta) Opcion(R.string.abrir_pestana) { vm.nuevaPestana(una.ruta) }
+                if (una != null && una.esCarpeta) {
+                    Opcion(R.string.abrir_pestana) { vm.nuevaPestana(una.ruta) }
+                    Opcion(R.string.ver_mapa) { p.seleccion = emptySet(); vm.abrirMapa(una.ruta) }
+                    Opcion(R.string.comparar_con) { p.seleccion = emptySet(); vm.comparando = una.archivo }
+                }
+                if (elegidas.size == 2 && elegidas.all { it.esCarpeta }) Opcion(R.string.comparar) { vm.comparar(archivos[0], archivos[1]) }
                 if (una != null && !una.esCarpeta) {
                     Opcion(R.string.abrir_con) { if (!Abrir.con(contexto, una.archivo, elegir = true)) alPedir(Hoja.AbrirComo(una.archivo)) }
                     if (una.nombre.endsWith(Cifrado.EXTENSION, ignoreCase = true)) Opcion(R.string.descifrar) { alPedir(Hoja.Clave(una.archivo, cifrar = false)) }

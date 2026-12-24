@@ -111,6 +111,9 @@ fun PantallaEspacio(vm: ArchivosViewModel) {
                 item { Revisando(vm) }
                 return@LazyColumn
             }
+            items(vm.volumenes, key = { "mapa " + it.raiz }) { v ->
+                Fila("mapa", stringResource(R.string.mapa), if (vm.volumenes.size > 1) v.nombre else stringResource(R.string.mapa_detalle)) { vm.abrirMapa(v.raiz) }
+            }
             item { Etiqueta(R.string.liberar, Modifier.padding(top = 10.dp)) }
             item {
                 Fila("grande", stringResource(R.string.grandes), ix.grandes.firstOrNull()?.let { stringResource(R.string.el_mayor, tamanoTexto(contexto, it.tamano)) } ?: stringResource(R.string.nada)) {
@@ -155,14 +158,19 @@ private fun Barra(nombre: String, valor: String, parte: Float, alTocar: () -> Un
     }
 }
 
-/** Mira dentro de un ZIP sin descomprimirlo. */
+/** Mira dentro de un ZIP, RAR o 7z sin descomprimirlo. */
 @Composable
 fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder: (File) -> Unit) {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     var prefijo by remember(f) { mutableStateOf("") }
+    var clave by remember(f) { mutableStateOf<CharArray?>(null) }
+    var alTenerClave by remember(f) { mutableStateOf<((CharArray?) -> Unit)?>(null) }
     val todos by produceState<Result<List<Zips.Elemento>>?>(null, f) { value = withContext(Dispatchers.IO) { runCatching { Zips.listar(f) } } }
     fun subir() { if (prefijo.isEmpty()) alCerrar() else prefijo = prefijo.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } }
+    /** Pide la contraseña una sola vez, y solo si hace falta. */
+    fun conClave(cifrado: Boolean, accion: (CharArray?) -> Unit) { if (cifrado && clave == null) alTenerClave = accion else accion(clave) }
+    fun sinSoporte() { vm.avisar(Motivo.SIN_SOPORTE); alCerrar() }
     BackHandler(onBack = ::subir)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -170,7 +178,12 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
                 if (prefijo.isEmpty()) f.name else prefijo.trimEnd('/').substringAfterLast('/'),
                 izquierda = { BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, alTocar = ::subir) },
             ) {
-                if (todos?.isSuccess == true) TextButton(onClick = { alCerrar(); vm.extraer(f) }) { Text(stringResource(R.string.extraer_todo)) }
+                todos?.getOrNull()?.let { l ->
+                    TextButton(onClick = {
+                        val cifrado = l.any { it.cifrado }
+                        if (cifrado && !Zips.esZip(f)) sinSoporte() else conClave(cifrado) { alCerrar(); vm.extraer(f, it) }
+                    }) { Text(stringResource(R.string.extraer_todo)) }
+                }
             }
             val r = todos ?: return@Column
             val lista = r.getOrNull()
@@ -182,23 +195,34 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visibles, key = { it.ruta }) { e ->
                     Fila(
-                        if (e.esCarpeta) "carpeta" else dibujo(Tipo.de(e.nombre)), e.nombre,
+                        if (e.esCarpeta) "carpeta" else if (e.cifrado && clave == null) "cifrado" else dibujo(Tipo.de(e.nombre)), e.nombre,
                         if (e.esCarpeta) stringResource(R.string.carpeta) else tamanoTexto(contexto, e.tamano),
                     ) {
                         if (e.esCarpeta) {
                             prefijo = e.ruta
+                        } else if (e.cifrado && !Zips.esZip(f)) {
+                            sinSoporte()
                         } else {
-                            alcance.launch {
-                                val sacado = withContext(Dispatchers.IO) {
-                                    runCatching { Zips.extraerUno(f, e.ruta, File(contexto.cacheDir, "abiertos")) { _, _ -> ensureActive() } }
+                            conClave(e.cifrado) { c ->
+                                alcance.launch {
+                                    val sacado = withContext(Dispatchers.IO) {
+                                        runCatching { Zips.extraerUno(f, e.ruta, File(contexto.cacheDir, "abiertos"), { _, _ -> ensureActive() }, c) }
+                                    }
+                                    sacado.onSuccess { if (!Abrir.con(contexto, it)) alNoPoder(it) }
+                                        .onFailure { vm.aviso = Aviso(vm.explicar(Motor.motivo(it))) }
                                 }
-                                sacado.onSuccess { if (!Abrir.con(contexto, it)) alNoPoder(it) }
-                                    .onFailure { vm.aviso = Aviso(vm.explicar(Motor.motivo(it))) }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+    alTenerClave?.let { accion ->
+        DialogoClaveZip(vm, f, { alTenerClave = null }) {
+            clave = it
+            alTenerClave = null
+            accion(it)
         }
     }
 }

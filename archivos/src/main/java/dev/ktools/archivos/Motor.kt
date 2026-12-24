@@ -16,7 +16,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class Motivo { SIN_ESPACIO, DENTRO_DE_SI, COPIA_DISTINTA, CAMBIO, YA_EXISTE, NOMBRE, NO_EXISTE, ZIP, CONTRASENA, OTRO }
+enum class Motivo { SIN_ESPACIO, DENTRO_DE_SI, COPIA_DISTINTA, CAMBIO, YA_EXISTE, NOMBRE, NO_EXISTE, ZIP, CONTRASENA, FALTA_CLAVE, SIN_SOPORTE, OTRO }
 
 class ErrorArchivo(val motivo: Motivo, detalle: String? = null) : IOException(detalle ?: motivo.name)
 
