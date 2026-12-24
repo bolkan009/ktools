@@ -153,12 +153,12 @@ fun PantallaAjena(vm: ArchivosViewModel, s: SitioAjeno, alPedir: (Hoja) -> Unit)
             if (s.actual.aceptaNuevos) BotonIcono(Icons.Filled.Add, R.string.nueva_carpeta) { alPedir(Hoja.NuevaAjena(s)) }
             MenuMas {
                 Opcion(R.string.actualizar) { vm.leerAjeno(s) }
-                Opcion(R.string.quitar_ubicacion) { vm.quitarUbicacion(s.pila.first().arbol) }
+                if (!Privado.es(s.actual.arbol)) Opcion(R.string.quitar_ubicacion) { vm.quitarUbicacion(s.pila.first().arbol) }
             }
         }
         val error = s.error
         when {
-            error != null -> Vacio("vacia", stringResource(R.string.ajena_no_responde))
+            error != null -> Vacio("vacia", stringResource(vm.noResponde(s.actual.arbol)))
             hijos == null -> Column(Modifier.padding(20.dp)) { Avanzando() }
             hijos.isEmpty() -> Vacio("vacia", stringResource(R.string.carpeta_vacia))
             else -> LazyColumn(Modifier.fillMaxSize()) {
@@ -266,6 +266,13 @@ fun LazyListScope.sitiosEnInicio(vm: ArchivosViewModel, cifradas: List<File>, al
     }
     item { Etiqueta(R.string.ubicaciones, Modifier.padding(top = 10.dp)) }
     items(vm.ubicaciones, key = { "u" + it.arbol }) { u -> Fila("ubicacion", u.nombre, u.app) { vm.entrarUbicacion(u) } }
+    if (vm.ajustes.privado && Privado.hayFalta) {
+        items(Privado.RAICES, key = { "p$it" }) { r ->
+            val contexto = LocalContext.current
+            val listo = Privado.estado == Privado.Estado.LISTO
+            Fila("ubicacion", r, if (listo) "Shizuku" else stringResource(vm.estadoPrivado())) { if (listo) vm.entrarPrivado(r) else Privado.avanzar(contexto) }
+        }
+    }
     item { Fila("agregar", stringResource(R.string.agregar_ubicacion), stringResource(R.string.agregar_ubicacion_detalle), alTocar = alAgregar) }
     item { Fila("descargas", stringResource(R.string.traer), stringResource(R.string.traer_detalle), alTocar = alTraer) }
 }

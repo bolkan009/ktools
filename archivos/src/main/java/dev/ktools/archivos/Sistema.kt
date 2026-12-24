@@ -83,6 +83,9 @@ class Ajustes(contexto: Context) {
         private set
     var sinUbicacion by mutableStateOf(p.getBoolean("sin_ubicacion", true))
         private set
+    /** Entrar en Android/data y Android/obb con Shizuku. */
+    var privado by mutableStateOf(p.getBoolean("privado", false))
+        private set
     /** Dónde están las carpetas cifradas que se crearon o abrieron. */
     var cifradas by mutableStateOf(p.getStringSet("cifradas", null).orEmpty().toSet())
         private set
@@ -98,6 +101,7 @@ class Ajustes(contexto: Context) {
     fun usarDosPaneles(si: Boolean) { dosPaneles = si; p.edit().putBoolean("paneles", si).apply() }
     fun bloquear(si: Boolean) { bloqueo = si; p.edit().putBoolean("bloqueo", si).apply() }
     fun quitarUbicacion(si: Boolean) { sinUbicacion = si; p.edit().putBoolean("sin_ubicacion", si).apply() }
+    fun usarPrivado(si: Boolean) { privado = si; p.edit().putBoolean("privado", si).apply() }
     fun recordarCifradas(rutas: Set<String>) { cifradas = rutas; p.edit().putStringSet("cifradas", rutas).apply() }
     fun caducarEn(dias: Int) { diasPapelera = dias; p.edit().putInt("papelera", dias).apply() }
 

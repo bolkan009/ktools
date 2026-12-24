@@ -125,6 +125,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Al abrir la app, al volver a ella y después de cada operación. */
     fun refrescar(cambio: Boolean = false) {
+        if (ajustes.privado) Privado.iniciar(app)
         viewModelScope.launch {
             volumenes = withContext(Dispatchers.IO) { Volumen.todos(app) }
             if (!caducada) {
@@ -822,6 +823,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun noResponde(arbol: Uri) = if (Privado.es(arbol)) R.string.shizuku_no_responde else R.string.ajena_no_responde
+
     fun quitarUbicacion(arbol: Uri) {
         ajenas.quitar(arbol)
         salirDelSitio()
@@ -835,11 +838,28 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                 salirDelSitio()
                 sitio = SitioAjeno(raiz).also { leerAjeno(it) }
             } catch (e: IOException) {
-                aviso = Aviso(texto(R.string.ajena_no_responde))
+                aviso = Aviso(texto(noResponde(u.arbol)))
                 leerUbicaciones()
             }
         }
     }
+
+    fun usarPrivado(si: Boolean) {
+        ajustes.usarPrivado(si)
+        if (!si) return
+        Privado.iniciar(app)
+        if (Privado.estado == Privado.Estado.SIN_PERMISO) Privado.avanzar(app)
+    }
+
+    fun estadoPrivado(): Int = when (Privado.estado) {
+        Privado.Estado.FALTA -> R.string.shizuku_falta
+        Privado.Estado.PARADO -> R.string.shizuku_parado
+        Privado.Estado.SIN_PERMISO -> R.string.shizuku_sin_permiso
+        Privado.Estado.LISTO -> R.string.shizuku_listo
+    }
+
+    /** [raiz] es Android/data o Android/obb. */
+    fun entrarPrivado(raiz: String) = entrarUbicacion(Ubicacion(Privado.arbol(app, raiz), raiz, "Shizuku"))
 
     fun entrarAjeno(s: SitioAjeno, d: Documento) {
         s.pila += d

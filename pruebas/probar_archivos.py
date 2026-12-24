@@ -366,7 +366,7 @@ extraer("partido.part3.rar"); anotar("RAR en partes", esperar(lambda: hay("Compr
 AÑO = "bf1017865600463a25b65a2b012fb79c1da89c12e8834cd4f4f430e0ae45cb62"
 ir(["Comprimidos"]); hasta(r"clave-partes\.part2\.rar"); rellenar(0, "mala"); tocar("Abrir", -1)
 anotar("otra contraseña no abre el RAR", bool(buscar("Contraseña incorrecta.*"))); foto("43-rar-clave", 0)
-rellenar(0, "clave123"); tocar("Abrir", -1); anotar("ver los nombres ocultos de un RAR", bool(buscar(r"año\.txt"))); foto("43-rar-abierto", 0)
+ir(["Comprimidos"]); hasta(r"clave-partes\.part2\.rar"); rellenar(0, "clave123"); tocar("Abrir", -1); anotar("ver los nombres ocultos de un RAR", bool(buscar(r"año\.txt"))); foto("43-rar-abierto", 0)
 tocar("Extraer todo"); anotar("extraer RAR 5 en partes con contraseña", esperar(lambda: hay("Comprimidos/clave-partes/año.txt")) and huella("Comprimidos/clave-partes/año.txt") == AÑO)
 for nombre, que in (("clave-guardado.rar", "RAR 5 sin comprimir"), ("clave-antiguo.rar", "RAR 4"), ("clave-nombres.7z", "7z con los nombres ocultos")):
     ir(["Comprimidos"]); hasta(re.escape(nombre))
@@ -382,6 +382,33 @@ if shutil.which("7z"):
 else: anotar("hay 7z para hacer las pruebas", False)
 extraer("cinta.tar.gz"); anotar("extraer TAR", esperar(lambda: hay("Comprimidos/cinta/datos.bin")) and huella("Comprimidos/cinta/datos.bin") == bien and leer("Comprimidos/cinta/Año nuevo/ñandú.txt") == "hola 7z")
 extraer("malo.tar"); time.sleep(2); anotar("TAR malicioso rechazado", not hay("escapado2.txt") and not hay("Comprimidos/malo"))
+
+# --- 0.4: Android/data con Shizuku, que se arranca como lo haría un ordenador por USB ---
+if API >= 30:
+    ir(["Android", "data"]); anotar("sin Shizuku, Android/data sigue cerrada", bool(buscar("Android no deja abrir esta carpeta.*"))); foto("44-cerrada", 0)
+    if os.path.exists("apk/shizuku.apk"):
+        AJENA = "Android/data/com.ejemplo.juego/files"
+        sh(f"mkdir -p {SD}/{AJENA}; echo partida > {SD}/{AJENA}/partida.txt; i=0; while [ $i -lt 620 ]; do echo $i > {SD}/{AJENA}/n$i.dat; i=$((i+1)); done")
+        print(adb("install", "-r", "-g", "apk/shizuku.apk"))
+        sh("am start -W -n moe.shizuku.privileged.api/moe.shizuku.manager.MainActivity"); time.sleep(4)
+        base = sh("pm path moe.shizuku.privileged.api").split("package:")[1].split()[0]
+        for orden in (f"{os.path.dirname(base)}/lib/x86_64/libshizuku.so", f"{os.path.dirname(base)}/lib/x86_64/libshizuku.so --apk={base}", "sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh"):
+            print(sh(orden)[-800:]); time.sleep(3)
+            if "shizuku_server" in sh("ps -A"): break
+        anotar("Shizuku en marcha", "shizuku_server" in sh("ps -A"))
+        ir(["Android", "data"]); tocar("Entrar con Shizuku"); time.sleep(2); foto("45-shizuku-permiso", 0)
+        tocar("Allow all the time|Permitir siempre|Permitir todo el tiempo"); time.sleep(1); tocar("Entrar con Shizuku", espera=4)
+        anotar("ver Android/data con Shizuku", bool(buscar(r"com\.ejemplo\.juego", 20))); foto("46-android-data", 0)
+        hasta(r"com\.ejemplo\.juego"); tocar("files"); anotar("ver los archivos de otra app", bool(buscar(r"n0\.dat"))); foto("47-dentro", 0)
+        tocar("Nueva carpeta"); escribir("copia"); tocar("Crear", -1); anotar("crear carpeta en Android/data", esperar(lambda: hay(f"{AJENA}/copia")))
+        ir(["Download"]); mantener(r"Factura luz\.pdf"); tocar("Copiar"); tocar("Inicio"); hasta("Android/data"); hasta(r"com\.ejemplo\.juego"); tocar("files"); tocar("copia"); tocar("Copiar aquí")
+        anotar("copiar a Android/data", esperar(lambda: hay(f"{AJENA}/copia/Factura luz.pdf")) and huella(f"{AJENA}/copia/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
+        time.sleep(1); atras(); time.sleep(1); mantener("copia"); tocar("Renombrar"); escribir("guardada"); tocar("Renombrar", -1); anotar("renombrar en Android/data", esperar(lambda: hay(f"{AJENA}/guardada/Factura luz.pdf")))
+        mantener("guardada"); tocar("Copiar"); ir_dentro = tocar("Documents") or hasta("Documents"); tocar("Copiar aquí")
+        anotar("copiar desde Android/data", esperar(lambda: hay("Documents/guardada/Factura luz.pdf")) and huella("Documents/guardada/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
+        sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); hasta("Android/data"); hasta(r"com\.ejemplo\.juego"); tocar("files"); mantener("guardada"); tocar("Borrar"); tocar("Borrar", -1)
+        anotar("borrar en Android/data", esperar(lambda: not hay(f"{AJENA}/guardada")) and hay(f"{AJENA}/partida.txt"))
+    else: anotar("hay Shizuku para hacer las pruebas", False)
 
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
 for nombre in ("Bosque", "Medianoche"):

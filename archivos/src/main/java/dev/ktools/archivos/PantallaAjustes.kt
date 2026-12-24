@@ -78,6 +78,10 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alVerLicencia
                 Etiqueta(R.string.archivos)
                 Interruptor(R.string.mostrar_ocultos, R.string.mostrar_ocultos_texto, a.ocultos) { a.mostrarOcultos(it); vm.releer() }
                 Interruptor(R.string.dos_paneles, R.string.dos_paneles_texto, a.dosPaneles, a::usarDosPaneles)
+                if (Privado.hayFalta) {
+                    Interruptor(R.string.privado, R.string.privado_texto, a.privado, vm::usarPrivado)
+                    if (a.privado) Fila("ubicacion", "Shizuku", stringResource(vm.estadoPrivado())) { Privado.avanzar(contexto) }
+                }
                 Etiqueta(R.string.papelera_vaciar)
                 Opciones(PLAZOS.map { if (it == 0) stringResource(R.string.nunca) else stringResource(R.string.dias, it) }, PLAZOS.indexOf(a.diasPapelera)) {
                     a.caducarEn(PLAZOS[it])

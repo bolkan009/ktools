@@ -342,6 +342,16 @@ private fun ContenidoPanel(vm: ArchivosViewModel, p: Panel, alAbrir: (Entrada) -
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val privada = Privado.RAICES.firstOrNull { p.ilegible && Privado.hayFalta && p.carpeta == "${vm.volumenes[0].raiz}/$it" }
+            if (privada != null) {
+                val contexto = LocalContext.current
+                val listo = Privado.estado == Privado.Estado.LISTO
+                if (vm.ajustes.privado && !listo) Text("Shizuku: " + stringResource(vm.estadoPrivado()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = {
+                    if (!vm.ajustes.privado) vm.usarPrivado(true) else if (!listo) Privado.avanzar(contexto)
+                    if (Privado.estado == Privado.Estado.LISTO) vm.entrarPrivado(privada)
+                }) { Text(stringResource(R.string.shizuku_entrar)) }
+            }
         }
         else -> LazyVerticalGrid(
             columns = if (vista == Vista.CUADRICULA) GridCells.Adaptive(104.dp) else GridCells.Fixed(1),

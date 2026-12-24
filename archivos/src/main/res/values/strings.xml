@@ -318,4 +318,12 @@
         <item quantity="many">%d enlaces sin extraer</item>
         <item quantity="other">%d enlaces sin extraer</item>
     </plurals>
+    <string name="privado">Entrar en Android/data y Android/obb</string>
+    <string name="privado_texto">Android cierra estas carpetas a todas las apps. Con Shizuku, una app gratuita que se instala aparte, se pueden abrir. Dentro están los datos de tus otras apps: cambiar o borrar algo puede estropearlas.</string>
+    <string name="shizuku_falta">No está instalado. Toca para ver cómo conseguirlo</string>
+    <string name="shizuku_parado">Está parado. Toca para abrirlo y ponerlo en marcha</string>
+    <string name="shizuku_sin_permiso">Falta tu permiso. Toca para darlo</string>
+    <string name="shizuku_listo">Listo. Las dos carpetas están en Inicio</string>
+    <string name="shizuku_no_responde">Shizuku no responde. Ábrelo y comprueba que esté en marcha.</string>
+    <string name="shizuku_entrar">Entrar con Shizuku</string>
 </resources>

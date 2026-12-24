@@ -26,8 +26,8 @@ android {
         applicationId = "app.alkoba.archivos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3"
+        versionCode = 5
+        versionName = "0.4"
         // Los teléfonos de hoy (64 y 32 bits) y los Android virtuales. Cada uno añade más de 1 MB.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -50,11 +50,14 @@ android {
             signingConfig = signingConfigs.findByName("propia")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     sourceSets["main"].java.srcDir(layout.buildDirectory.dir("deLaGaleria"))
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        aidl = true
+    }
     // Comprimida, la biblioteca nativa pesa menos de la mitad en la descarga.
     packaging { jniLibs { useLegacyPackaging = true } }
     // No incrusta en el APK la lista de dependencias cifrada para Google.
@@ -79,6 +82,8 @@ dependencies {
     implementation("org.tukaani:xz:1.10") // solo para el índice comprimido de los 7z con contraseña
     // La 1.1.7 trae libarchive 3.8.8, con correcciones de seguridad que faltan en la 1.1.6 (3.8.1).
     implementation("me.zhanghai.android.libarchive:library:1.1.7") { exclude(group = "androidx.annotation") }
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")
 }
 

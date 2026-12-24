@@ -301,4 +301,12 @@
         <item quantity="one">%d link not extracted</item>
         <item quantity="other">%d links not extracted</item>
     </plurals>
+    <string name="privado">Open Android/data and Android/obb</string>
+    <string name="privado_texto">Android closes these folders to every app. Shizuku, a free app you install separately, can open them. They hold your other apps’ data: changing or deleting something may break those apps.</string>
+    <string name="shizuku_falta">Not installed. Tap to see how to get it</string>
+    <string name="shizuku_parado">Not running. Tap to open it and start it</string>
+    <string name="shizuku_sin_permiso">Needs your permission. Tap to allow it</string>
+    <string name="shizuku_listo">Ready. Both folders are on Home</string>
+    <string name="shizuku_no_responde">Shizuku isn’t responding. Open it and check that it’s running.</string>
+    <string name="shizuku_entrar">Open with Shizuku</string>
 </resources>
