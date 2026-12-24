@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -93,6 +94,10 @@ fun PantallaBoveda(
             if (Privacidad.hayQuePedirPermiso(contexto)) pedir.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
             else vm.agregar(porGuardar, alGuardar)
         }
+    }
+    DisposableEffect(Unit) {
+        vm.aLaVista = true
+        onDispose { vm.aLaVista = false }
     }
     BackHandler { if (viendo != null) viendo = null else if (vm.ocupada == null) { vm.cerrar(); alCerrar() } }
 
@@ -149,6 +154,7 @@ private fun Explicacion(texto: Int, boton: Int, alTocar: () -> Unit) {
 private fun Contrasena(nueva: Boolean, alAceptar: (CharArray) -> Unit) {
     var una by remember { mutableStateOf("") }
     var otra by remember { mutableStateOf("") }
+    val debil = nueva && remember(una) { Cifrado.esDebil(una) }
     val teclado = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (nueva) Text(stringResource(R.string.boveda_nueva), style = MaterialTheme.typography.bodyLarge)
@@ -156,6 +162,9 @@ private fun Contrasena(nueva: Boolean, alAceptar: (CharArray) -> Unit) {
             una, { una = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.contrasena)) },
             singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = teclado,
         )
+        if (debil && una.length >= MINIMO_CONTRASENA) {
+            Text(stringResource(R.string.boveda_debil), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
         if (nueva) {
             OutlinedTextField(
                 otra, { otra = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.contrasena_repetir)) },
@@ -169,7 +178,7 @@ private fun Contrasena(nueva: Boolean, alAceptar: (CharArray) -> Unit) {
         }
         Button(
             onClick = { alAceptar(una.toCharArray()) },
-            enabled = if (nueva) una.length >= MINIMO_CONTRASENA && una == otra else una.isNotEmpty(),
+            enabled = if (nueva) !debil && una == otra else una.isNotEmpty(),
         ) { Text(stringResource(if (nueva) R.string.boveda_crear else R.string.boveda_abrir)) }
     }
 }
