@@ -488,8 +488,7 @@ al_inicio()
 
 # Copia de ajustes
 tocar("Settings|Ajustes")
-for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.8)} {ancho//2} {int(alto*.3)} 250"); time.sleep(1)
-foto("57-ajustes-abajo"); tocar("Save|Guardar"); time.sleep(3); foto("58-guardar-copia"); tocar("Save|SAVE|Guardar", -1); time.sleep(3)
+foto("57-ajustes-abajo"); en_ajustes("Save|Guardar"); time.sleep(3); foto("58-guardar-copia"); tocar("Save|SAVE|Guardar", -1); time.sleep(3)
 copia_ajustes = [l for l in sh("find /sdcard/ -name 'ktools-ajustes*' 2>/dev/null").split() if l.startswith("/sdcard")]
 anotar("guardar copia de ajustes", bool(copia_ajustes) and b'"e":"playa"' in original(copia_ajustes[0]), str(copia_ajustes))
 al_inicio()
