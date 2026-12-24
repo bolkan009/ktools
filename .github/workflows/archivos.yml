@@ -4,7 +4,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main, archivos]
-    paths: ['archivos/**', 'red/**', 'core/**', 'galeria/src/main/java/dev/ktools/galeria/{LectorExif,LimpiadorMetadatos,BorradorUbicacion,RastroVideo,Heif,Cifrado}.kt', 'pruebas/{manejar,probar_archivos,probar_red}.py', 'pruebas/servidores.sh', 'pruebas/comprimidos/**', 'settings.gradle.kts', '.github/workflows/archivos.yml']
+    paths:
+      - 'archivos/**'
+      - 'red/**'
+      - 'core/**'
+      - 'galeria/src/main/java/dev/ktools/galeria/LectorExif.kt'
+      - 'galeria/src/main/java/dev/ktools/galeria/LimpiadorMetadatos.kt'
+      - 'galeria/src/main/java/dev/ktools/galeria/BorradorUbicacion.kt'
+      - 'galeria/src/main/java/dev/ktools/galeria/RastroVideo.kt'
+      - 'galeria/src/main/java/dev/ktools/galeria/Heif.kt'
+      - 'galeria/src/main/java/dev/ktools/galeria/Cifrado.kt'
+      - 'pruebas/manejar.py'
+      - 'pruebas/probar_archivos.py'
+      - 'pruebas/probar_red.py'
+      - 'pruebas/servidores.sh'
+      - 'pruebas/comprimidos/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/archivos.yml'
 permissions:
   contents: read
 concurrency:
