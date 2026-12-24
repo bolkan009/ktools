@@ -589,7 +589,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     tocar("Classic|Clásico", espera=15); anotar("bienvenida en la versión final", tocar("Continue|Continuar")); time.sleep(2)
     anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
     anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
-    al_inicio(); anotar("la versión final lee un QR", abrir_archivo("CODIGO") and menu("Read code|Leer código") and bool(buscar(".*ejemplo.mx.*", 20))); atras()
+    al_inicio(); anotar("la versión final lee un QR", abrir_archivo("CODIGO") and menu("Read QR code|Leer código QR") and bool(buscar(".*ejemplo.mx.*", 20))); atras()
     al_inicio(); menu("Quick cleanup|Limpieza rápida"); anotar("la versión final agrupa la limpieza", len(buscar(r"(To review|Por revisar): .*", 15)) >= 2); atras()
     al_inicio(); anotar("la versión final abre un álbum", tocar("Albums|Álbumes") and tocar("Camera") and len(buscar(TODO, 8)) > 3); atras(); al_inicio()
     if copia_ajustes:
