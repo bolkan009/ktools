@@ -29,6 +29,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,11 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -59,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ktools.core.Apariencia
 import java.io.File
 
 /** Un lugar que no se recorre como las carpetas del teléfono. Se ve en lugar de la sección actual. */
@@ -209,24 +216,25 @@ private fun Vacio(cual: String, texto: String) = Column(
 @Composable
 private fun FilaSitio(s: Sitio, clave: String, cual: String, nombre: String, detalle: String, miniatura: ByteArray?, alAbrir: () -> Unit) {
     val foco = LocalFocusManager.current
+    val vibrar = LocalHapticFeedback.current
     val elegida = clave in s.seleccion
     fun alternar() { s.seleccion = if (elegida) s.seleccion - clave else s.seleccion + clave }
     val mapa = remember(miniatura) {
         miniatura?.takeIf { it.isNotEmpty() }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
     }
     Row(
-        Modifier.combinedClickable(onLongClick = ::alternar) {
+        Modifier.combinedClickable(onLongClick = { vibrar.performHapticFeedback(HapticFeedbackType.LongPress); alternar() }) {
             foco.clearFocus()
             if (s.seleccion.isEmpty()) alAbrir() else alternar()
-        }.semantics { selected = elegida }.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(20.dp))
+        }.semantics { selected = elegida }.fillMaxWidth().padding(horizontal = if (clasico) 0.dp else 8.dp).clip(RoundedCornerShape(if (clasico) 0.dp else 20.dp))
             .background(if (elegida) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            .heightIn(min = 64.dp).padding(horizontal = if (clasico) 20.dp else 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
             if (mapa != null) Image(mapa, null, Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
             else Baldosa(cual, 46.dp)
-            if (elegida) Marca(Modifier.align(Alignment.TopStart))
+            MarcaElegida(elegida)
         }
         Column(Modifier.weight(1f)) {
             Text(nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -242,13 +250,13 @@ fun BarraSitio(vm: ArchivosViewModel, s: Sitio, alPedir: (Hoja) -> Unit) {
     BarraInferior {
         when (s) {
             is SitioCifrado -> {
-                AccionBarra(R.string.sacar) { alPedir(Hoja.Sacar(s)) }
-                AccionBarra(R.string.borrar) { s.elegidos.let { l -> confirmar = l.size to { vm.borrarCifrados(s, l) } } }
+                AccionBarra(R.string.sacar, Icons.Outlined.LockOpen) { alPedir(Hoja.Sacar(s)) }
+                AccionBarra(R.string.borrar, Icons.Outlined.Delete) { s.elegidos.let { l -> confirmar = l.size to { vm.borrarCifrados(s, l) } } }
             }
             is SitioAjeno -> {
-                AccionBarra(R.string.copiar) { vm.tomarAjenos(s) }
-                AccionBarra(R.string.renombrar, s.elegidos.singleOrNull()?.seRenombra == true) { alPedir(Hoja.RenombrarAjeno(s, s.elegidos.single())) }
-                AccionBarra(R.string.borrar, s.elegidos.all { it.seBorra }) { s.elegidos.let { l -> confirmar = l.size to { vm.borrarAjenos(l) } } }
+                AccionBarra(R.string.copiar, Icons.Outlined.ContentCopy) { vm.tomarAjenos(s) }
+                AccionBarra(R.string.renombrar, Icons.Outlined.Edit, s.elegidos.singleOrNull()?.seRenombra == true) { s.elegidos.singleOrNull()?.let { alPedir(Hoja.RenombrarAjeno(s, it)) } }
+                AccionBarra(R.string.borrar, Icons.Outlined.Delete, s.elegidos.all { it.seBorra }) { s.elegidos.let { l -> confirmar = l.size to { vm.borrarAjenos(l) } } }
             }
         }
     }
@@ -311,7 +319,7 @@ fun recordarConectar(vm: ArchivosViewModel): () -> Unit {
     }
     return {
         val hay = runCatching { contexto.packageManager.getPackageInfo(ALKOBA_RED, 0) }.isSuccess
-        if (!hay) falta = true else runCatching { selector.launch(Intent("$ALKOBA_RED.ELEGIR").setPackage(ALKOBA_RED)) }.onFailure { vm.avisar(Motivo.OTRO) }
+        if (!hay) falta = true else runCatching { selector.launch(Apariencia(contexto).ponerEn(Intent("$ALKOBA_RED.ELEGIR").setPackage(ALKOBA_RED))) }.onFailure { vm.avisar(Motivo.OTRO) }
     }
 }
 

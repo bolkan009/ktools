@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -82,6 +85,38 @@ fun Modifier.arrastrarAbajo(alMover: (Float) -> Unit, alSoltar: () -> Unit) = po
             }
         } while (evento.changes.any { it.pressed })
         if (arrastrando) alSoltar()
+    }
+}
+
+/**
+ * Deslizar hacia un lado. Mide dónde está el dedo, también al levantarlo: en un teléfono lento el último tramo
+ * de un gesto rápido solo llega en ese momento. [alSoltar] recibe -1, 1 o, si no fue suficiente, 0.
+ */
+fun Modifier.arrastrarDeLado(clave: Any, alMover: (Float) -> Unit, alSoltar: (Int) -> Unit) = pointerInput(clave) {
+    awaitEachGesture {
+        val toque = awaitFirstDown(requireUnconsumed = false)
+        val inicio = awaitHorizontalTouchSlopOrCancellation(toque.id) { cambio, _ -> cambio.consume() } ?: return@awaitEachGesture
+        val velocimetro = VelocityTracker()
+        velocimetro.addPointerInputChange(toque)
+        velocimetro.addPointerInputChange(inicio)
+        alMover(inicio.position.x - toque.position.x)
+        while (true) {
+            val dedo = awaitPointerEvent().changes.firstOrNull { it.id == toque.id }
+            if (dedo == null || dedo.isConsumed) {
+                alSoltar(0)
+                break
+            }
+            dedo.consume()
+            velocimetro.addPointerInputChange(dedo)
+            val total = dedo.position.x - toque.position.x
+            alMover(total)
+            if (!dedo.pressed) {
+                val velocidad = velocimetro.calculateVelocity().x
+                val lanzado = abs(velocidad) > 900.dp.toPx() && velocidad * total > 0 && abs(total) > 32.dp.toPx()
+                alSoltar(if (lanzado || abs(total) > size.width * 0.28f) (if (total < 0) -1 else 1) else 0)
+                break
+            }
+        }
     }
 }
 
@@ -143,12 +178,12 @@ fun Modifier.asirDeslizador(control: ControlDeslizador, alMover: (Int) -> Unit) 
 
 /** Dibuja el asa y, al arrastrarla, el mes por el que va. */
 @Composable
-fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<Int, LocalDate>>) {
+fun Deslizador(control: ControlDeslizador, lista: LazyGridState, dias: List<Pair<Int, LocalDate>>) {
     val densidad = LocalDensity.current
     val asa = with(densidad) { ALTO_ASA.toPx() }
     val separacion = with(densidad) { 52.dp.roundToPx() }
     var alto by remember { mutableIntStateOf(0) }
-    val activo = control.largo && (control.arrastrando || moviendose)
+    val activo = control.largo && (control.arrastrando || lista.isScrollInProgress)
     val opacidad by animateFloatAsState(
         if (activo) 1f else 0.4f, if (activo) tween(120) else tween(500, delayMillis = 1200), label = "asa",
     )
@@ -156,12 +191,13 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
 
     Box(Modifier.fillMaxSize().onSizeChanged { alto = it.height }) {
         if (!control.largo) return@Box
-        val y = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
+        // Se lee al colocar el asa, no al componer: así mover la lista no obliga a rehacer nada.
+        fun y() = (control.lugar * (alto - asa).coerceAtLeast(0f)).roundToInt()
         if (control.arrastrando) {
             dias.lastOrNull { it.first <= control.indice }?.let { (_, dia) ->
                 Text(
                     dia.format(formato),
-                    Modifier.align(Alignment.TopEnd).offset { IntOffset(-separacion, y + 8.dp.roundToPx()) }
+                    Modifier.align(Alignment.TopEnd).offset { IntOffset(-separacion, y() + 8.dp.roundToPx()) }
                         .clip(CircleShape).background(MaterialTheme.colorScheme.primary)
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -170,7 +206,7 @@ fun Deslizador(control: ControlDeslizador, moviendose: Boolean, dias: List<Pair<
             }
         }
         Box(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y) }.size(36.dp, ALTO_ASA)
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y()) }.size(36.dp, ALTO_ASA)
                 .systemGestureExclusion() // que el borde no se confunda con el gesto "atrás"
                 .graphicsLayer { alpha = opacidad },
             contentAlignment = Alignment.Center,

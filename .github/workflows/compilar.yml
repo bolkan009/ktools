@@ -28,13 +28,13 @@ jobs:
             trap 'rm -f "$FIRMA_ARCHIVO"' EXIT
             base64 -d <<<"$FIRMA_BASE64" > "$FIRMA_ARCHIVO"
             bash ./gradlew :galeria:assembleRelease --no-daemon
-            cp galeria/build/outputs/apk/release/galeria-release.apk alkoba-galeria.apk
+            cp galeria/build/outputs/apk/release/galeria-arm64-v8a-release.apk alkoba-galeria.apk
             "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" verify --print-certs alkoba-galeria.apk
           fi
       - name: Comprobar que no hay permiso de internet
         run: |
           set -euo pipefail
-          apk=galeria/build/outputs/apk/debug/galeria-debug.apk
+          apk=galeria/build/outputs/apk/debug/galeria-arm64-v8a-debug.apk
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           permisos=$("$aapt2" dump permissions "$apk")
           echo "$permisos"
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: alkoba-galeria-apk
-          path: galeria/build/outputs/apk/debug/galeria-debug.apk
+          path: galeria/build/outputs/apk/debug/galeria-arm64-v8a-debug.apk
       - name: APK firmado, para descargarlo directamente en el teléfono
         if: hashFiles('alkoba-galeria.apk') != ''
         uses: actions/upload-artifact@v7

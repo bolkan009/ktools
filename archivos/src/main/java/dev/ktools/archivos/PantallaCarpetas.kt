@@ -1,6 +1,9 @@
 package dev.ktools.archivos
 
+import android.content.Context
+import android.text.format.DateUtils
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,18 +43,25 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +69,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,6 +77,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -73,9 +86,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
+import kotlinx.coroutines.delay
 
 @Composable
 fun PantallaCarpetas(vm: ArchivosViewModel, alAbrir: (Entrada) -> Unit, alPedir: (Hoja) -> Unit, alAjustes: () -> Unit) {
@@ -318,11 +330,13 @@ private fun Camino(vm: ArchivosViewModel, p: Panel, ruta: String) {
 @Composable
 private fun ContenidoPanel(vm: ArchivosViewModel, p: Panel, alAbrir: (Entrada) -> Unit) = Column(Modifier.fillMaxSize()) {
     p.carpeta?.let { Camino(vm, p, it) }
+    val contexto = LocalContext.current
     val vista = vm.ajustes.vista
     val origen = p.origen
+    val orden = p.carpeta?.let { vm.ajustes.ordenDe(it).first }
     fun alternar(e: Entrada) { p.seleccion = if (e.ruta in p.seleccion) p.seleccion - e.ruta else p.seleccion + e.ruta }
     when {
-        p.cargando && p.entradas.isEmpty() -> if (origen !is Origen.Carpeta && origen !is Origen.Busqueda) Revisando(vm)
+        p.cargando && p.entradas.isEmpty() -> if (origen !is Origen.Carpeta && origen !is Origen.Busqueda) Revisando(vm) else EsperaLarga()
         p.entradas.isEmpty() -> Column(
             Modifier.fillMaxSize().padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp, if (origen is Origen.Busqueda) Alignment.Top else Alignment.CenterVertically),
@@ -344,7 +358,6 @@ private fun ContenidoPanel(vm: ArchivosViewModel, p: Panel, alAbrir: (Entrada) -
             )
             val privada = Privado.RAICES.firstOrNull { p.ilegible && Privado.hayFalta && p.carpeta == "${vm.volumenes[0].raiz}/$it" }
             if (privada != null) {
-                val contexto = LocalContext.current
                 val listo = Privado.estado == Privado.Estado.LISTO
                 if (vm.ajustes.privado && !listo) Text("Shizuku: " + stringResource(vm.estadoPrivado()), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = {
@@ -353,40 +366,77 @@ private fun ContenidoPanel(vm: ArchivosViewModel, p: Panel, alAbrir: (Entrada) -
                 }) { Text(stringResource(R.string.shizuku_entrar)) }
             }
         }
-        else -> LazyVerticalGrid(
-            columns = if (vista == Vista.CUADRICULA) GridCells.Adaptive(104.dp) else GridCells.Fixed(1),
-            state = p.posicion,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = if (vista == Vista.CUADRICULA) 12.dp else 0.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (vista == Vista.CUADRICULA) 12.dp else 0.dp),
-        ) {
-            val conDetalle = origen !is Origen.Carpeta
-            fun carpetaDe(e: Entrada) = if (conDetalle) File(e.ruta).parentFile?.name else null
-            if (origen == Origen.Duplicados) {
-                item(span = { GridItemSpan(maxLineSpan) }) { ResumenDuplicados(p) }
-                p.grupos.forEach { grupo ->
-                    item(key = "g" + grupo[0].ruta, span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            stringResource(R.string.grupo, grupo.size, tamanoTexto(LocalContext.current, grupo[0].tamano)),
-                            Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary,
-                        )
-                    }
-                    items(grupo, key = { it.ruta }) { e ->
-                        FilaEntrada(e, e.ruta in p.seleccion, p.seleccion.isNotEmpty(), vista, carpetaDe(e), { if (p.seleccion.isEmpty()) alAbrir(e) else alternar(e) }, { alternar(e) })
+        else -> Refrescable(vm, p) {
+            // Cada carpeta estrena lista: animateItem es para lo que cambia dentro de una, no al pasar a otra.
+            key(if (origen is Origen.Busqueda) "busqueda" else origen) {
+                LazyVerticalGrid(
+                    columns = if (vista == Vista.CUADRICULA) GridCells.Adaptive(104.dp) else GridCells.Fixed(1),
+                    state = p.posicion,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = if (vista == Vista.CUADRICULA) 12.dp else 0.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (vista == Vista.CUADRICULA) 12.dp else 0.dp),
+                ) {
+                    val conDetalle = origen !is Origen.Carpeta
+                    fun carpetaDe(e: Entrada) = if (conDetalle) File(e.ruta).parentFile?.name else null
+                    if (origen == Origen.Duplicados) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ResumenDuplicados(p) }
+                        p.grupos.forEach { grupo ->
+                            item(key = "g" + grupo[0].ruta, span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    stringResource(R.string.grupo, grupo.size, tamanoTexto(LocalContext.current, grupo[0].tamano)),
+                                    Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
+                                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                            items(grupo, key = { it.ruta }) { e ->
+                                FilaEntrada(e, e.ruta in p.seleccion, p.seleccion.isNotEmpty(), vista, carpetaDe(e), { if (p.seleccion.isEmpty()) alAbrir(e) else alternar(e) }, { alternar(e) })
+                            }
+                        }
+                    } else {
+                        items(p.entradas, key = { it.ruta }, contentType = { it.esCarpeta }) { e ->
+                            FilaEntrada(
+                                e, e.ruta in p.seleccion, p.seleccion.isNotEmpty(), vista, carpetaDe(e),
+                                { if (p.seleccion.isEmpty()) alAbrir(e) else alternar(e) }, { alternar(e) }, Modifier.animateItem(), vm.indice?.tamanos?.get(e.ruta),
+                            )
+                        }
                     }
                 }
-            } else {
-                items(p.entradas, key = { it.ruta }, contentType = { it.esCarpeta }) { e ->
-                    FilaEntrada(
-                        e, e.ruta in p.seleccion, p.seleccion.isNotEmpty(), vista, carpetaDe(e),
-                        { if (p.seleccion.isEmpty()) alAbrir(e) else alternar(e) }, { alternar(e) }, Modifier.animateItem(), vm.indice?.tamanos?.get(e.ruta),
-                    )
-                }
+                if (origen != Origen.Duplicados) Asa(p.posicion, p.entradas.size) { i -> p.entradas.getOrNull(i)?.let { etiquetaDe(contexto, it, orden) }.orEmpty() }
             }
         }
     }
+}
+
+/** Lo que dice el asa: la letra, el mes o el tamaño, según cómo esté ordenada la lista. */
+private fun etiquetaDe(contexto: Context, e: Entrada, orden: Orden?): String = when (orden) {
+    Orden.NOMBRE -> e.nombre.take(1).uppercase()
+    Orden.TAMANO -> if (e.esCarpeta) e.nombre else tamanoTexto(contexto, e.tamano)
+    Orden.TIPO -> extension(e.nombre).ifEmpty { e.nombre }
+    else -> DateUtils.formatDateTime(contexto, e.fecha, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH)
+}
+
+/** Tirar hacia abajo vuelve a leer la carpeta. En las listas que salen del índice no hace falta. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Refrescable(vm: ArchivosViewModel, p: Panel, contenido: @Composable BoxScope.() -> Unit) {
+    if (p.carpeta == null) return Box(Modifier.fillMaxSize(), content = contenido)
+    var girando by remember(p) { mutableStateOf(false) }
+    val estado = rememberPullToRefreshState()
+    LaunchedEffect(girando) {
+        if (!girando) return@LaunchedEffect
+        vm.releer()
+        delay(500) // leer es casi instantáneo: que se vea que pasó algo
+        girando = false
+    }
+    PullToRefreshBox(
+        girando, { girando = true }, Modifier.fillMaxSize(), estado, content = contenido,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                estado, girando, Modifier.align(Alignment.TopCenter), containerColor = MaterialTheme.colorScheme.surfaceVariant, color = MaterialTheme.colorScheme.secondary,
+            )
+        },
+    )
 }
 
 @Composable
@@ -405,8 +455,8 @@ private fun ResumenDuplicados(p: Panel) {
 fun Imagen(e: Entrada, modifier: Modifier, redondeo: Dp) {
     val contexto = LocalContext.current
     val mapa by produceState(Miniaturas.guardada(e), e) { if (value == null && Miniaturas.tiene(e)) value = Miniaturas.cargar(contexto, e) }
-    val cifrada by produceState(false, e) { if (e.esCarpeta) value = withContext(Dispatchers.IO) { Boveda.es(e.archivo) } }
-    Box(modifier.clip(RoundedCornerShape(redondeo)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    val cifrada by produceState(Interiores.guardado(e)?.cifrada ?: false, e) { if (e.esCarpeta) value = Interiores.leer(e).cifrada }
+    Box(modifier.clip(if (clasico && mapa == null && redondeo < 20.dp) CircleShape else RoundedCornerShape(redondeo)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val m = mapa
         if (m != null) Image(m.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (e.tipo == Tipo.APK) ContentScale.Fit else ContentScale.Crop)
         else DibujoPuntos(if (cifrada) "cifrado" else dibujo(e.tipo), Modifier.fillMaxSize(.52f))
@@ -420,20 +470,23 @@ fun FilaEntrada(
     alTocar: () -> Unit, alMantener: () -> Unit, modifier: Modifier = Modifier, ocupa: Long? = null,
 ) {
     val contexto = LocalContext.current
-    val hijos by produceState<Int?>(null, e) { if (e.esCarpeta) value = withContext(Dispatchers.IO) { File(e.ruta).list()?.count { !it.startsWith(".") } } }
+    val hijos by produceState(Interiores.guardado(e)?.hijos, e) { if (e.esCarpeta) value = Interiores.leer(e).hijos }
     val partes = listOfNotNull(
         if (e.esCarpeta) hijos?.let { pluralStringResource(R.plurals.elementos, it, it) } else tamanoTexto(contexto, e.tamano),
         if (e.esCarpeta && ocupa != null && ocupa > 0) tamanoTexto(contexto, ocupa) else null,
         carpeta,
-        if (vista == Vista.CUADRICULA) null else fechaTexto(contexto, e.fecha),
+        if (vista == Vista.CUADRICULA) null else remember(e.fecha) { fechaTexto(contexto, e.fecha) },
     ).joinToString(" · ")
     val fondo by animateColorAsState(if (elegida) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, label = "elegida")
-    val gesto = modifier.combinedClickable(onLongClick = alMantener, onClick = alTocar).semantics { selected = elegida }
+    val vibrar = LocalHapticFeedback.current
+    val gesto = modifier.combinedClickable(onLongClick = { vibrar.performHapticFeedback(HapticFeedbackType.LongPress); alMantener() }, onClick = alTocar)
+        .semantics { selected = elegida }
     if (vista == Vista.CUADRICULA) {
         Column(gesto, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box {
-                Imagen(e, Modifier.fillMaxWidth().aspectRatio(1f).padding(if (elegida) 8.dp else 0.dp), 24.dp)
-                if (elegida) Marca(Modifier.align(Alignment.TopStart))
+                val margen by animateDpAsState(if (elegida) 8.dp else 0.dp, label = "margen")
+                Imagen(e, Modifier.fillMaxWidth().aspectRatio(1f).padding(margen), if (clasico) 12.dp else 24.dp)
+                MarcaElegida(elegida)
             }
             Text(e.nombre, Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(partes, Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -442,14 +495,14 @@ fun FilaEntrada(
     }
     val compacta = vista == Vista.COMPACTA
     Row(
-        gesto.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(20.dp)).background(fondo)
-            .heightIn(min = if (compacta) 48.dp else 64.dp).padding(horizontal = 12.dp, vertical = if (compacta) 4.dp else 8.dp),
+        gesto.fillMaxWidth().padding(horizontal = if (clasico) 0.dp else 8.dp).clip(RoundedCornerShape(if (clasico) 0.dp else 20.dp)).background(fondo)
+            .heightIn(min = if (compacta) 48.dp else 64.dp).padding(horizontal = if (clasico) 20.dp else 12.dp, vertical = if (compacta) 4.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
             Imagen(e, Modifier.size(if (compacta) 32.dp else 46.dp), if (compacta) 10.dp else 14.dp)
-            if (elegida) Marca(Modifier.align(Alignment.TopStart))
+            MarcaElegida(elegida)
         }
         if (compacta) {
             Text(e.nombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

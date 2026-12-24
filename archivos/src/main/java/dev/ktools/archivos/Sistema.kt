@@ -200,6 +200,21 @@ fun lugarDeVideo(f: File): String? {
     }
 }
 
+/** Cuántas cosas tiene una carpeta y si es de las cifradas. Se recuerda para no leerla otra vez al pasar por la lista. */
+object Interiores {
+    class Interior(val hijos: Int?, val cifrada: Boolean)
+
+    // La fecha de una carpeta cambia cuando se le agrega o quita algo.
+    private val memoria = LruCache<String, Interior>(3000)
+    private fun clave(e: Entrada) = "${e.fecha}|${e.ruta}"
+
+    fun guardado(e: Entrada): Interior? = if (e.esCarpeta) memoria.get(clave(e)) else null
+
+    suspend fun leer(e: Entrada): Interior = guardado(e) ?: withContext(Dispatchers.IO) {
+        Interior(e.archivo.list()?.count { !it.startsWith(".") }, Boveda.es(e.archivo)).also { memoria.put(clave(e), it) }
+    }
+}
+
 object Miniaturas {
     private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(clave: String, b: Bitmap) = b.byteCount

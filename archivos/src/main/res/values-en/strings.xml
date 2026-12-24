@@ -162,10 +162,12 @@
     <string name="huella">SHA-256 hash</string>
     <string name="copiar_ruta">Copy path</string>
     <string name="ruta_copiada">Path copied</string>
+    <string name="estilo">Style</string>
+    <string name="letra">Typeface</string>
+    <string name="elige_estilo">Pick your style</string>
     <string name="tema">Theme</string>
     <string name="negro_puro">Pure black</string>
     <string name="negro_puro_texto">In dark mode, uses a black background. Saves battery on OLED screens.</string>
-    <string name="titulos_puntos">Dotted titles</string>
     <string name="dos_paneles">Two panes</string>
     <string name="dos_paneles_texto">On tablets and in landscape.</string>
     <string name="privacidad">Privacy</string>

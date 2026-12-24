@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
+        android:name=".GaleriaApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nombre_completo"
@@ -69,6 +70,12 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- Lee el texto de las fotos mientras el teléfono carga, si se activa. Solo Android puede iniciarlo. -->
+        <service
+            android:name=".LecturaService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

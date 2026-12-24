@@ -10,6 +10,8 @@ import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import java.io.File
 import java.io.InputStream
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 
 data class Medio(
@@ -32,6 +34,9 @@ data class Medio(
     val ruta: String?,
     val rutaVisible: String?,
 ) {
+    /** Día en que se tomó. Se calcula al leer la lista, en segundo plano, y no al dibujarla. */
+    val dia: Long = Instant.ofEpochMilli(fecha).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
     /**
      * El servicio de fotos de Android 10 se traba para todas las apps si abre un JPEG cortado,
      * así que ahí se lee el archivo directamente.

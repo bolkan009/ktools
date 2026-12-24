@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ktools.core.Apariencia
+import dev.ktools.core.Letra
 import dev.ktools.core.Modo
 import dev.ktools.core.Tema
 import dev.ktools.core.colores
@@ -63,6 +64,8 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alVerLicencia
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                Etiqueta(R.string.estilo)
+                ElegirEstilo(apariencia)
                 Etiqueta(R.string.tema)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -74,7 +77,8 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alVerLicencia
                 }
                 Opciones(Modo.entries.map { stringResource(it.nombre) }, apariencia.modo.ordinal) { apariencia.elegir(Modo.entries[it]) }
                 Interruptor(R.string.negro_puro, R.string.negro_puro_texto, apariencia.negroPuro, apariencia::usarNegroPuro)
-                Interruptor(R.string.titulos_puntos, null, apariencia.titulosDePuntos, apariencia::usarPuntos)
+                Etiqueta(R.string.letra)
+                Opciones(Letra.entries.map { stringResource(it.nombre) }, apariencia.letra.ordinal) { apariencia.elegir(Letra.entries[it]) }
                 Etiqueta(R.string.archivos)
                 Interruptor(R.string.mostrar_ocultos, R.string.mostrar_ocultos_texto, a.ocultos) { a.mostrarOcultos(it); vm.releer() }
                 Interruptor(R.string.dos_paneles, R.string.dos_paneles_texto, a.dosPaneles, a::usarDosPaneles)

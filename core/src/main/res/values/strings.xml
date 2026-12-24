@@ -7,7 +7,16 @@
     <string name="tema_lila">Lila</string>
     <string name="tema_cerezo">Cerezo</string>
     <string name="tema_telefono">Del teléfono</string>
+    <string name="tema_oceano">Océano</string>
+    <string name="tema_grafito">Grafito</string>
+    <string name="tema_contraste">Alto contraste</string>
     <string name="modo_automatico">Automático</string>
     <string name="modo_claro">Claro</string>
     <string name="modo_oscuro">Oscuro</string>
+    <string name="tema_clasico">Clásico</string>
+    <string name="letra_puntos">Puntos</string>
+    <string name="letra_sistema">Del sistema</string>
+    <string name="letra_roboto" translatable="false">Roboto</string>
+    <string name="estilo_original">Original</string>
+    <string name="estilo_clasico">Clásico</string>
 </resources>

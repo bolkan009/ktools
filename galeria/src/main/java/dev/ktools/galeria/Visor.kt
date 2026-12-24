@@ -8,6 +8,10 @@ import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,12 +61,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -73,14 +84,24 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun Visor(
     medios: List<Medio>, inicial: Long, enPapelera: Boolean, favoritos: Set<Long>, acciones: Acciones,
     externo: Boolean = false,
     presentacion: Boolean = false,
+    /** Sin botones que cambien o compartan la foto. */
+    soloVer: Boolean = false,
+    /** El teléfono lo tiene otra persona: ni datos ni salida sin permiso. */
+    prestado: Boolean = false,
+    /** Dónde está la foto en la lista: de ahí sale al abrir y ahí vuelve al cerrar. */
+    lugar: (Long) -> Rect? = { null },
+    alVer: (Medio) -> Unit = {},
     alCerrar: () -> Unit,
 ) {
     val paginas = rememberPagerState(
@@ -91,7 +112,10 @@ fun Visor(
     var pasando by remember { mutableStateOf(presentacion) }
     var menu by remember { mutableStateOf(false) }
     var codigo by remember { mutableStateOf(false) }
+    var texto by remember { mutableStateOf(false) }
     val actual = medios.getOrNull(paginas.currentPage) ?: return
+
+    LaunchedEffect(paginas.settledPage) { medios.getOrNull(paginas.settledPage)?.let(alVer) }
 
     // El visor siempre es negro: iconos claros en las barras del sistema mientras está abierto.
     val vista = LocalView.current
@@ -139,10 +163,25 @@ fun Visor(
     val entrada = remember { Animatable(0f) }
     val bajada = remember { Animatable(0f) }
     val limite = with(LocalDensity.current) { 110.dp.toPx() }
-    LaunchedEffect(Unit) { entrada.animateTo(1f, tween(220)) }
+    var origen by remember { mutableStateOf(lugar(inicial)) }
+    var cerrando by remember { mutableStateOf(false) }
+    var listo by remember { mutableStateOf(false) }
+    val quieta by remember { derivedStateOf { bajada.value == 0f } }
+    LaunchedEffect(Unit) {
+        entrada.animateTo(1f, tween(240))
+        listo = true
+    }
     fun cerrar() {
+        if (prestado) {
+            alcance.launch { bajada.animateTo(0f) }
+            alCerrar()
+            return
+        }
+        if (cerrando) return
+        cerrando = true
+        origen = lugar(actual.id)
         alcance.launch {
-            entrada.animateTo(0f, tween(150))
+            entrada.animateTo(0f, tween(if (origen == null) 150 else 220))
             alCerrar()
         }
     }
@@ -161,31 +200,59 @@ fun Visor(
         HorizontalPager(
             state = paginas,
             modifier = Modifier.fillMaxSize().graphicsLayer {
-                val tamano = (0.92f + 0.08f * entrada.value) * (1f - 0.35f * (bajada.value / size.height).coerceIn(0f, 1f))
-                alpha = entrada.value
-                scaleX = tamano
-                scaleY = tamano
-                translationY = bajada.value
+                val p = entrada.value
+                val encogida = 1f - 0.35f * (bajada.value / size.height).coerceIn(0f, 1f)
+                val celda = origen
+                val enCelda = celda?.let { tamanoEnCelda(it, actual, size) }
+                if (celda == null || enCelda == null) {
+                    alpha = p
+                    scaleX = (0.92f + 0.08f * p) * encogida
+                    translationX = 0f
+                    translationY = bajada.value
+                } else {
+                    alpha = 1f
+                    scaleX = entre(enCelda, encogida, p)
+                    translationX = entre(celda.center.x - size.width / 2, 0f, p)
+                    translationY = entre(celda.center.y - size.height / 2, bajada.value, p)
+                }
+                scaleY = scaleX
+            }.drawWithContent {
+                val p = entrada.value
+                val celda = origen
+                val enCelda = if (p < 1f) celda?.let { tamanoEnCelda(it, actual, size) } else null
+                if (celda == null || enCelda == null) {
+                    drawContent()
+                } else { // empieza cuadrada, como en la lista, y se abre hasta mostrar la foto entera
+                    val x = entre(celda.width / enCelda / 2, size.width / 2, p)
+                    val y = entre(celda.height / enCelda / 2, size.height / 2, p)
+                    clipRect(center.x - x, center.y - y, center.x + x, center.y + y) { this@drawWithContent.drawContent() }
+                }
             },
             pageSpacing = 16.dp,
+            // La anterior y la siguiente ya están listas, pero sin estorbar mientras se abre esta.
+            beyondViewportPageCount = if (listo) 1 else 0,
             key = { medios.getOrNull(it)?.id ?: -it.toLong() },
         ) { pagina ->
             val medio = medios.getOrNull(pagina) ?: return@HorizontalPager
             val visible = paginas.settledPage == pagina
-            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible) {
+            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible, conBotones && !prestado) {
                 barras = !barras
                 pasando = false
             }
         }
-        AnimatedVisibility(conBotones && bajada.value == 0f, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+        AnimatedVisibility(conBotones && quieta && !cerrando, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).statusBarsPadding().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White) { cerrar() }
+                if (prestado) {
+                    TextButton(onClick = { cerrar() }) { Text(stringResource(R.string.prestar_terminar), color = Color.White) }
+                } else BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, R.string.atras, Color.White) { cerrar() }
                 Spacer(Modifier.weight(1f))
-                BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
-                if (enPapelera) {
+                if (!prestado) BotonIcono(Icons.Filled.Info, R.string.que_revela, Color.White) { detalles = true }
+                if (prestado || soloVer) {
+                    Unit
+                } else if (enPapelera) {
                     TextButton(onClick = { acciones.restaurar(listOf(actual)) }) {
                         Text(stringResource(R.string.restaurar), color = Color.White)
                     }
@@ -211,29 +278,49 @@ fun Visor(
                             if (!actual.esVideo) {
                                 opcion(R.string.editar) { acciones.editar(actual) }
                                 opcion(R.string.usar_como) { acciones.usarComo(actual) }
+                                opcion(R.string.leer_texto) { texto = true }
                                 opcion(R.string.leer_codigo) { codigo = true }
                             }
                             opcion(R.string.etiquetas) { acciones.etiquetar(listOf(actual)) }
                             opcion(R.string.mover) { acciones.mover(listOf(actual)) }
                             opcion(R.string.boveda_meter) { acciones.boveda(listOf(actual)) }
+                            opcion(R.string.prestar) { acciones.prestar(listOf(actual)) }
                         }
                     }
                 }
             }
         }
     }
+    if (texto) DialogoTexto(actual) { texto = false }
     if (codigo) DialogoCodigo(actual) { codigo = false }
     if (detalles) Detalles(actual) { detalles = false }
 }
 
+private fun entre(a: Float, b: Float, avance: Float) = a + (b - a) * avance
+
+/** Cuánto hay que encoger el visor para que la foto llene su celda, o null si aún no se sabe su forma. */
+private fun tamanoEnCelda(celda: Rect, medio: Medio, pantalla: Size): Float? {
+    val mapa = Imagenes.enPantallaEnMemoria(medio) ?: Imagenes.miniaturaEnMemoria(medio) ?: return null
+    if (pantalla.minDimension <= 0f) return null
+    val proporcion = mapa.width.toFloat() / mapa.height
+    val ancho = minOf(pantalla.width, pantalla.height * proporcion)
+    return maxOf(celda.width / ancho, celda.height * proporcion / ancho)
+}
+
 @Composable
-private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
+private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar: () -> Unit) {
     val contexto = LocalContext.current
-    var mapa by remember(medio.uri) { mutableStateOf<Bitmap?>(Imagenes.miniaturaEnMemoria(medio)) }
+    var mapa by remember(medio.uri) { mutableStateOf(Imagenes.enPantallaEnMemoria(medio) ?: Imagenes.miniaturaEnMemoria(medio)) }
     var fallo by remember(medio.uri) { mutableStateOf(false) }
     LaunchedEffect(medio.uri) {
-        val completa = Imagenes.completa(contexto, medio)
-        if (completa != null) mapa = completa else fallo = true
+        val buena = Imagenes.paraPantalla(contexto, medio)
+        if (buena != null) mapa = buena else fallo = true
+    }
+    var video by remember(medio.uri) { mutableStateOf<Movimiento.Video?>(null) }
+    var moviendo by remember(medio.uri) { mutableStateOf(false) }
+    LaunchedEffect(medio.uri, visible) {
+        if (!visible) moviendo = false
+        else if (video == null) video = withContext(Dispatchers.IO) { Movimiento.buscar(contexto, medio) }
     }
 
     var animada by remember(medio.uri) { mutableStateOf<Drawable?>(null) }
@@ -248,16 +335,45 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             mover = Offset.Zero
         }
     }
+    // La versión con todo el detalle solo se carga al ampliar, y se suelta al pasar a otra foto.
+    var detallada by remember(medio.uri) { mutableStateOf<Bitmap?>(null) }
+    val ampliada by remember(medio.uri) { derivedStateOf { escala > 1.4f } }
+    LaunchedEffect(medio.uri, ampliada, visible) {
+        if (!visible) detallada = null
+        else if (ampliada && detallada == null) detallada = Imagenes.completa(contexto, medio)
+    }
+
+    fun dentro(punto: Offset, zoom: Float, area: IntSize): Offset {
+        val limiteX = area.width * (zoom - 1f) / 2f
+        val limiteY = area.height * (zoom - 1f) / 2f
+        return Offset(punto.x.coerceIn(-limiteX, limiteX), punto.y.coerceIn(-limiteY, limiteY))
+    }
 
     // Amplía alrededor de los dedos sin dejar que la foto se salga de la pantalla.
     fun transformar(zoom: Float, desplazo: Offset, centro: Offset, area: IntSize) {
         val nueva = (escala * zoom).coerceIn(1f, 8f)
         val foco = centro - Offset(area.width / 2f, area.height / 2f)
         val movido = foco - (foco - mover) * (nueva / escala) + desplazo
-        val limiteX = area.width * (nueva - 1f) / 2f
-        val limiteY = area.height * (nueva - 1f) / 2f
         escala = nueva
-        mover = Offset(movido.x.coerceIn(-limiteX, limiteX), movido.y.coerceIn(-limiteY, limiteY))
+        mover = dentro(movido, nueva, area)
+    }
+
+    val alcance = rememberCoroutineScope()
+    val animacion = remember(medio.uri) { arrayOfNulls<Job>(1) } // un toque la detiene
+    fun ampliarSuave(meta: Float, centro: Offset, area: IntSize) {
+        animacion[0]?.cancel()
+        animacion[0] = alcance.launch {
+            Animatable(escala).animateTo(meta, tween(240)) { transformar(value / escala, Offset.Zero, centro, area) }
+        }
+    }
+    fun soltarConImpulso(velocidad: Offset, area: IntSize) {
+        animacion[0]?.cancel()
+        animacion[0] = alcance.launch {
+            AnimationState(Offset.VectorConverter, mover, velocidad).animateDecay(exponentialDecay(frictionMultiplier = 1.6f)) {
+                mover = dentro(value, escala, area)
+                if (mover != value && mover.x != value.x && mover.y != value.y) cancelAnimation() // topó en una esquina
+            }
+        }
     }
 
     Box(
@@ -266,16 +382,22 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
                 detectTapGestures(
                     onTap = { alTocar() },
                     onDoubleTap = { punto ->
-                        transformar(if (escala > 1f) 0f else 3f, Offset.Zero, punto, size)
+                        ampliarSuave(if (escala > 1f) 1f else 3f, punto, size)
                     },
                 )
             }
             .pointerInput(medio.uri) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val toque = awaitFirstDown(requireUnconsumed = false)
+                    animacion[0]?.cancel()
+                    val velocimetro = VelocityTracker()
+                    var unDedo = true
+                    velocimetro.addPointerInputChange(toque)
                     do {
                         val evento = awaitPointerEvent()
                         val dedos = evento.changes.count { it.pressed }
+                        if (dedos > 1) unDedo = false
+                        evento.changes.firstOrNull { it.id == toque.id }?.let(velocimetro::addPointerInputChange)
                         // Con un dedo y sin zoom, el gesto queda libre para pasar de foto.
                         if (dedos > 1 || (dedos == 1 && escala > 1f)) {
                             val centro = evento.calculateCentroid(useCurrent = false)
@@ -285,6 +407,11 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
                             evento.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (evento.changes.any { it.pressed })
+                    if (unDedo && escala > 1f) {
+                        val v = velocimetro.calculateVelocity()
+                        val velocidad = Offset(v.x, v.y)
+                        if (velocidad.getDistance() > 200.dp.toPx()) soltarConImpulso(velocidad, size)
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
@@ -296,7 +423,7 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             translationY = mover.y
         }
         val movil = animada
-        val fija = mapa
+        val fija = detallada ?: mapa
         if (movil != null) {
             AndroidView({ ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }, zoom) { it.setImageDrawable(movil) }
         } else if (fija != null) {
@@ -306,6 +433,21 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, alTocar: () -> Unit) {
             )
         }
         if (fallo) Text(stringResource(R.string.error_abrir), color = Color.White)
+        video?.let { v ->
+            if (moviendo) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    Reproductor(medio.uri, { Movimiento.preparar(contexto, medio, v, it) }) {
+                        moviendo = false
+                        video = null
+                    }
+                }
+            }
+            if (botones || moviendo) TextButton(
+                onClick = { moviendo = !moviendo },
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 68.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+            ) { Text(stringResource(if (moviendo) R.string.ver_foto else R.string.ver_movimiento), color = Color.White) }
+        }
     }
 }
 
@@ -323,7 +465,7 @@ private fun PaginaVideo(medio: Medio, visible: Boolean) {
                 reproducir = false
             }
         } else {
-            Miniatura(medio, Modifier.fillMaxSize(), ContentScale.Fit)
+            Miniatura(medio, Modifier.fillMaxSize(), ContentScale.Fit, fondo = Color.Transparent)
             if (fallo) {
                 Text(stringResource(R.string.error_abrir), color = Color.White)
             } else {

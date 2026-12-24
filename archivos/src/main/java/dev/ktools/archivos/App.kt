@@ -9,14 +9,14 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +29,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -60,8 +70,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.ktools.core.Apariencia
 import dev.ktools.core.TituloPuntos
-import kotlinx.coroutines.delay
 import java.io.File
+import kotlinx.coroutines.delay
 
 /** Lo que se abre encima de las listas. */
 sealed interface Hoja {
@@ -109,7 +119,7 @@ fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
         when {
             vm.bloqueada -> PantallaBloqueo(vm)
             acceso -> Explorador(vm, apariencia)
-            else -> PantallaPermiso {
+            else -> PantallaPermiso(apariencia) {
                 if (Build.VERSION.SDK_INT >= 30 || intentos >= 2) aAjustesDelSistema()
                 else pedir.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
             }
@@ -117,18 +127,25 @@ fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
     }
 }
 
+/** Lo primero que se ve al instalar. El estilo cambia al momento, así que la propia pantalla sirve de muestra. */
 @Composable
-private fun PantallaPermiso(alPedir: () -> Unit) = Column(
-    Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
-    verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-) {
-    TituloPuntos(stringResource(R.string.marca), tamano = 40.sp)
-    Text(stringResource(R.string.permiso_titulo), style = MaterialTheme.typography.titleLarge)
-    Text(
-        stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.permiso_texto else R.string.permiso_texto_viejo),
-        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Button(onClick = alPedir) { Text(stringResource(R.string.permitir)) }
+private fun PantallaPermiso(apariencia: Apariencia, alPedir: () -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+    ) {
+        TituloPuntos(stringResource(R.string.marca), Modifier.padding(horizontal = 24.dp), 40.sp)
+        Text(stringResource(R.string.permiso_titulo), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.permiso_texto else R.string.permiso_texto_viejo),
+            Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Etiqueta(R.string.elige_estilo)
+        ElegirEstilo(apariencia)
+    }
+    Button(onClick = alPedir, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 52.dp)) {
+        Text(stringResource(R.string.permitir), style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 @Composable
@@ -165,7 +182,10 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
 
     BackHandler(enabled = vm.puedeVolver) { vm.atras() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Box(Modifier.weight(1f)) {
+        val donde = lugar(vm)
+        val antes = remember { intArrayOf(donde.second) }
+        val lado = remember(donde) { donde.second.compareTo(antes[0]).also { antes[0] = donde.second } }
+        Box(Modifier.weight(1f).aparecer(donde, lado)) {
             val s = vm.sitio
             when {
                 s is SitioCifrado -> PantallaCifrada(vm, s) { hoja = it }
@@ -184,34 +204,36 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         BarraComparar(vm)
         val p = vm.panel
         val sitio = vm.sitio
-        if (sitio != null && sitio.seleccion.isNotEmpty()) {
-            BarraSitio(vm, sitio) { hoja = it }
-        } else if (sitio == null && vm.seccion == CARPETAS && p.seleccion.isNotEmpty()) {
-            BarraInferior {
-                AccionBarra(R.string.copiar) { vm.tomar(mover = false) }
-                AccionBarra(R.string.mover) { vm.tomar(mover = true) }
-                AccionBarra(R.string.renombrar) { hoja = Hoja.Renombrar(p.elegidas) }
-                AccionBarra(R.string.comprimir) { hoja = Hoja.Comprimir(p.elegidas) }
-            }
-        } else {
-            BarraInferior {
-                Pestana(R.string.inicio, vm.seccion == INICIO, Modifier.weight(1f)) { vm.irASeccion(INICIO) }
-                Pestana(R.string.archivos, vm.seccion == CARPETAS, Modifier.weight(1f)) { vm.irASeccion(CARPETAS) }
-                Pestana(R.string.papelera, vm.seccion == PAPELERA, Modifier.weight(1f)) { vm.irASeccion(PAPELERA) }
-                Pestana(R.string.espacio, vm.seccion == ESPACIO, Modifier.weight(1f)) { vm.irASeccion(ESPACIO) }
+        val eligiendo = if (sitio != null) sitio.seleccion.isNotEmpty() else vm.seccion == CARPETAS && p.seleccion.isNotEmpty()
+        AnimatedContent(
+            if (eligiendo) sitio ?: CARPETAS else null, label = "barra",
+            transitionSpec = {
+                (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 3 }) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false)
+            },
+        ) { cual ->
+            when (cual) {
+                is Sitio -> BarraSitio(vm, cual) { hoja = it }
+                null -> BarraInferior {
+                    Pestana(R.string.inicio, Icons.Outlined.Home, vm.seccion == INICIO) { vm.irASeccion(INICIO) }
+                    Pestana(R.string.archivos, Icons.Outlined.Folder, vm.seccion == CARPETAS) { vm.irASeccion(CARPETAS) }
+                    Pestana(R.string.papelera, Icons.Outlined.Delete, vm.seccion == PAPELERA) { vm.irASeccion(PAPELERA) }
+                    Pestana(R.string.espacio, Icons.Outlined.DataUsage, vm.seccion == ESPACIO) { vm.irASeccion(ESPACIO) }
+                }
+                else -> BarraInferior {
+                    // Mientras la barra se va, ya no hay nada elegido.
+                    fun con(accion: () -> Unit) { if (vm.panel.seleccion.isNotEmpty()) accion() }
+                    AccionBarra(R.string.copiar, Icons.Outlined.ContentCopy) { con { vm.tomar(mover = false) } }
+                    AccionBarra(R.string.mover, Icons.AutoMirrored.Outlined.DriveFileMove) { con { vm.tomar(mover = true) } }
+                    AccionBarra(R.string.renombrar, Icons.Outlined.Edit) { con { hoja = Hoja.Renombrar(vm.panel.elegidas) } }
+                    AccionBarra(R.string.comprimir, Icons.Outlined.FolderZip) { con { hoja = Hoja.Comprimir(vm.panel.elegidas) } }
+                }
             }
         }
     }
 
-    AnimatedVisibility(
-        ajustes,
-        enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
-        exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
-    ) { PantallaAjustes(vm, apariencia, { hoja = Hoja.Licencias }) { ajustes = false } }
-    zip?.let { f ->
-        PantallaZip(vm, f, { zip = null }, { hoja = Hoja.AbrirComo(it) })
-    }
-    texto?.let { f -> PantallaTexto(f, { hoja = Hoja.AbrirComo(f) }) { cambio -> texto = null; if (cambio) vm.refrescar(cambio = true) } }
+    Encima(Unit.takeIf { ajustes }) { PantallaAjustes(vm, apariencia, { hoja = Hoja.Licencias }) { ajustes = false } }
+    Encima(zip) { f -> PantallaZip(vm, f, { zip = null }, { hoja = Hoja.AbrirComo(it) }) }
+    Encima(texto) { f -> PantallaTexto(f, { hoja = Hoja.AbrirComo(f) }) { cambio -> texto = null; if (cambio) vm.refrescar(cambio = true) } }
     hoja?.let { Hojas(vm, it) { hoja = null } }
     vm.paraEnviar?.let { l ->
         LaunchedEffect(l) {
@@ -226,6 +248,24 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
         }
     }
     vm.conflicto?.let { DialogoConflicto(it, { vm.conflicto = null }, vm::pegar) }
+}
+
+/** Qué pantalla se ve y a qué profundidad, para que avanzar y volver se muevan en sentidos contrarios. */
+private fun lugar(vm: ArchivosViewModel): Pair<Any, Int> {
+    val s = vm.sitio
+    val p = vm.panel
+    return when {
+        s is SitioCifrado -> listOf("cifrada", s.carpeta, s.prefijo) to 100 + s.prefijo.count { it == '/' }
+        s is SitioAjeno -> listOf("ajena", s.actual.arbol, s.actual.id) to 100 + s.pila.size
+        vm.comparacion != null -> "comparar" to 90
+        vm.mapa != null -> "mapa" to 90
+        vm.seccion == CARPETAS -> when (val o = p.origen) {
+            is Origen.Carpeta -> o.ruta to 1 + o.ruta.count { it == '/' }
+            is Origen.Busqueda -> "busqueda" to 80 // escribir no cambia de sitio
+            else -> o to 70
+        }
+        else -> vm.seccion to if (vm.seccion < CARPETAS) 0 else 60 + vm.seccion
+    }
 }
 
 /** Cabecera común: título de puntos y acciones a la derecha. */
@@ -247,20 +287,25 @@ fun BotonesInicio(vm: ArchivosViewModel, alAjustes: () -> Unit) {
 
 @Composable
 private fun Tarjeta(contenido: @Composable () -> Unit) = Box(
-    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp).clip(RoundedCornerShape(26.dp))
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp).clip(RoundedCornerShape(if (clasico) 16.dp else 26.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant),
 ) { contenido() }
 
 @Composable
 private fun BarraTarea() {
-    val t = Tareas.actual ?: return
-    var tarda by remember(t) { mutableStateOf(false) }
-    LaunchedEffect(t) {
+    val actual = Tareas.actual
+    var tarda by remember(actual) { mutableStateOf(false) }
+    LaunchedEffect(actual) {
         delay(350) // lo corto ni se nota
         tarda = true
     }
-    if (!tarda) return
+    Asoma(actual?.takeIf { tarda }) { TarjetaTarea(it) }
+}
+
+@Composable
+private fun TarjetaTarea(t: Tareas.Tarea) {
     val contexto = LocalContext.current
+    val avance by animateFloatAsState(t.fraccion.coerceAtLeast(0f), tween(300), label = "avance")
     Tarjeta {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,7 +313,7 @@ private fun BarraTarea() {
                 Text(stringResource(t.titulo) + parte, style = MaterialTheme.typography.labelLarge)
                 if (t.fraccion >= 0) {
                     LinearProgressIndicator(
-                        progress = { t.fraccion }, modifier = Modifier.fillMaxWidth(),
+                        progress = { avance }, modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.outlineVariant,
                     )
                 } else {
@@ -290,15 +335,12 @@ private fun BarraTarea() {
 @Composable
 private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Motivo>>) -> Unit) {
     val a = vm.aviso
-    var ultimo by remember { mutableStateOf<Aviso?>(null) }
     LaunchedEffect(a) {
         if (a == null) return@LaunchedEffect
-        ultimo = a
         delay(if (a.deshacer.isNotEmpty() || a.fallos.isNotEmpty()) 8000 else 4000)
         if (vm.aviso === a) vm.aviso = null
     }
-    AnimatedVisibility(a != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        val x = a ?: ultimo ?: return@AnimatedVisibility
+    Asoma(a) { x ->
         Tarjeta {
             Row(
                 Modifier.clickable { vm.aviso = null }.heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp),
@@ -324,9 +366,7 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
 }
 
 @Composable
-private fun BarraComparar(vm: ArchivosViewModel) {
-    val f = vm.comparando ?: return
-    if (Tareas.actual != null) return
+private fun BarraComparar(vm: ArchivosViewModel) = Asoma(vm.comparando.takeIf { Tareas.actual == null }) { f ->
     Tarjeta {
         Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -343,9 +383,9 @@ private fun BarraComparar(vm: ArchivosViewModel) {
 }
 
 @Composable
-private fun BarraPegar(vm: ArchivosViewModel) {
-    val p = vm.portapapeles ?: return
-    if (Tareas.actual != null || (vm.sitio as? SitioCifrado)?.let { it.boveda == null } == true) return
+private fun BarraPegar(vm: ArchivosViewModel) = Asoma(
+    vm.portapapeles.takeIf { Tareas.actual == null && (vm.sitio as? SitioCifrado)?.let { it.boveda == null } != true },
+) { p ->
     Tarjeta {
         Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

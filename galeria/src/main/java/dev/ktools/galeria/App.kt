@@ -1,6 +1,7 @@
 package dev.ktools.galeria
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
@@ -60,7 +61,9 @@ import kotlinx.coroutines.withContext
 
 const val PRIVACIDAD = 3
 
-/** Android no acepta más de 2000 archivos por petición, y menos es más fácil de revisar. */
+private const val MAXIMO_DE_ANDROID = 2000
+
+/** Por petición; menos es más fácil de revisar. */
 private const val MAXIMO_POR_VEZ = 500
 
 /** Lo que las pantallas pueden hacer con las fotos. */
@@ -76,6 +79,7 @@ class Acciones(
     val etiquetar: (List<Medio>) -> Unit = {},
     val mover: (List<Medio>) -> Unit = {},
     val boveda: (List<Medio>) -> Unit = {},
+    val prestar: (List<Medio>) -> Unit = {},
 )
 
 @Composable
@@ -96,7 +100,7 @@ fun App(vm: GaleriaViewModel, boveda: BovedaViewModel, apariencia: Apariencia, a
     fun revisar() {
         acceso = Permisos.hayAcceso(contexto)
         parcial = Permisos.esParcial(contexto)
-        if (acceso) vm.recargar()
+        if (acceso) vm.recargar(soloSiCambio = true)
     }
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         intentos++
@@ -109,8 +113,17 @@ fun App(vm: GaleriaViewModel, boveda: BovedaViewModel, apariencia: Apariencia, a
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        val prestadas = vm.prestadas
+        val prestado = prestadas != null || vm.bloqueada
+        LaunchedEffect(prestado) {
+            if (prestado) return@LaunchedEffect
+            val sistema = contexto.getSystemService(ActivityManager::class.java)
+            if (sistema.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) runCatching { (contexto as? Activity)?.stopLockTask() }
+        }
         if (vm.bloqueada) {
             PantallaBloqueo(vm)
+        } else if (prestadas != null) {
+            PantallaPrestar(vm, prestadas)
         } else if (acceso) {
             Galeria(vm, boveda, apariencia, alEntregar, parcial) { pedir.launch(Permisos.aPedir()) }
         } else {
@@ -175,6 +188,11 @@ private fun Galeria(
     var paraBoveda by remember { mutableStateOf<List<Medio>>(emptyList()) }
     var presentacion by remember { mutableStateOf(false) }
     var albumMantenido by remember { mutableStateOf<Album?>(null) }
+    var limpiando by rememberSaveable { mutableStateOf(false) }
+    var soloFavoritos by rememberSaveable { mutableStateOf(false) }
+    var ultimaVista by remember { mutableStateOf<Long?>(null) }
+    val lugares = remember { Lugares() }
+    var confirmarPrestamo by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarBorrado by remember { mutableStateOf<List<Medio>?>(null) }
     var confirmarLimpieza by remember { mutableStateOf<List<Medio>?>(null) }
     var porLimpiar by remember { mutableStateOf<List<Medio>>(emptyList()) }
@@ -277,7 +295,7 @@ private fun Galeria(
     fun pedirAlSistema(medios: List<Medio>, papelera: Boolean?) {
         if (!hayPapelera || medios.isEmpty()) return
         val cr = contexto.contentResolver
-        val uris = medios.map { it.uri }
+        val uris = medios.take(MAXIMO_DE_ANDROID).map { it.uri }
         try {
             val peticion = if (papelera == null) MediaStore.createDeleteRequest(cr, uris)
             else MediaStore.createTrashRequest(cr, uris, papelera)
@@ -320,30 +338,33 @@ private fun Galeria(
                 paraBoveda = it
                 enBoveda = true
             },
+            prestar = { if (hayBloqueoDePantalla(contexto)) confirmarPrestamo = it else avisar(R.string.bloqueo_sin_pin) },
         )
     }
 
     val enPapelera = seccion == 2
     val palabraFoto = stringResource(R.string.foto)
     val palabraVideo = stringResource(R.string.video)
-    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta) {
+    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta, vm.lectura.leyendo) {
         val texto = consulta
         if (texto.isNullOrBlank()) {
             value = emptyList()
         } else {
             delay(120) // espera a que se deje de escribir
-            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas) }
+            val enTexto = vm.fotosConTexto(texto)
+            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas, enTexto) }
         }
     }
     val existentes = remember(vm.todos) { vm.todos.mapTo(HashSet()) { it.id } }
-    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, vm.duplicados, vm.orden, consulta, encontrados) {
+    val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, vm.duplicados, vm.orden, consulta, encontrados, soloFavoritos) {
         val lista = when {
             consulta != null -> encontrados
             enPapelera -> vm.papelera
             seccion == PRIVACIDAD -> vm.conUbicacion
             albumAbierto == DUPLICADOS -> vm.duplicados.orEmpty().filter { it.id in existentes }
             albumAbierto == FAVORITOS -> vm.medios.filter { it.id in vm.favoritos }
-            albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto }
+            albumAbierto != null -> vm.medios.filter { it.albumId == albumAbierto && (!soloFavoritos || it.id in vm.favoritos) }
+            seccion == 0 && soloFavoritos -> vm.medios.filter { it.id in vm.favoritos }
             else -> vm.medios
         }
         ordenar(lista, vm.orden)
@@ -353,7 +374,7 @@ private fun Galeria(
     // Si se borra lo último del álbum abierto, se vuelve a la lista.
     LaunchedEffect(visibles, vm.cargando) {
         if (!vm.cargando && visibles.isEmpty()) {
-            if (albumAbierto != DUPLICADOS) albumAbierto = null
+            if (albumAbierto != DUPLICADOS && !soloFavoritos) albumAbierto = null
             visorAbierto = null
         }
     }
@@ -375,6 +396,14 @@ private fun Galeria(
             alAbrirBoveda = { enBoveda = true },
             alMantenerAlbum = { albumMantenido = it },
             eligiendo = alEntregar != null,
+            alLimpiezaRapida = {
+                vm.abrirLimpieza()
+                limpiando = true
+            },
+            soloFavoritos = soloFavoritos,
+            alFiltrarFavoritos = { soloFavoritos = it },
+            ultimaVista = ultimaVista,
+            lugares = lugares,
             albumAbierto = albumAbierto,
             alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
             visibles = visibles,
@@ -395,7 +424,7 @@ private fun Galeria(
 
         val abierto = visorAbierto
         if (abierto != null && visibles.isNotEmpty()) {
-            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones, presentacion = presentacion) {
+            Visor(visibles, abierto, enPapelera, vm.favoritos, acciones, presentacion = presentacion, lugar = lugares::de, alVer = { ultimaVista = it.id }) {
                 visorAbierto = null
                 presentacion = false
             }
@@ -407,6 +436,7 @@ private fun Galeria(
         enter = fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 6 },
         exit = fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { it / 6 },
     ) { PantallaAjustes(vm, apariencia) { ajustes = false } }
+    if (limpiando) PantallaLimpieza(vm, acciones.borrar) { limpiando = false }
     editando?.let { m ->
         PantallaEditor(m, { editando = null }) { bien ->
             editando = null
@@ -445,6 +475,9 @@ private fun Galeria(
         }
     }
     envio?.let { PreparandoEnvio(avanceEnvio) { it.cancel() } }
+    confirmarPrestamo?.let { medios ->
+        Dialogo(R.string.prestar, R.string.prestar_texto, R.string.empezar, { confirmarPrestamo = null }) { vm.prestar(medios) }
+    }
     confirmarBorrado?.let { medios ->
         Dialogo(R.string.borrar_siempre, R.string.borrar_aviso, R.string.borrar, { confirmarBorrado = null }) {
             borrarSinPapelera(medios)

@@ -14,9 +14,13 @@ object Busqueda {
     fun normalizar(texto: String): String =
         Normalizer.normalize(texto, Normalizer.Form.NFD).replace(MARCAS, "").lowercase(Locale.ROOT)
 
-    /** Todas las palabras de la consulta deben aparecer, en cualquier orden. */
-    fun filtrar(medios: List<Medio>, consulta: String, foto: String, video: String, etiquetas: Map<Long, Set<String>>): List<Medio> {
-        val palabras = normalizar(consulta).split(' ').filter { it.isNotBlank() }
+    fun palabras(consulta: String) = normalizar(consulta).split(' ').filter { it.isNotBlank() }
+
+    /** Todas las palabras de la consulta deben aparecer, en cualquier orden. [enTexto]: qué fotos llevan escrita cada una. */
+    fun filtrar(
+        medios: List<Medio>, consulta: String, foto: String, video: String, etiquetas: Map<Long, Set<String>>, enTexto: Map<String, Set<Long>> = emptyMap(),
+    ): List<Medio> {
+        val palabras = palabras(consulta)
         if (palabras.isEmpty()) return emptyList()
         val zona = ZoneId.systemDefault()
         val formato = DateTimeFormatter.ofPattern("d MMMM yyyy")
@@ -25,7 +29,7 @@ object Busqueda {
             val dia = Instant.ofEpochMilli(m.fecha).atZone(zona).toLocalDate()
             val fecha = dias.getOrPut(dia) { normalizar(dia.format(formato)) }
             val texto = normalizar("${m.nombre} ${m.album} ${if (m.esVideo) video else foto} ${etiquetas[m.id]?.joinToString(" ").orEmpty()}") + " " + fecha
-            palabras.all { it in texto }
+            palabras.all { it in texto || m.id in enTexto[it].orEmpty() }
         }
     }
 }

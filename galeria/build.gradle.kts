@@ -17,8 +17,8 @@ android {
         applicationId = "app.alkoba.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "0.11.0"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
@@ -39,10 +39,20 @@ android {
             signingConfig = signingConfigs.findByName("propia")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "reglas.pro")
         }
     }
     buildFeatures { compose = true }
+    // El motor de búsqueda es código nativo: un APK por tipo de procesador pesa un tercio. x86_64 es para los emuladores.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+    packaging { jniLibs.useLegacyPackaging = true } // comprimido: la descarga pesa menos
     // No incrusta en el APK la lista de dependencias cifrada para Google.
     dependenciesInfo {
         includeInApk = false
@@ -61,7 +71,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Aplica al instalar la lista de código que conviene tener ya compilado (baseline-prof.txt).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Lee códigos QR y de barras. Es Java puro y no pide permisos.
     implementation("com.google.zxing:core:3.5.3")
+    // Ejecuta los modelos de búsqueda. No subir de versión sin revisar: las más nuevas añaden permiso de internet y telemetría.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.22.0")
     testImplementation("junit:junit:4.13.2")
 }

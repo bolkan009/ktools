@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,18 +36,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ktools.core.Apariencia
+import dev.ktools.core.Estilo
+import dev.ktools.core.Letra
 import dev.ktools.core.Modo
 import dev.ktools.core.Tema
 import dev.ktools.core.TituloPuntos
@@ -77,6 +80,13 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
             avisar(if (bien) R.string.respaldo_restaurado else R.string.respaldo_error)
         }
     }
+    var informe by remember { mutableStateOf<String?>(null) }
+    informe?.let {
+        DialogoFallos(it, { informe = null }) {
+            Fallos.borrar(contexto)
+            informe = null
+        }
+    }
     BackHandler(onBack = alCerrar)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -91,6 +101,10 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                Etiqueta(R.string.estilo)
+                Opciones(Estilo.entries.map { stringResource(it.nombre) }, apariencia.estilo.ordinal) {
+                    apariencia.elegir(Estilo.entries[it])
+                }
                 Etiqueta(R.string.tema)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -104,7 +118,10 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     apariencia.elegir(Modo.entries[it])
                 }
                 Interruptor(R.string.negro_puro, R.string.negro_puro_texto, apariencia.negroPuro, apariencia::usarNegroPuro)
-                Interruptor(R.string.titulos_puntos, null, apariencia.titulosDePuntos, apariencia::usarPuntos)
+                Etiqueta(R.string.letra)
+                Opciones(Letra.entries.map { stringResource(it.nombre) }, apariencia.letra.ordinal) {
+                    apariencia.elegir(Letra.entries[it])
+                }
                 Etiqueta(R.string.por_fila)
                 Opciones(COLUMNAS.map { it.toString() }, vm.columnas - COLUMNAS.first) { vm.cambiarColumnas(COLUMNAS.first + it) }
                 Etiqueta(R.string.privacidad)
@@ -115,6 +132,9 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 if (vm.ocultos.isNotEmpty()) {
                     Interruptor(R.string.mostrar_ocultos, null, vm.mostrarOcultos) { vm.mostrarOcultos = it }
                 }
+                Etiqueta(R.string.busqueda)
+                if (vm.leerTexto) Interruptor(R.string.texto_titulo, R.string.texto_apagar, true) { vm.activarTexto(false) }
+                TarjetaTexto(vm, Modifier.padding(horizontal = 20.dp))
                 Etiqueta(R.string.respaldo)
                 Text(
                     stringResource(R.string.respaldo_texto), Modifier.padding(horizontal = 20.dp),
@@ -124,6 +144,18 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     TextButton(onClick = { guardar.launch("alkoba-ajustes.json") }) { Text(stringResource(R.string.guardar)) }
                     TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream")) }) { Text(stringResource(R.string.restaurar)) }
                 }
+                Etiqueta(R.string.fallos)
+                Text(
+                    stringResource(R.string.fallos_texto), Modifier.padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = {
+                        informe = Fallos.informe(contexto)
+                        if (informe == null) avisar(R.string.fallos_ninguno)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) { Text(stringResource(R.string.fallos_ver)) }
                 Text(
                     stringResource(R.string.acerca), Modifier.padding(horizontal = 20.dp),
                     style = MaterialTheme.typography.bodySmall,
@@ -135,7 +167,7 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
 }
 
 @Composable
-private fun Etiqueta(texto: Int) {
+internal fun Etiqueta(texto: Int) {
     Text(
         stringResource(texto), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
         style = MaterialTheme.typography.titleMedium,
@@ -185,7 +217,7 @@ private fun TarjetaTema(tema: Tema, oscura: Boolean, negroPuro: Boolean, elegida
 }
 
 @Composable
-private fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Unit) {
+internal fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Unit) {
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
@@ -210,14 +242,14 @@ private fun Opciones(textos: List<String>, elegida: Int, alElegir: (Int) -> Unit
 
 @Composable
 private fun Interruptor(titulo: Int, texto: Int?, valor: Boolean, alCambiar: (Boolean) -> Unit) {
-    val nombre = stringResource(titulo)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        // Toda la fila sirve para cambiarlo, no solo el interruptor.
+        Modifier.fillMaxWidth().toggleable(valor, role = Role.Switch, onValueChange = alCambiar).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(nombre, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(titulo), style = MaterialTheme.typography.bodyLarge)
             if (texto != null) {
                 Text(
                     stringResource(texto),
@@ -226,6 +258,6 @@ private fun Interruptor(titulo: Int, texto: Int?, valor: Boolean, alCambiar: (Bo
                 )
             }
         }
-        Switch(valor, alCambiar, Modifier.semantics { contentDescription = nombre })
+        Switch(valor, null)
     }
 }

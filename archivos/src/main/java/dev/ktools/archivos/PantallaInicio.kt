@@ -81,7 +81,7 @@ fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alPedir: (Hoja)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             fila.forEach { t ->
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                                    Modifier.weight(1f).clip(RoundedCornerShape(if (clasico) 16.dp else 24.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable { vm.abrir(Origen.DeTipo(t)) }.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
@@ -144,7 +144,7 @@ fun TarjetaMemoria(v: Volumen, alTocar: (() -> Unit)?) {
     val ocupado = v.total - v.libre
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(if (clasico) 16.dp else 28.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                 .then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

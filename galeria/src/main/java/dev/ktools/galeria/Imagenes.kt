@@ -27,8 +27,26 @@ object Imagenes {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val hilosMiniatura = Dispatchers.IO.limitedParallelism(4)
 
-    private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
+    private val memoria = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 4).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+
+    /** Las fotos abiertas hace poco y sus vecinas, para que pasar de una a otra sea inmediato. */
+    private val visor = LruCache<String, Bitmap>(5)
+
+    /** Android necesita memoria. [todo]: también las miniaturas. */
+    fun liberar(todo: Boolean) {
+        visor.evictAll()
+        if (todo) memoria.evictAll()
+    }
+
+    fun enPantallaEnMemoria(medio: Medio): Bitmap? = visor.get(clave(medio))
+
+    /** Con la resolución de la pantalla: carga antes que la completa y gasta mucha menos memoria. */
+    suspend fun paraPantalla(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
+        val p = contexto.resources.displayMetrics
+        enPantallaEnMemoria(medio) ?: intentar { decodificar(contexto, medio, max(p.widthPixels, p.heightPixels).coerceIn(1280, 3200)) }
+            ?.also { visor.put(clave(medio), it) }
     }
 
     private fun clave(medio: Medio) = "${medio.uri}:${medio.modificado}"
@@ -41,6 +59,7 @@ object Imagenes {
             ?.also { memoria.put(clave(medio), it) }
     }
 
+    /** Para ampliar: hasta 4096 puntos de lado. */
     suspend fun completa(contexto: Context, medio: Medio): Bitmap? = withContext(Dispatchers.IO) {
         intentar { decodificar(contexto, medio, LADO_VISOR) }
     }
@@ -64,7 +83,9 @@ object Imagenes {
     private fun crearMiniatura(contexto: Context, medio: Medio): Bitmap? {
         val cr = contexto.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return cr.loadThumbnail(medio.uri, Size(LADO_MINIATURA, LADO_MINIATURA), null)
+            val mini = cr.loadThumbnail(medio.uri, Size(LADO_MINIATURA, LADO_MINIATURA), null)
+            // Se sube aquí a la memoria gráfica. Si no, Android lo haría al dibujarla y la lista daría tirones.
+            return mini.copy(Bitmap.Config.HARDWARE, false) ?: mini
         }
         return if (medio.esVideo) {
             MediaStore.Video.Thumbnails.getThumbnail(cr, medio.id, MediaStore.Video.Thumbnails.MINI_KIND, null)
@@ -131,7 +152,7 @@ object Imagenes {
     } catch (e: Exception) {
         null // archivo dañado o formato que el teléfono no soporta
     } catch (e: OutOfMemoryError) {
-        memoria.evictAll()
+        liberar(todo = true)
         null
     }
 }

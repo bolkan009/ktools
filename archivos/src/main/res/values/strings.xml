@@ -163,10 +163,12 @@
     <string name="huella">Huella SHA-256</string>
     <string name="copiar_ruta">Copiar ruta</string>
     <string name="ruta_copiada">Ruta copiada</string>
+    <string name="estilo">Estilo</string>
+    <string name="letra">Tipo de letra</string>
+    <string name="elige_estilo">Elige tu estilo</string>
     <string name="tema">Tema</string>
     <string name="negro_puro">Negro puro</string>
     <string name="negro_puro_texto">En modo oscuro, usa fondo negro. Ahorra batería en pantallas OLED.</string>
-    <string name="titulos_puntos">Títulos de puntos</string>
     <string name="dos_paneles">Dos paneles</string>
     <string name="dos_paneles_texto">En tabletas y en horizontal.</string>
     <string name="privacidad">Privacidad</string>

@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(SystemBarStyle.auto(nada, nada) { oscura }, SystemBarStyle.auto(nada, nada) { oscura })
                 window.setBackgroundDrawable(ColorDrawable(esquema.background.toArgb()))
             }
-            KtoolsTema(esquema, apariencia.titulosDePuntos) { App(vm, apariencia) }
+            KtoolsTema(esquema, apariencia.estilo, apariencia.letra) { App(vm, apariencia) }
         }
     }
 

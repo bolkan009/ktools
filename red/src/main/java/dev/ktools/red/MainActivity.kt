@@ -145,15 +145,16 @@ class MainActivity : ComponentActivity() {
         val eligiendo = intent?.action == ELEGIR
         if (eligiendo && (quien == null || packageManager.checkSignatures(quien, packageName) != PackageManager.SIGNATURE_MATCH)) return finish()
         val apariencia = Apariencia(this)
+        if (eligiendo) apariencia.tomarDe(intent)
         setContent {
             val oscura = apariencia.esOscura()
-            val esquema = remember(oscura) { colores(this, apariencia.tema, oscura, apariencia.negroPuro) }
+            val esquema = remember(apariencia.tema, oscura, apariencia.negroPuro) { colores(this, apariencia.tema, oscura, apariencia.negroPuro) }
             LaunchedEffect(esquema) {
                 val nada = Color.Transparent.toArgb()
                 enableEdgeToEdge(SystemBarStyle.auto(nada, nada) { oscura }, SystemBarStyle.auto(nada, nada) { oscura })
                 window.setBackgroundDrawable(ColorDrawable(esquema.background.toArgb()))
             }
-            KtoolsTema(esquema, apariencia.titulosDePuntos) { Pantalla(vm, eligiendo) { if (eligiendo) entregar(it) else vm.editar(it) } }
+            KtoolsTema(esquema, apariencia.estilo, apariencia.letra) { Pantalla(vm, eligiendo) { if (eligiendo) entregar(it) else vm.editar(it) } }
         }
     }
 

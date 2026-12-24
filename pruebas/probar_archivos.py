@@ -294,9 +294,39 @@ if API >= 30:
         anotar("borrar en Android/data", esperar(lambda: not hay(f"{AJENA}/guardada")) and hay(f"{AJENA}/partida.txt"))
     else: anotar("hay Shizuku para hacer las pruebas", False)
 
+# --- 1.0: carpeta muy grande, asa para recorrerla y tirar para actualizar ---
+sh(f"mkdir -p {SD}/Muchos; i=1000; while [ $i -lt 2500 ]; do echo $i > {SD}/Muchos/n$i.txt; i=$((i+1)); done")
+ir(["Muchos"]); primera = buscar(r"n1000\.txt"); ancho, alto = map(int, re.findall(r"\d+", sh("wm size"))[-2:])
+if primera:
+    x, y = ancho - 24, centro(primera[0])[1]
+    # Un desplazamiento corto enseña el asa, y se arrastra antes de que se esconda.
+    sh(f"input swipe {ancho // 2} {alto * 2 // 3} {ancho // 2} {alto // 2} 200; input swipe {x} {y} {x} {alto - 60} 1800")
+    anotar("el asa lleva al final de una lista larga", bool(buscar(r"n2499\.txt"))); foto("48-asa", 0)
+    ir(["Muchos"]); time.sleep(1); sh(f"dumpsys gfxinfo {APP} reset > /dev/null")
+    for _ in range(6): sh(f"input swipe {ancho // 2} {alto * 3 // 4} {ancho // 2} {alto // 4} 120"); time.sleep(.5)
+    print("   fluidez:", " | ".join(l.strip() for l in sh(f"dumpsys gfxinfo {APP}").splitlines() if re.search(r"Total frames|Janky frames:|^ *(50|90|95|99)th percentile", l)), flush=True)
+    ir(["Muchos"]); sh(f"echo x > {SD}/Muchos/a-nuevo.txt; input swipe {ancho // 2} {y} {ancho // 2} {alto * 3 // 4} 500")
+    anotar("tirar hacia abajo actualiza", bool(buscar(r"a-nuevo\.txt")))
+else: anotar("abrir una carpeta con 1500 archivos", False)
+def arranque():
+    sh(f"am force-stop {APP}"); time.sleep(1.5)
+    m = re.search(r"TotalTime: (\d+)", sh(f"am start -W -n {PANTALLA}")); time.sleep(1.5)
+    return int(m[1]) if m else -1
+print("   arranque en frío (ms):", sorted(arranque() for _ in range(5)), flush=True)
+
+# --- Apariencia ---
+def guardado(que): return que in sh(f"cat /data/data/{APP}/shared_prefs/apariencia.xml")
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
-for nombre in ("Bosque", "Medianoche"):
+for nombre in ("Medianoche", "Bosque"):
     tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower()}", 1); tocar("Ajustes")
-tocar("Puntos"); tocar("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+tocar("Inicio"); tocar("Ajustes"); tocar("Clásico"); foto("50-ajustes-clasico")
+anotar("elegir el estilo Clásico", esperar(lambda: guardado("CLASICO") and guardado("ROBOTO")) and (API < 31 or guardado("TELEFONO")))
+atras(); foto("51-inicio-clasico-claro"); ir(["Download"]); foto("52-lista-clasico-claro"); mantener(r"Factura luz\.pdf"); foto("53-seleccion-clasico", .8); atras()
+tocar("Espacio", -1); buscar("Liberar espacio", 30); foto("54-espacio-clasico")
+tocar("Inicio"); tocar("Ajustes"); hasta("Oscuro"); hasta("Sistema"); anotar("elegir la letra del teléfono", esperar(lambda: guardado("SISTEMA")))
+atras(); foto("55-inicio-clasico-oscuro"); ir(["Pictures", "Viaje"]); foto("56-carpeta-clasico-oscuro")
+tocar("Inicio"); tocar("Ajustes"); tocar("Original"); anotar("volver al estilo Original respeta la letra elegida", esperar(lambda: guardado("ORIGINAL") and guardado("SISTEMA") and guardado(">PUNTOS<")))
+atras(); foto("57-original-letra-sistema")
 
 terminar()

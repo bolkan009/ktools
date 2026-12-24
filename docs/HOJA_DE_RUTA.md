@@ -5,10 +5,16 @@
 - [x] 0.3 Revisión de privacidad: encontrar y borrar ubicaciones en grupo, también en videos; firma propia
 - [x] 0.4 Temas de color, gestos, transiciones, desplazamiento rápido por fecha y GIF animados
 - [x] 0.5 Compartir videos y GIF sin datos ocultos; favoritos
-- [ ] Siguiente: limpiar HEIC, recortar, conservar ajustes y favoritos entre versiones
-- [ ] Bóveda cifrada con copia de seguridad
-- [ ] 1.0 Firma propia, compilaciones reproducibles y F-Droid
-- [ ] Después: búsqueda por contenido con IA local y opcional
+- [x] 0.6 Editor, limpiar HEIC y AVIF, copia de ajustes
+- [x] 0.7 Mover, crear y ocultar álbumes, etiquetas, copias repetidas, orden
+- [x] 0.8 Bóveda cifrada, lector de QR, presentación, abrir y elegir fotos para otras apps
+- [x] 0.9 Fluidez con galerías grandes, limpieza rápida, prestar el teléfono, fotos en movimiento, tapar y enderezar,
+  informe de fallos local
+- [x] 0.10 Bienvenida, estilo clásico, letra Roboto y más fluidez en teléfonos reales
+- [ ] 0.11 Buscar el texto que aparece dentro de las fotos, y leerlo o copiarlo
+- [ ] 0.12 Buscar por descripción ("perro en la playa") con un paquete opcional que se descarga aparte
+- [ ] 0.13 Collage, texto sobre fotos y accesibilidad
+- [ ] 1.0 Nombre definitivo, firma propia, compilaciones reproducibles y F-Droid
 
 ## La serie Alkoba
 
