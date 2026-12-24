@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "dev.ktools.core"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
     compileOptions {
@@ -15,7 +15,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    api(platform("androidx.compose:compose-bom:2024.12.01"))
+    api(platform("androidx.compose:compose-bom:2026.04.01"))
     api("androidx.compose.material3:material3")
     api("androidx.compose.material:material-icons-core")
 }
