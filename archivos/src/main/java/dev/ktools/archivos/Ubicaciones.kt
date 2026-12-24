@@ -25,6 +25,9 @@ class Documento(
     val aceptaNuevos get() = permisos and Document.FLAG_DIR_SUPPORTS_CREATE != 0
 }
 
+/** La otra app explicó por qué no puede. */
+class ErrorAjeno(val texto: String) : IOException(texto)
+
 /** Habla con las demás apps mediante el sistema de Android. Esta app sigue sin red: si algo viaja a la nube, lo envía la otra. */
 class Ubicaciones(private val contexto: Context) {
     private val cr get() = contexto.contentResolver
@@ -71,6 +74,7 @@ class Ubicaciones(private val contexto: Context) {
         val lista = ArrayList<Documento>()
         val c = cr.query(uri, COLUMNAS, null, null, null) ?: throw IOException("La otra app no respondió")
         c.use {
+            c.extras?.getString(DocumentsContract.EXTRA_ERROR)?.let { throw ErrorAjeno(it.take(300)) }
             // El orden de las columnas lo decide la otra app.
             val i = COLUMNAS.map(c::getColumnIndex)
             fun numero(n: Int, siFalta: Long) = if (i[n] < 0 || c.isNull(i[n])) siFalta else c.getLong(i[n])

@@ -1,0 +1,22 @@
+# Se crean por su nombre.
+-keep class com.jcraft.jsch.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keepclassmembers class * { @net.engio.mbassy.listener.Handler <methods>; }
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
+# Partes de Java que no existen en Android y que aquí no se usan.
+-dontwarn javax.el.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.security.auth.**
+-dontwarn org.slf4j.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn com.sun.jna.**
+-dontwarn org.newsclub.net.unix.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn java.lang.management.**
+-dontwarn java.net.UnixDomainSocketAddress
+-dontwarn java.net.StandardProtocolFamily
+-dontwarn sun.**

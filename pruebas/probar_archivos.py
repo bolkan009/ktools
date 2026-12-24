@@ -1,118 +1,7 @@
 """Maneja Archivos en un Android virtual, comprueba el disco después de cada acción y toma capturas."""
-import hashlib, io, os, re, shutil, subprocess, sys, tarfile, tempfile, time, zipfile
-import xml.etree.ElementTree as ET
+import io, os, re, shutil, subprocess, tarfile, tempfile, time, zipfile
 from PIL import Image, ImageDraw
-
-API, SALIDA = int(sys.argv[1]), sys.argv[2]
-APP, SD = "app.alkoba.archivos", "/sdcard"
-PANTALLA = f"{APP}/dev.ktools.archivos.MainActivity"
-os.makedirs(SALIDA, exist_ok=True)
-notas, fallos = [], 0
-
-
-def adb(*a, binario=False):
-    r = subprocess.run(["adb", *a], capture_output=True, timeout=180)
-    return r.stdout if binario else (r.stdout + r.stderr).decode(errors="replace")
-
-
-def sh(orden): return adb("shell", orden)
-def hay(ruta): return "si" in sh(f"[ -e '{SD}/{ruta}' ] && echo si")
-def leer(ruta): return sh(f"cat '{SD}/{ruta}'").strip()
-
-
-def foto(nombre, espera=1.2):
-    time.sleep(espera)
-    Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB").save(f"{SALIDA}/{nombre}.jpg", quality=88)
-
-
-def nodos():
-    for _ in range(4):
-        sh("rm -f /data/local/tmp/v.xml; uiautomator dump /data/local/tmp/v.xml")
-        t = sh("cat /data/local/tmp/v.xml")
-        if "<hierarchy" in t:
-            return list(ET.fromstring(t[t.index("<?xml") if "<?xml" in t else t.index("<hierarchy"):].strip()).iter("node"))
-        time.sleep(1)
-    return []
-
-
-def buscar(patron, espera=8):
-    limite = time.time() + espera
-    while True:
-        r = [n for n in nodos() if re.fullmatch(patron, n.get("text") or "") or re.fullmatch(patron, n.get("content-desc") or "")]
-        if r or time.time() > limite:
-            return r
-
-
-def centro(n):
-    a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
-    return (a + c) // 2, (b + d) // 2
-
-
-def tocar(patron, cual=0, espera=8):
-    r = buscar(patron, espera)
-    if not r or len(r) <= abs(cual) - (cual < 0):
-        print("   no encontrado:", patron, [n.get("text") or n.get("content-desc") for n in nodos() if n.get("text") or n.get("content-desc")][:40], flush=True)
-        return False
-    x, y = centro(r[cual]); sh(f"input tap {x} {y}"); time.sleep(1)
-    return True
-
-
-def mantener(patron):
-    r = buscar(patron)
-    if not r: return False
-    x, y = centro(r[0]); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1)
-    return True
-
-
-def anotar(que, bien, extra=""):
-    global fallos
-    fallos += not bien
-    notas.append(f"{'BIEN ' if bien else 'FALLA'} {que} {extra}".rstrip()); print(notas[-1], flush=True)
-    if not bien: foto(f"falla-{len(notas):02d}", 0)
-
-
-def esperar(condicion, segundos=15):
-    limite = time.time() + segundos
-    while time.time() < limite:
-        if condicion(): return True
-        time.sleep(.7)
-    return False
-
-
-def escribir(texto):
-    """La app deja marcado el nombre sin la extensión, así que basta con teclear encima."""
-    sh(f"input text '{texto}'"); time.sleep(.8)
-
-
-def rellenar(cual, texto):
-    """Se busca cada campo justo antes de tocarlo: al salir el teclado, todo se mueve."""
-    c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
-    if len(c) > cual:
-        x, y = centro(c[cual]); sh(f"input tap {x} {y}"); time.sleep(1.2); sh(f"input text {texto}"); time.sleep(.8)
-
-
-def atras(): sh("input keyevent 4"); time.sleep(1)
-def bajar(): sh("input swipe 500 1700 500 500 300"); time.sleep(1)
-
-
-def hasta(patron, veces=5):
-    """Baja por la pantalla hasta ver algo y lo toca."""
-    for _ in range(veces):
-        if buscar(patron, 1): return tocar(patron)
-        bajar()
-    return tocar(patron)
-
-
-def huella(ruta): return sh(f"sha256sum '{SD}/{ruta}'").split()[0]
-
-
-def ir(ruta):
-    """Vuelve a la raíz tocando Archivos y baja carpeta a carpeta."""
-    sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2)
-    bien = tocar("Archivos", -1)
-    for c in ruta: bien = hasta(re.escape(c)) and bien
-    return bien
-
+from manejar import *
 
 # --- Archivos inventados ---
 t = tempfile.mkdtemp()
@@ -172,22 +61,13 @@ sh("svc power stayon true; input keyevent 82")
 for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
 sh(f"mkdir -p {SD}/Documents/Vacia")
 anotar("instalar la versión final", "Success" in adb("install", "-r", os.environ["APK"]))
-if API >= 33:
-    sh(f"cmd locale set-app-locales {APP} --locales es-ES")
-else:
-    adb("root"); time.sleep(4); adb("wait-for-device")
-    sh("setprop persist.sys.locale es-ES; stop; start"); time.sleep(8)
-    esperar(lambda: "1" in sh("getprop sys.boot_completed") and "mCurrentFocus" in sh("dumpsys window"), 120); time.sleep(25)
-    sh("input keyevent 82")
+en_espanol(APP)
 sh("cmd uimode night yes"); adb("logcat", "-c")
 
 sh(f"am start -W -n {PANTALLA}"); foto("01-permiso", 3)
 if buscar(".*isn.t responding|.*no responde", 1): tocar("Wait|Esperar")  # el escritorio del emulador, no la app
 anotar("explica el permiso antes de pedirlo", bool(buscar("Permitir acceso", 15)))
-if API >= 30:
-    sh(f"appops set --uid {APP} MANAGE_EXTERNAL_STORAGE allow")
-else:
-    for p in ("READ", "WRITE"): sh(f"pm grant {APP} android.permission.{p}_EXTERNAL_STORAGE")
+dar_permiso()
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}")
 anotar("inicio con recientes", bool(buscar("Recientes", 30))); foto("02-inicio", 2)
 
@@ -415,10 +295,4 @@ for nombre in ("Bosque", "Medianoche"):
     tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower()}", 1); tocar("Ajustes")
 tocar("Puntos"); tocar("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
 
-registro = adb("logcat", "-d")
-caidas = [l for l in registro.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {APP}" in l]
-i = registro.find("FATAL EXCEPTION")
-anotar("sin cierres inesperados", not caidas, registro[i:i + 2500] if i >= 0 else "")
-anotar("sin restos de copias a medias", ".ktparte" not in sh(f"find {SD} -name '*.ktparte' 2>/dev/null"))
-open(f"{SALIDA}/resultado.txt", "w").write("\n".join(notas) + f"\n\n{len(notas) - fallos} de {len(notas)}\n")
-sys.exit(1 if fallos else 0)
+terminar()

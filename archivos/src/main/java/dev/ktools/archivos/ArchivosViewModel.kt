@@ -870,6 +870,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         if (desdeCero) {
             s.hijos = null
             s.error = null
+            s.explicacion = null
         }
         val d = s.actual
         viewModelScope.launch {
@@ -877,6 +878,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             if (s.actual !== d) return@launch // ya se está en otra carpeta
             s.hijos = r.getOrNull()
             s.error = r.exceptionOrNull()?.let(Motor::motivo)
+            s.explicacion = (r.exceptionOrNull() as? ErrorAjeno)?.texto
             val hay = s.hijos.orEmpty().mapTo(HashSet()) { it.id }
             s.seleccion = s.seleccion.filterTo(HashSet()) { it in hay }
         }

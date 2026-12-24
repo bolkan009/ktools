@@ -67,6 +67,7 @@ fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alPedir: (Hoja)
         value = withContext(Dispatchers.IO) { vm.ajustes.cifradas.map(::File).filter(Boveda::es).sortedWith { a, b -> compararNombres(a.name, b.name) } }
     }
     val agregar = recordarAgregarUbicacion(vm)
+    val conectar = recordarConectar(vm)
     val traer = recordarTraer(vm)
     Column(Modifier.fillMaxSize()) {
         Cabecera(stringResource(R.string.app_name)) { BotonesInicio(vm, alAjustes) }
@@ -122,7 +123,7 @@ fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alPedir: (Hoja)
                     FilaEntrada(e, false, false, Vista.LISTA, null, { alAbrir(e) }, { vm.abrir(Origen.Recientes) }, Modifier.animateItem())
                 }
             }
-            sitiosEnInicio(vm, cifradas, agregar, traer, alPedir)
+            sitiosEnInicio(vm, cifradas, agregar, conectar, traer, alPedir)
         }
     }
 }

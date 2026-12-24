@@ -192,6 +192,9 @@
     <string name="ubicaciones">Otras apps</string>
     <string name="agregar_ubicacion">Agregar ubicación</string>
     <string name="agregar_ubicacion_detalle">Una carpeta de Nextcloud, Termux, un USB…</string>
+    <string name="pc_o_nas">PC o NAS</string>
+    <string name="pc_o_nas_detalle">Carpetas de tu red: Windows, NAS, SSH y WebDAV</string>
+    <string name="red_falta">Para conectar con tu PC o tu NAS, instala también Alkoba Red. Va en una app aparte para que Alkoba Archivos siga sin permiso de internet.</string>
     <string name="quitar_ubicacion">Quitar de Inicio</string>
     <string name="actualizar">Actualizar</string>
     <string name="traer">Traer archivos de otra app</string>

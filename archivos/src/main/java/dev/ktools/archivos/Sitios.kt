@@ -29,11 +29,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -80,6 +82,9 @@ class SitioAjeno(raiz: Documento) : Sitio() {
     val pila = mutableStateListOf(raiz)
     var hijos by mutableStateOf<List<Documento>?>(null)
     var error by mutableStateOf<Motivo?>(null)
+
+    /** El error con las palabras de la otra app, si las dio. */
+    var explicacion by mutableStateOf<String?>(null)
     val actual get() = pila.last()
     val elegidos get() = hijos.orEmpty().filter { it.id in seleccion }
 }
@@ -158,7 +163,7 @@ fun PantallaAjena(vm: ArchivosViewModel, s: SitioAjeno, alPedir: (Hoja) -> Unit)
         }
         val error = s.error
         when {
-            error != null -> Vacio("vacia", stringResource(vm.noResponde(s.actual.arbol)))
+            error != null -> Vacio("vacia", s.explicacion ?: stringResource(vm.noResponde(s.actual.arbol)))
             hijos == null -> Column(Modifier.padding(20.dp)) { Avanzando() }
             hijos.isEmpty() -> Vacio("vacia", stringResource(R.string.carpeta_vacia))
             else -> LazyColumn(Modifier.fillMaxSize()) {
@@ -256,7 +261,7 @@ fun BarraSitio(vm: ArchivosViewModel, s: Sitio, alPedir: (Hoja) -> Unit) {
 }
 
 /** Carpetas cifradas y ubicaciones de otras apps, en Inicio. */
-fun LazyListScope.sitiosEnInicio(vm: ArchivosViewModel, cifradas: List<File>, alAgregar: () -> Unit, alTraer: () -> Unit, alPedir: (Hoja) -> Unit) {
+fun LazyListScope.sitiosEnInicio(vm: ArchivosViewModel, cifradas: List<File>, alAgregar: () -> Unit, alConectar: () -> Unit, alTraer: () -> Unit, alPedir: (Hoja) -> Unit) {
     item { Etiqueta(R.string.cifradas, Modifier.padding(top = 10.dp)) }
     items(cifradas, key = { "c" + it.path }) { f ->
         Fila("cifrado", f.name, f.parent.orEmpty().removePrefix(vm.volumenes[0].raiz).ifEmpty { "/" }) { vm.entrarCifrada(f) }
@@ -273,6 +278,7 @@ fun LazyListScope.sitiosEnInicio(vm: ArchivosViewModel, cifradas: List<File>, al
             Fila("ubicacion", r, if (listo) "Shizuku" else stringResource(vm.estadoPrivado())) { if (listo) vm.entrarPrivado(r) else Privado.avanzar(contexto) }
         }
     }
+    item { Fila("red", stringResource(R.string.pc_o_nas), stringResource(R.string.pc_o_nas_detalle), alTocar = alConectar) }
     item { Fila("agregar", stringResource(R.string.agregar_ubicacion), stringResource(R.string.agregar_ubicacion_detalle), alTocar = alAgregar) }
     item { Fila("descargas", stringResource(R.string.traer), stringResource(R.string.traer_detalle), alTocar = alTraer) }
 }
@@ -287,6 +293,26 @@ private class ElegirCarpeta : ActivityResultContracts.OpenDocumentTree() {
 fun recordarAgregarUbicacion(vm: ArchivosViewModel): () -> Unit {
     val selector = rememberLauncherForActivityResult(ElegirCarpeta()) { if (it != null) vm.agregarUbicacion(it) }
     return { runCatching { selector.launch(null) }.onFailure { vm.avisar(Motivo.OTRO) } }
+}
+
+private const val ALKOBA_RED = "app.alkoba.red"
+
+/** Elige un PC o NAS en Alkoba Red, que es quien se conecta. Si no está instalada, lo explica. */
+@Composable
+fun recordarConectar(vm: ArchivosViewModel): () -> Unit {
+    val contexto = LocalContext.current
+    var falta by remember { mutableStateOf(false) }
+    val selector = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let(vm::agregarUbicacion) }
+    if (falta) {
+        AlertDialog(
+            onDismissRequest = { falta = false }, title = { Text(stringResource(R.string.pc_o_nas)) }, text = { Text(stringResource(R.string.red_falta)) },
+            confirmButton = { TextButton(onClick = { falta = false }) { Text(stringResource(R.string.cerrar)) } },
+        )
+    }
+    return {
+        val hay = runCatching { contexto.packageManager.getPackageInfo(ALKOBA_RED, 0) }.isSuccess
+        if (!hay) falta = true else runCatching { selector.launch(Intent("$ALKOBA_RED.ELEGIR").setPackage(ALKOBA_RED)) }.onFailure { vm.avisar(Motivo.OTRO) }
+    }
 }
 
 /** Abre el selector de archivos de Android, para las nubes que solo dejan elegir archivos sueltos. */

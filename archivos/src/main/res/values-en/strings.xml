@@ -191,6 +191,9 @@
     <string name="ubicaciones">Other apps</string>
     <string name="agregar_ubicacion">Add location</string>
     <string name="agregar_ubicacion_detalle">A folder from Nextcloud, Termux, a USB drive…</string>
+    <string name="pc_o_nas">PC or NAS</string>
+    <string name="pc_o_nas_detalle">Folders on your network: Windows, NAS, SSH and WebDAV</string>
+    <string name="red_falta">To connect to your PC or NAS, also install Alkoba Network. It is a separate app so that Alkoba Files stays without internet permission.</string>
     <string name="quitar_ubicacion">Remove from Home</string>
     <string name="actualizar">Refresh</string>
     <string name="traer">Bring files from another app</string>

@@ -1,10 +1,10 @@
 name: Archivos
-# Compila el explorador de archivos, lo prueba en Android virtual y guarda las capturas.
+# Compila el explorador de archivos y su complemento de red, los prueba en Android virtual y guarda las capturas.
 on:
   workflow_dispatch:
   push:
     branches: [main, archivos]
-    paths: ['archivos/**', 'core/**', 'galeria/src/main/java/dev/ktools/galeria/{LectorExif,LimpiadorMetadatos,BorradorUbicacion,RastroVideo,Heif,Cifrado}.kt', 'pruebas/probar_archivos.py', '.github/workflows/archivos.yml']
+    paths: ['archivos/**', 'red/**', 'core/**', 'galeria/src/main/java/dev/ktools/galeria/{LectorExif,LimpiadorMetadatos,BorradorUbicacion,RastroVideo,Heif,Cifrado}.kt', 'pruebas/{manejar,probar_archivos,probar_red}.py', 'pruebas/servidores.sh', 'pruebas/comprimidos/**', 'settings.gradle.kts', '.github/workflows/archivos.yml']
 permissions:
   contents: read
 concurrency:
@@ -35,8 +35,9 @@ jobs:
             keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Alkoba prueba"
             echo desechable > apk/firma.txt
           fi
-          bash ./gradlew :archivos:testDebugUnitTest :archivos:assembleRelease --no-daemon --stacktrace
+          bash ./gradlew :archivos:testDebugUnitTest :red:testDebugUnitTest :archivos:assembleRelease :red:assembleRelease --no-daemon --stacktrace
           cp archivos/build/outputs/apk/release/archivos-release.apk apk/alkoba-archivos.apk
+          cp red/build/outputs/apk/release/red-release.apk apk/alkoba-red.apk
       - name: Comprobar firma y que no hay permiso de internet
         run: |
           set -euo pipefail
@@ -47,12 +48,22 @@ jobs:
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$permisos"; then
             echo "::error::El APK pide acceso a la red"; exit 1
           fi
-          (cd apk && sha256sum alkoba-archivos.apk | tee SHA256.txt; ls -l)
+          # Alkoba Red es la única que se conecta, y no debe pedir nada más: ni archivos, ni ubicación, ni contactos.
+          "$t/apksigner" verify --print-certs apk/alkoba-red.apk
+          permisos=$("$t/aapt2" dump permissions apk/alkoba-red.apk)
+          echo "$permisos" | tee -a apk/permisos.txt
+          if grep "^uses-permission" <<<"$permisos" | grep -Ev "android\.permission\.INTERNET'|app\.alkoba\.red\."; then
+            echo "::error::Alkoba Red pide permisos de más"; exit 1
+          fi
+          (cd apk && sha256sum *.apk | tee SHA256.txt; ls -l)
       - uses: actions/upload-artifact@v4
         with: { name: alkoba-archivos-apk, path: apk }
       - name: APK suelto, para descargarlo directamente en el teléfono
         uses: actions/upload-artifact@v7
         with: { path: apk/alkoba-archivos.apk, archive: false, retention-days: 90 }
+      - name: Lo mismo con Alkoba Red
+        uses: actions/upload-artifact@v7
+        with: { path: apk/alkoba-red.apk, archive: false, retention-days: 90 }
   probar:
     needs: apk
     runs-on: ubuntu-latest
@@ -93,8 +104,46 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'archivos-capturas-${{ matrix.api }}', path: capturas }
+  probar-red:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 29, target: default }
+          - { api: 31, target: default }
+          - { api: 35, target: google_apis }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: alkoba-archivos-apk, path: apk }
+      - name: Servidores de verdad (Samba, OpenSSH y WebDAV)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy samba openssh-server rclone
+          sudo CLAVE=clave1 bash pruebas/servidores.sh /tmp/servidores
+      - name: Acelerar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: python3 -m venv venv && venv/bin/pip install -q pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: venv/bin/python pruebas/probar_red.py ${{ matrix.api }} capturas/red${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'archivos-capturas-red-${{ matrix.api }}', path: capturas }
   guardar:
-    needs: probar
+    needs: [probar, probar-red]
     if: always() && needs.probar.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:
