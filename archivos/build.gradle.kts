@@ -82,8 +82,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("org.tukaani:xz:1.10") // solo para el índice comprimido de los 7z con contraseña
-    // La 1.1.7 trae libarchive 3.8.8, con correcciones de seguridad que faltan en la 1.1.6 (3.8.1).
-    implementation("me.zhanghai.android.libarchive:library:1.1.7") { exclude(group = "androidx.annotation") }
+    // La que se entrega se compila antes con nativo/libarchive.sh, porque lleva correcciones de seguridad que aún no están publicadas. Sin
+    // ella, para compilar en casa sin complicaciones, sirve la publicada. El workflow comprueba cuál va dentro del APK.
+    val libarchive = file("libs/libarchive.aar")
+    if (libarchive.isFile) implementation(files(libarchive))
+    else implementation("me.zhanghai.android.libarchive:library:1.1.7") { exclude(group = "androidx.annotation") }
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")

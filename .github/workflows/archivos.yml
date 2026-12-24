@@ -1,9 +1,10 @@
 name: Archivos
+# Las acciones van fijadas a un commit: una etiqueta como v5 la puede mover quien controle ese repositorio.
 # Compila el explorador de archivos y su complemento de red, los prueba en Android virtual y guarda las capturas.
 on:
   workflow_dispatch:
   push:
-    branches: [main, archivos]
+    branches: [main, archivos, seguridad]
     paths:
       - 'archivos/**'
       - 'red/**'
@@ -19,6 +20,9 @@ on:
       - 'pruebas/probar_red.py'
       - 'pruebas/servidores.sh'
       - 'pruebas/comprimidos/**'
+      - 'nativo/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - '.github/workflows/archivos.yml'
 permissions:
@@ -27,33 +31,79 @@ concurrency:
   group: archivos-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  apk:
+  libarchive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: guardada
+        with: { path: archivos/libs, key: "libarchive-${{ hashFiles('nativo/libarchive.sh') }}" }
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: steps.guardada.outputs.cache-hit != 'true'
+        with: { distribution: temurin, java-version: 21 }
+      - if: steps.guardada.outputs.cache-hit != 'true'
+        run: bash nativo/libarchive.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: libarchive, path: archivos/libs/libarchive.aar }
+  # Aquí se ejecuta código de terceros (plugins y bibliotecas), así que no tiene la firma: sale sin firmar.
+  compilar:
+    needs: libarchive
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: { distribution: temurin, java-version: 17, cache: gradle }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: libarchive, path: archivos/libs }
       - name: Pruebas y compilación
+        run: |
+          set -euo pipefail
+          bash ./gradlew :archivos:testDebugUnitTest :red:testDebugUnitTest :archivos:assembleRelease :red:assembleRelease --no-daemon --stacktrace
+          mkdir sin-firmar
+          cp archivos/build/outputs/apk/release/archivos-release-unsigned.apk sin-firmar/alkoba-archivos.apk
+          cp red/build/outputs/apk/release/red-release-unsigned.apk sin-firmar/alkoba-red.apk
+      - name: Comprobar la biblioteca nativa
+        run: |
+          set -euo pipefail
+          mkdir so && unzip -q sin-firmar/alkoba-archivos.apk 'lib/*' -d so
+          for f in so/lib/*/libarchive-jni.so; do
+            strings "$f" | grep -m1 'libarchive 3\.8\.12' || { echo "::error::$f no lleva libarchive 3.8.12"; exit 1; }
+          done
+          # Los teléfonos nuevos usan páginas de memoria de 16 KB, y Google Play lo exige.
+          for f in $(find so/lib/arm64-v8a so/lib/x86_64 -name '*.so'); do
+            readelf -lW "$f" | awk -v f="$f" '$1=="LOAD" { if (strtonum($NF) < 16384) mal=1 } END { print f, mal ? "no vale con 16 KB" : "vale con 16 KB"; exit mal }'
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: sin-firmar, path: sin-firmar, retention-days: 3 }
+  # Solo este trabajo ve la firma, y no ejecuta nada más que la herramienta de Android que firma.
+  apk:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: sin-firmar, path: apk }
+      - name: Firmar
         env:
           FIRMA_BASE64: ${{ secrets.FIRMA_BASE64 }}
           FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
         run: |
           set -euo pipefail
-          export FIRMA_ARCHIVO=$RUNNER_TEMP/f.p12
-          trap 'rm -f "$FIRMA_ARCHIVO"' EXIT
-          mkdir apk
+          firma=$RUNNER_TEMP/f.p12
+          trap 'rm -f "$firma"' EXIT
           if [ -n "$FIRMA_BASE64" ] && [ -n "$FIRMA_CLAVE" ]; then
-            base64 -d <<<"$FIRMA_BASE64" > "$FIRMA_ARCHIVO"
+            base64 -d <<<"$FIRMA_BASE64" > "$firma"
             echo propia > apk/firma.txt
           else
             # Sin los secretos de firma: una desechable. Para actualizar habrá que desinstalar antes.
-            export FIRMA_CLAVE=$(openssl rand -hex 16)
-            keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Alkoba prueba"
+            FIRMA_CLAVE=$(openssl rand -hex 16)
+            keytool -genkeypair -storetype PKCS12 -keystore "$firma" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Alkoba prueba"
             echo desechable > apk/firma.txt
           fi
-          bash ./gradlew :archivos:testDebugUnitTest :red:testDebugUnitTest :archivos:assembleRelease :red:assembleRelease --no-daemon --stacktrace
-          cp archivos/build/outputs/apk/release/archivos-release.apk apk/alkoba-archivos.apk
-          cp red/build/outputs/apk/release/red-release.apk apk/alkoba-red.apk
+          export FIRMA_CLAVE
+          t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for a in apk/*.apk; do "$t/apksigner" sign --ks "$firma" --ks-type PKCS12 --ks-pass env:FIRMA_CLAVE "$a"; done
+          rm -f apk/*.idsig
       - name: Comprobar firma y que no hay permiso de internet
         run: |
           set -euo pipefail
@@ -72,13 +122,13 @@ jobs:
             echo "::error::Alkoba Red pide permisos de más"; exit 1
           fi
           (cd apk && sha256sum *.apk | tee SHA256.txt; ls -l)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: alkoba-archivos-apk, path: apk }
       - name: APK suelto, para descargarlo directamente en el teléfono
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { path: apk/alkoba-archivos.apk, archive: false, retention-days: 90 }
       - name: Lo mismo con Alkoba Red
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { path: apk/alkoba-red.apk, archive: false, retention-days: 90 }
   probar:
     needs: apk
@@ -92,8 +142,8 @@ jobs:
           - { api: 31, target: default }
           - { api: 35, target: google_apis }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: alkoba-archivos-apk, path: apk }
       - name: Shizuku, para probar Android/data
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -106,7 +156,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: python3 -m venv venv && venv/bin/pip install -q pillow
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           APK: apk/alkoba-archivos.apk
         with:
@@ -117,7 +167,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: venv/bin/python pruebas/probar_archivos.py ${{ matrix.api }} capturas/api${{ matrix.api }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: 'archivos-capturas-${{ matrix.api }}', path: capturas }
   probar-red:
@@ -132,8 +182,8 @@ jobs:
           - { api: 31, target: default }
           - { api: 35, target: google_apis }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: alkoba-archivos-apk, path: apk }
       - name: Servidores de verdad (Samba, OpenSSH y WebDAV)
         run: |
@@ -146,7 +196,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: python3 -m venv venv && venv/bin/pip install -q pillow
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
@@ -155,7 +205,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: venv/bin/python pruebas/probar_red.py ${{ matrix.api }} capturas/red${{ matrix.api }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: 'archivos-capturas-red-${{ matrix.api }}', path: capturas }
   guardar:
@@ -165,8 +215,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { pattern: 'archivos-capturas-*', path: capturas, merge-multiple: true }
       - name: Guardar en la rama "capturas-archivos"
         run: |
