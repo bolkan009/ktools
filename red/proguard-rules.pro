@@ -19,4 +19,5 @@
 -dontwarn java.lang.management.**
 -dontwarn java.net.UnixDomainSocketAddress
 -dontwarn java.net.StandardProtocolFamily
+-dontwarn java.rmi.**
 -dontwarn sun.**

@@ -82,8 +82,13 @@ class ServidorSmb(d: Datos) : Servidor {
     }
 
     /** Los que se pueden abrir como carpeta, sin impresoras ni los administrativos (C$…). */
-    private fun recursos(): List<Ficha> = ServerService(SMBTransportFactories.SRVSVC.getTransport(sesion)).shares1
-        .filter { it.type == 0 && !it.netName.endsWith("$") }.map { Ficha(it.netName, true, 0, 0) }
+    private fun recursos(): List<Ficha> = try {
+        ServerService(SMBTransportFactories.SRVSVC.getTransport(sesion)).shares1
+            .filter { it.type == 0 && !it.netName.endsWith("$") }.map { Ficha(it.netName, true, 0, 0) }
+    } catch (e: LinkageError) {
+        // Ante una respuesta rara, la biblioteca quiere lanzar una excepción de java.rmi, que Android no tiene.
+        throw ErrorRed(Fallo.OTRO, "El servidor respondió algo inesperado", causa = e)
+    }
 
     override fun ficha(ruta: String): Ficha? = pedir {
         val (disco, dentro) = donde(ruta) ?: return@pedir Ficha("", true, 0, 0)
