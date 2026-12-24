@@ -94,7 +94,7 @@ ida_y_vuelta("Nube", [], "dav")
 
 # --- El servidor se apaga ---
 os.system("sudo pkill -f 'addr :8080'"); time.sleep(2); inicio(); hasta("Nube")
-anotar("servidor apagado: lo explica", bool(buscar("No se pudo conectar.*", 40))); foto("10-apagado", 0)
+anotar("servidor apagado: lo explica", bool(buscar("(No se pudo conectar|Could not connect).*", 40))); foto("10-apagado", 0)
 
 # --- Nadie más puede pedir una conexión por la puerta de Alkoba Archivos ---
 sh("input keyevent 3"); sh(f"am start -a {RED}.ELEGIR -p {RED}"); time.sleep(2)

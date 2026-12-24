@@ -37,7 +37,7 @@ with zipfile.ZipFile(b, "w") as z: z.writestr("../../escapado.txt", "mal")
 crear("Download/malicioso.zip", b.getvalue())
 # Comprimidos de otros programas: los RAR vienen de las pruebas de libarchive, y el 7z y los TAR se hacen aquí.
 for f in os.listdir("pruebas/comprimidos"):
-    if f.endswith(".rar"): crear(f"Comprimidos/{f}", open(f"pruebas/comprimidos/{f}", "rb").read())
+    if f.endswith((".rar", ".7z")): crear(f"Comprimidos/{f}", open(f"pruebas/comprimidos/{f}", "rb").read())
 p7 = tempfile.mkdtemp(); os.makedirs(f"{p7}/Año nuevo"); GRANDE = os.urandom(3_000_000)
 open(f"{p7}/Año nuevo/ñandú.txt", "w").write("hola 7z"); open(f"{p7}/datos.bin", "wb").write(GRANDE)
 if shutil.which("7z"):
@@ -284,7 +284,7 @@ if API >= 30:
         ir(["Download"]); mantener(r"Factura luz\.pdf"); tocar("Copiar"); tocar("Inicio"); hasta("Android/data"); hasta(r"com\.ejemplo\.juego"); tocar("files"); tocar("copia"); tocar("Copiar aquí")
         anotar("copiar a Android/data", esperar(lambda: hay(f"{AJENA}/copia/Factura luz.pdf")) and huella(f"{AJENA}/copia/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
         time.sleep(1); atras(); time.sleep(1); mantener("copia"); tocar("Renombrar"); escribir("guardada"); tocar("Renombrar", -1); anotar("renombrar en Android/data", esperar(lambda: hay(f"{AJENA}/guardada/Factura luz.pdf")))
-        mantener("guardada"); tocar("Copiar"); ir_dentro = tocar("Documents") or hasta("Documents"); tocar("Copiar aquí")
+        mantener("guardada"); tocar("Copiar"); tocar("Memoria interna", espera=3); hasta("Documents"); tocar("Copiar aquí")
         anotar("copiar desde Android/data", esperar(lambda: hay("Documents/guardada/Factura luz.pdf")) and huella("Documents/guardada/Factura luz.pdf") == huella("Download/Factura luz.pdf"))
         sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); hasta("Android/data"); hasta(r"com\.ejemplo\.juego"); tocar("files"); mantener("guardada"); tocar("Borrar"); tocar("Borrar", -1)
         anotar("borrar en Android/data", esperar(lambda: not hay(f"{AJENA}/guardada")) and hay(f"{AJENA}/partida.txt"))

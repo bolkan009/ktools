@@ -76,10 +76,15 @@ class ServidorSmb(d: Datos) : Servidor {
 
     override fun listar(ruta: String): List<Ficha> = pedir {
         val (disco, dentro) = donde(ruta) ?: return@pedir recursos()
-        disco.list(dentro).filter { it.fileName != "." && it.fileName != ".." }.map {
+        hijos(disco, dentro).map {
             Ficha(it.fileName, it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L, it.endOfFile, it.lastWriteTime.toEpochMillis())
         }
     }
+
+    /** No se usa disco.list(): guarda la lista y, con los Samba recientes, no se entera de lo que se acaba de crear o borrar. */
+    private fun hijos(disco: DiskShare, dentro: String) = disco.openDirectory(
+        dentro, EnumSet.of(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null,
+    ).use { it.list() }.filter { it.fileName != "." && it.fileName != ".." }
 
     /** Los que se pueden abrir como carpeta, sin impresoras ni los administrativos (C$…). */
     private fun recursos(): List<Ficha> = try {
@@ -159,7 +164,17 @@ class ServidorSmb(d: Datos) : Servidor {
 
     override fun borrar(ruta: String) = pedir {
         val (disco, dentro) = exigir(ruta)
-        if (disco.folderExists(dentro)) disco.rmdir(dentro, true) else disco.rm(dentro)
+        // Se mira en la lista de su carpeta porque solo ahí se distingue un enlace de lo que hay detrás.
+        val h = hijos(disco, dentro.substringBeforeLast('\\', "")).find { it.fileName.equals(dentro.substringAfterLast('\\'), true) } ?: throw ErrorRed(Fallo.NO_EXISTE)
+        quitar(disco, dentro, h.fileAttributes)
+    }
+
+    private fun quitar(disco: DiskShare, ruta: String, atributos: Long) {
+        fun es(a: FileAttributes) = atributos and a.value != 0L
+        if (!es(FileAttributes.FILE_ATTRIBUTE_DIRECTORY)) return disco.rm(ruta)
+        // De un enlace a otra carpeta se quita solo el enlace.
+        if (!es(FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT)) hijos(disco, ruta).forEach { quitar(disco, "$ruta\\${it.fileName}", it.fileAttributes) }
+        disco.rmdir(ruta, false)
     }
 
     override fun mover(ruta: String, otra: String) = pedir {
