@@ -259,7 +259,8 @@ def en_ajustes(patron):
     """Baja por la pantalla de ajustes hasta que se vea la opción."""
     for _ in range(8):
         r = buscar(patron, 1)
-        if r and centro(r[0])[1] < alto * .88: return tocar(patron, espera=1)  # más abajo lo taparían los botones de Android
+        # Lo que aún no se ve mide 0, y más abajo lo taparían los botones de Android.
+        if r and 0 < centro(r[0])[1] < alto * .88: return tocar(patron, espera=1)
         sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.45)} 400"); time.sleep(1)
     return False
 
