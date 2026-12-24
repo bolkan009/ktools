@@ -55,7 +55,11 @@ for lado in ("Uno", "Dos"): crear(f"Comparar/{lado}/igual.txt", "lo mismo"); cre
 crear("Comparar/Uno/viaje/dia 1.txt", "falta en dos"); crear("Comparar/Dos/suelto.txt", "falta en uno")
 crear("Comparar/Uno/cambia.txt", "abc"); crear("Comparar/Dos/cambia.txt", "abX")
 
-sh(f"mkdir -p {SD}/.KtoolsPapelera/1-vieja/datos; echo hola > {SD}/.KtoolsPapelera/1-vieja/datos/vieja.txt; printf 'ruta=Documents/vieja.txt\\nfecha=4000000000000\\n' > {SD}/.KtoolsPapelera/1-vieja/info")
+# Recién arrancado, Android deja crear carpetas en la memoria pero todavía no archivos: se repite hasta que están.
+def papelera_vieja():
+    print("   papelera antigua:", sh(f"mkdir -p {SD}/.KtoolsPapelera/1-vieja/datos; echo hola > {SD}/.KtoolsPapelera/1-vieja/datos/vieja.txt; printf 'ruta=Documents/vieja.txt\\nfecha=4000000000000\\n' > {SD}/.KtoolsPapelera/1-vieja/info") or "creada", flush=True)
+    return hay(".KtoolsPapelera/1-vieja/info") and hay(".KtoolsPapelera/1-vieja/datos/vieja.txt")
+esperar(papelera_vieja, 90)
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1")
 sh("svc power stayon true; input keyevent 82")
 for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
