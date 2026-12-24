@@ -30,7 +30,10 @@ class Proveedor : DocumentsProvider() {
     /** Lo que se está enviando. Quien quiera leerlo espera a que termine. */
     private val enviando = ConcurrentHashMap<String, CompletableFuture<Unit>>()
 
-    override fun onCreate() = true
+    override fun onCreate(): Boolean {
+        context!!.cacheDir?.let(ServidorDav::limpiar)
+        return true
+    }
 
     private fun partir(doc: String): Pair<String, String> {
         val id = doc.substringBefore(':')
@@ -162,10 +165,7 @@ class Proveedor : DocumentsProvider() {
                     // Si la otra app se cae a la mitad, la lectura falla y no se reemplaza nada.
                     Sesiones.usar(context!!, id, otraVez = false) { it.guardar(parte, entrada) }
                 }
-                Sesiones.usar(context!!, id) { s ->
-                    if (s.ficha(ruta) != null) s.borrar(ruta)
-                    s.mover(parte, ruta)
-                }
+                Sesiones.usar(context!!, id) { it.reemplazar(parte, ruta) }
                 fin.complete(Unit)
             } catch (e: Throwable) {
                 runCatching { Sesiones.usar(context!!, id) { it.borrar(parte) } }

@@ -31,6 +31,7 @@
     <string name="usuario">User</string>
     <string name="clave">Password</string>
     <string name="clave_guardada">Leave empty to keep the saved one</string>
+    <string name="clave_otra_vez">You changed the address. For your security, type the password again.</string>
     <string name="ver_clave">Show password</string>
     <string name="ocultar_clave">Hide password</string>
     <string name="probar">Test and save</string>

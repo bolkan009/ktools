@@ -6,6 +6,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/copias"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nombre_completo"
         android:networkSecurityConfig="@xml/red"

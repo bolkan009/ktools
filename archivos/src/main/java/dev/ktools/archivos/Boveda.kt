@@ -230,7 +230,8 @@ class Boveda private constructor(val carpeta: File, private val clave: ByteArray
         }
 
         fun abrir(carpeta: File, contrasena: CharArray): Boveda {
-            val datos = File(carpeta, CABECERA).readBytes()
+            // Ocupa unos 85 bytes. Uno enorme, puesto ahí por otra app, llenaría la memoria.
+            val datos = File(carpeta, CABECERA).let { if (it.length() > 4096) throw IOException("No es una bóveda") else it.readBytes() }
             return Boveda(carpeta, Formato.abrir(datos, contrasena) ?: throw ErrorArchivo(Motivo.CONTRASENA))
         }
 

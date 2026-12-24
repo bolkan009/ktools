@@ -89,7 +89,14 @@ class Ubicaciones(private val contexto: Context) {
 
     private fun leer(d: Documento): InputStream = pedir { cr.openInputStream(d.uri) } ?: throw ErrorArchivo(Motivo.NO_EXISTE)
 
-    fun tamano(d: Documento): Long = if (d.esCarpeta) hijos(d).sumOf(::tamano) else d.tamano.coerceAtLeast(0)
+    fun tamano(d: Documento): Long = tamano(d, 0)
+
+    /** Otra app puede ofrecer carpetas sin fin, una dentro de otra. */
+    private fun tamano(d: Documento, nivel: Int): Long = when {
+        nivel > 60 -> 0
+        d.esCarpeta -> hijos(d).sumOf { tamano(it, nivel + 1) }
+        else -> d.tamano.coerceAtLeast(0)
+    }
 
     /** Copia al teléfono. Lo que llega de otra app se guarda siempre con un nombre seguro y sin reemplazar nada. */
     fun bajar(docs: List<Documento>, destino: File, control: Control): Resultado {

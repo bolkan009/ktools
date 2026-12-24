@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hay NAS que solo ofrecen WebDAV sin cifrar. La app lo advierte antes de guardar la conexión. -->
+<!-- Hay NAS que solo ofrecen WebDAV sin cifrar. La app lo advierte antes de guardar la conexión.
+     Solo valen las autoridades de Android: las que alguien añada al teléfono podrían servir para espiar. Con un certificado propio, la app
+     enseña su huella y decide la persona. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
 </network-security-config>

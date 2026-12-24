@@ -31,6 +31,7 @@
     <string name="usuario">Usuario</string>
     <string name="clave">Contraseña</string>
     <string name="clave_guardada">Déjala vacía para conservar la guardada</string>
+    <string name="clave_otra_vez">Has cambiado la dirección. Por seguridad, escribe otra vez la contraseña.</string>
     <string name="ver_clave">Ver contraseña</string>
     <string name="ocultar_clave">Ocultar contraseña</string>
     <string name="probar">Probar y guardar</string>
