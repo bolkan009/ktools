@@ -203,7 +203,6 @@
     <string name="texto_listo">Done: you can search the text in your %1$d photos.</string>
     <string name="texto_apagar">Turning it off deletes the text that was read. Your photos do not change.</string>
     <string name="activar">Turn on</string>
-    <string name="pausar">Pause</string>
     <string name="leer_ahora">Read now</string>
     <string name="leer_texto">Read text</string>
     <string name="sin_texto">No text found in this photo.</string>

@@ -208,7 +208,6 @@
     <string name="texto_listo">Listo: ya se puede buscar en el texto de tus %1$d fotos.</string>
     <string name="texto_apagar">Al apagarlo se borra el texto leído. Tus fotos no cambian.</string>
     <string name="activar">Activar</string>
-    <string name="pausar">Pausar</string>
     <string name="leer_ahora">Leer ahora</string>
     <string name="leer_texto">Leer texto</string>
     <string name="sin_texto">No encontré texto en esta foto.</string>
