@@ -317,14 +317,18 @@ print("   arranque en frío (ms):", sorted(arranque() for _ in range(5)), flush=
 # --- Apariencia ---
 def guardado(que): return que in sh(f"cat /data/data/{APP}/shared_prefs/apariencia.xml")
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
-for nombre in ("Medianoche", "Bosque"):
-    tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower()}", 1); tocar("Ajustes")
-tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+for nombre in ("Medianoche", "Océano", "Alto contraste"):
+    for _ in range(5):
+        if buscar(nombre, 1): break
+        fila = buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 2)
+        if fila: y = centro(fila[-1])[1] - 80; sh(f"input swipe {ancho - 60} {y} {ancho // 3} {y} 400"); time.sleep(.6)
+    tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower().replace(" ", "-").replace("é", "e")}", 1); tocar("Ajustes")
+tocar("Original"); tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
 tocar("Inicio"); tocar("Ajustes"); tocar("Clásico"); foto("50-ajustes-clasico")
 anotar("elegir el estilo Clásico", esperar(lambda: guardado("CLASICO") and guardado("ROBOTO")) and (API < 31 or guardado("TELEFONO")))
 atras(); foto("51-inicio-clasico-claro"); ir(["Download"]); foto("52-lista-clasico-claro"); mantener(r"Factura luz\.pdf"); foto("53-seleccion-clasico", .8); atras()
 tocar("Espacio", -1); buscar("Liberar espacio", 30); foto("54-espacio-clasico")
-tocar("Inicio"); tocar("Ajustes"); hasta("Oscuro"); hasta("Sistema"); anotar("elegir la letra del teléfono", esperar(lambda: guardado("SISTEMA")))
+tocar("Inicio"); tocar("Ajustes"); hasta("Oscuro"); hasta("Del sistema"); anotar("elegir la letra del teléfono", esperar(lambda: guardado("SISTEMA")))
 atras(); foto("55-inicio-clasico-oscuro"); ir(["Pictures", "Viaje"]); foto("56-carpeta-clasico-oscuro")
 tocar("Inicio"); tocar("Ajustes"); tocar("Original"); anotar("volver al estilo Original respeta la letra elegida", esperar(lambda: guardado("ORIGINAL") and guardado("SISTEMA") and guardado(">PUNTOS<")))
 atras(); foto("57-original-letra-sistema")

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,8 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -160,14 +163,21 @@ fun DibujoPuntos(cual: String, modifier: Modifier = Modifier, color: Color? = nu
     val tinta = color ?: MaterialTheme.colorScheme.onSurface
     val filas = remember(cual) { (DIBUJOS[cual] ?: DIBUJOS.getValue("otro")).split('|') }
     val acento = MaterialTheme.colorScheme.secondary
-    Canvas(modifier) {
-        val paso = size.minDimension / 9
-        filas.forEachIndexed { y, fila ->
-            fila.forEachIndexed { x, c ->
-                if (c != '.') drawCircle(if (c == 'o') acento else tinta, paso * 0.39f, Offset((x + .5f) * paso, (y + .5f) * paso))
+    // Dos trazos por dibujo en vez de uno por punto: en una lista se nota al desplazarse.
+    Spacer(
+        modifier.drawWithCache {
+            val paso = size.minDimension / 9
+            fun puntos(vale: (Char) -> Boolean) = filas.flatMapIndexed { y, fila ->
+                fila.indices.filter { vale(fila[it]) }.map { x -> Offset((x + .5f) * paso, (y + .5f) * paso) }
             }
-        }
-    }
+            val normales = puntos { it != '.' && it != 'o' }
+            val vivos = puntos { it == 'o' }
+            onDrawBehind {
+                drawPoints(normales, PointMode.Points, tinta, paso * .78f, StrokeCap.Round)
+                drawPoints(vivos, PointMode.Points, acento, paso * .78f, StrokeCap.Round)
+            }
+        },
+    )
 }
 
 /** El espacio de una memoria en 120 puntos: encendidos los ocupados, y el último en color de acento. */

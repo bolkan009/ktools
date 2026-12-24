@@ -332,6 +332,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun mostrar(p: Panel, lista: List<Entrada>) {
+        // La lista se queda quieta donde se esté leyendo, menos arriba del todo: ahí lo nuevo tiene que verse.
+        if (p.entradas.isNotEmpty() && p.posicion.firstVisibleItemIndex == 0 && !p.posicion.isScrollInProgress) p.posicion.requestScrollToItem(0)
         p.entradas = lista
         p.cargando = false
         val hay = lista.mapTo(HashSet()) { it.ruta }

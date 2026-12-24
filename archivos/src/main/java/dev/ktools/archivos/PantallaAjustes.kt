@@ -71,7 +71,8 @@ fun PantallaAjustes(vm: ArchivosViewModel, apariencia: Apariencia, alVerLicencia
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Tema.disponibles.forEach { tema ->
+                    // «Del teléfono», a la vista junto a los dos de serie.
+                    remember { Tema.disponibles.sortedBy { if (it == Tema.TELEFONO) 1.5f else it.ordinal.toFloat() } }.forEach { tema ->
                         TarjetaTema(tema, oscura, apariencia.negroPuro, apariencia.tema == tema) { apariencia.elegir(tema) }
                     }
                 }

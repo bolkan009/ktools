@@ -231,7 +231,7 @@ fun colores(contexto: Context, tema: Tema, oscuro: Boolean, negroPuro: Boolean):
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> esquema((if (oscuro) Tema.PUNTOS.oscuro else Tema.PUNTOS.claro)!!, oscuro)
         else -> {
             val d = if (oscuro) dynamicDarkColorScheme(contexto) else dynamicLightColorScheme(contexto)
-            d.copy(secondary = d.primary, onSecondary = d.onPrimary, tertiary = d.primary, onTertiary = d.onPrimary)
+            d.copy(secondary = d.primary, onSecondary = d.onPrimary, tertiary = d.primary, onTertiary = d.onPrimary, surfaceVariant = d.surfaceContainerHigh)
         }
     }
     return if (oscuro && negroPuro) base.copy(background = Color.Black, surface = Color.Black) else base
