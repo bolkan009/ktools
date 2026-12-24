@@ -407,7 +407,7 @@ def primera_es(texto, nombre):
 anotar("busca «recibo de compra» por lo que se ve", primera_es("recibo%sde%scompra", "NOTA_"))
 anotar("busca «qr code» por lo que se ve", primera_es("qr%scode", "CODIGO"))
 al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search by what you see|Buscar por lo que se ve"); foto("41-paquete-borrado", 2)
-anotar("se puede quitar el paquete", bool(buscar("Choose file|Elegir archivo", 5)) and not sh(f"run-as {APP} ls files | grep descripcion").strip())
+anotar("se puede quitar el paquete", bool(buscar("(Type .dog on|Escribe .perro en).*", 5)) and not sh(f"run-as {APP} ls files | grep descripcion").strip())
 al_inicio(); buscar_fotos("qr%scode"); anotar("sin el paquete ya no busca por lo que se ve", not buscar(FOTO, 3))
 sh("rm /sdcard/Download/ktools-buscar.zip /sdcard/Download/otro-archivo.zip")
 al_inicio()

@@ -24,12 +24,19 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -validity 10000 -dname CN=Prueba
           bash ./gradlew :galeria:assembleDebug :galeria:assembleRelease --no-daemon
           mkdir apk && cp galeria/build/outputs/apk/debug/galeria-x86_64-debug.apk galeria/build/outputs/apk/release/galeria-*-release.apk apk/
+      - name: Crear fotos inventadas
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          python3 -m venv venv && venv/bin/pip install -q pillow piexif segno qrcode-artistic
+          venv/bin/python pruebas/crear_medios.py medios
+          curl -fsSL -o medios/paquete.zip https://github.com/bolkan009/ktools/releases/download/paquete-descripcion-1/ktools-buscar-por-descripcion-1.zip
+          tar cf apk/medios.tar medios # un tar conserva las fechas de las fotos
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: apk }
   probar:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -46,12 +53,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Crear fotos inventadas
-        run: |
-          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
-          python3 -m venv venv && venv/bin/pip install -q pillow piexif segno qrcode-artistic
-          venv/bin/python pruebas/crear_medios.py medios
-          curl -fsSL -o medios/paquete.zip https://github.com/bolkan009/ktools/releases/download/paquete-descripcion-1/ktools-buscar-por-descripcion-1.zip
+      - run: |
+          tar xf apk/medios.tar
+          python3 -m venv venv && venv/bin/pip install -q pillow
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           APK: apk/galeria-x86_64-debug.apk
