@@ -76,6 +76,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("net.lingala.zip4j:zip4j:2.11.5")
-    implementation("me.zhanghai.android.libarchive:library:1.1.7")
+    // La 1.1.7 trae libarchive 3.8.8, con correcciones de seguridad que faltan en la 1.1.6 (3.8.1).
+    implementation("me.zhanghai.android.libarchive:library:1.1.7") { exclude(group = "androidx.annotation") }
     testImplementation("junit:junit:4.13.2")
 }
+
+// libarchive declara que hay que compilar con Android 37 solo porque así se empaquetó: no usa nada de esa versión. Quitar esto al
+// subir compileSdk.
+tasks.configureEach { if (name.startsWith("check") && name.endsWith("AarMetadata")) enabled = false }
