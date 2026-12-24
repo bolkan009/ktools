@@ -257,8 +257,9 @@ if r:
 
 def en_ajustes(patron):
     """Baja por la pantalla de ajustes hasta que se vea la opción."""
-    for _ in range(4):
-        if tocar(patron, espera=1): return True
+    for _ in range(8):
+        r = buscar(patron, 1)
+        if r and centro(r[0])[1] < alto * .88: return tocar(patron, espera=1)  # más abajo lo taparían los botones de Android
         sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.45)} 400"); time.sleep(1)
     return False
 
@@ -404,6 +405,9 @@ def primera_es(texto, nombre):
     cx, cy = centro(r[0]); sh(f"input tap {cx} {cy}"); time.sleep(2); tocar("What this file reveals|Qué revela este archivo"); return bool(buscar(f".*{nombre}.*", 5))
 anotar("busca «recibo de compra» por lo que se ve", primera_es("recibo%sde%scompra", "NOTA_"))
 anotar("busca «qr code» por lo que se ve", primera_es("qr%scode", "CODIGO"))
+al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search by what you see|Buscar por lo que se ve"); foto("41-paquete-borrado", 2)
+anotar("se puede quitar el paquete", bool(buscar("Choose file|Elegir archivo", 5)) and not sh(f"run-as {APP} ls files | grep descripcion").strip())
+al_inicio(); buscar_fotos("qr%scode"); anotar("sin el paquete ya no busca por lo que se ve", not buscar(FOTO, 3))
 sh("rm /sdcard/Download/ktools-buscar.zip /sdcard/Download/otro-archivo.zip")
 al_inicio()
 if abrir_archivo("WA0007"):

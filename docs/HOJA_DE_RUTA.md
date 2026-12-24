@@ -12,7 +12,7 @@
   informe de fallos local
 - [x] 0.10 Bienvenida, estilo clásico, letra Roboto y más fluidez en teléfonos reales
 - [x] 0.11 Buscar el texto que aparece dentro de las fotos, y leerlo o copiarlo
-- [ ] 0.12 Buscar por descripción ("perro en la playa") con un paquete opcional que se descarga aparte
+- [x] 0.12 Buscar por descripción ("perro en la playa") con un paquete opcional que se descarga aparte
 - [ ] 0.13 Collage, texto sobre fotos y accesibilidad
 - [ ] 1.0 Nombre definitivo, firma propia, compilaciones reproducibles y F-Droid
 
