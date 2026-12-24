@@ -162,7 +162,7 @@ sh(f"echo mio > {SD}/Download/propio.txt")
 for i, autoridad in enumerate((f"{APP}.compartir", f"0@{APP}.compartir")):
     sh(f"am start -a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM content://{autoridad}/almacenamiento/emulated/0/Download/propio.txt -n {PANTALLA}"); time.sleep(2)
     llega = bool(buscar("Guardar aquí")); tocar("Guardar aquí"); time.sleep(3)
-    anotar(f"no copia lo propio a petición de otra app ({i + 1})", llega and len(sh(f"find {SD} -name 'propio*'").split()) == 1)
+    anotar(f"no copia lo propio a petición de otra app ({i + 1})", llega and len(sh(f"find {SD}/ -name 'propio*'").split()) == 1)
 sh(f"rm {SD}/Download/propio.txt")
 
 # --- 0.2: datos ocultos y compartir sin ubicación ---
