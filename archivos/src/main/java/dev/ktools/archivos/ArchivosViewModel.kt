@@ -595,7 +595,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     fun extraer(zip: File, clave: CharArray? = null) {
         var saltados = 0
         operar(
-            R.string.extrayendo, { runCatching { Zips.listar(zip).sumOf { it.tamano } }.getOrDefault(0) },
+            R.string.extrayendo, { runCatching { Zips.listar(zip, clave).sumOf { it.tamano } }.getOrDefault(0) },
             { c -> Zips.extraer(zip, zip.parentFile!!, c, clave) { saltados = it }.also { Abrir.avisarCambios(app, listOf(it)) } },
         ) { Aviso(texto(R.string.creado, it.name) + if (saltados > 0) " · " + cuantos(R.plurals.enlaces_saltados, saltados) else "") }
     }

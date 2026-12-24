@@ -362,12 +362,23 @@ tocar("Extraer todo"); anotar("extraer RAR 5", esperar(lambda: hay("Comprimidos/
 extraer("antiguo.rar"); anotar("extraer RAR 4", esperar(lambda: leer("Comprimidos/antiguo/testdir/test.txt") == "test text document"))
 anotar("los enlaces no se extraen", not hay("Comprimidos/antiguo/testlink"))
 extraer("partido.part3.rar"); anotar("RAR en partes", esperar(lambda: hay("Comprimidos/partido/ppmd_lzss_conversion_test.txt")), sh(f"ls -l {SD}/Comprimidos/partido"))
-ir(["Comprimidos"]); tocar(r"con-clave\.rar")
-anotar("RAR con contraseña: lo explica", bool(buscar("Los RAR y 7z con contraseña.*"))); foto("43-rar-clave", 0)
+# RAR y 7z con contraseña: con los nombres también ocultos, la pide nada más entrar.
+AÑO = "bf1017865600463a25b65a2b012fb79c1da89c12e8834cd4f4f430e0ae45cb62"
+ir(["Comprimidos"]); hasta(r"clave-partes\.part2\.rar"); rellenar(0, "mala"); tocar("Abrir", -1)
+anotar("otra contraseña no abre el RAR", bool(buscar("Contraseña incorrecta.*"))); foto("43-rar-clave", 0)
+rellenar(0, "clave123"); tocar("Abrir", -1); anotar("ver los nombres ocultos de un RAR", bool(buscar(r"año\.txt"))); foto("43-rar-abierto", 0)
+tocar("Extraer todo"); anotar("extraer RAR 5 en partes con contraseña", esperar(lambda: hay("Comprimidos/clave-partes/año.txt")) and huella("Comprimidos/clave-partes/año.txt") == AÑO)
+for nombre, que in (("clave-guardado.rar", "RAR 5 sin comprimir"), ("clave-antiguo.rar", "RAR 4"), ("clave-nombres.7z", "7z con los nombres ocultos")):
+    ir(["Comprimidos"]); hasta(re.escape(nombre))
+    if nombre == "clave-guardado.rar": tocar("Extraer todo")
+    rellenar(0, "clave123"); tocar("Abrir", -1)
+    if nombre != "clave-guardado.rar": buscar(r"año\.txt"); tocar("Extraer todo")
+    ruta = f"Comprimidos/{nombre.rsplit('.', 1)[0]}/año.txt"
+    anotar(f"extraer {que} con contraseña", esperar(lambda: hay(ruta)) and huella(ruta) == AÑO)
 bien = hashlib.sha256(GRANDE).hexdigest()
 if shutil.which("7z"):
     extraer("siete.7z"); anotar("extraer 7z", esperar(lambda: hay("Comprimidos/siete/datos.bin")) and huella("Comprimidos/siete/datos.bin") == bien and leer("Comprimidos/siete/Año nuevo/ñandú.txt") == "hola 7z")
-    extraer("siete-clave.7z"); anotar("7z con contraseña: lo explica y no deja restos", bool(buscar("Los RAR y 7z con contraseña.*")) and not hay("Comprimidos/siete-clave"))
+    extraer("siete-clave.7z"); rellenar(0, "clave123"); tocar("Abrir", -1); anotar("extraer 7z con contraseña", esperar(lambda: hay("Comprimidos/siete-clave/datos.bin")) and huella("Comprimidos/siete-clave/datos.bin") == bien)
 else: anotar("hay 7z para hacer las pruebas", False)
 extraer("cinta.tar.gz"); anotar("extraer TAR", esperar(lambda: hay("Comprimidos/cinta/datos.bin")) and huella("Comprimidos/cinta/datos.bin") == bien and leer("Comprimidos/cinta/Año nuevo/ñandú.txt") == "hola 7z")
 extraer("malo.tar"); time.sleep(2); anotar("TAR malicioso rechazado", not hay("escapado2.txt") and not hay("Comprimidos/malo"))

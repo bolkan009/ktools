@@ -235,7 +235,7 @@
     <string name="contrasena_opcional">Contraseña (opcional)</string>
     <string name="zip_clave_texto">Cifra el contenido con AES-256, pero los nombres de los archivos se siguen viendo. Se abre con esta app, 7-Zip o WinRAR; el Explorador de Windows no puede. Si la olvidas, nadie podrá recuperarla.</string>
     <string name="error_falta_clave">Hace falta la contraseña</string>
-    <string name="error_sin_soporte">Los RAR y 7z con contraseña todavía no se pueden abrir</string>
+    <string name="error_sin_soporte">Esta variante de archivo comprimido todavía no se puede abrir</string>
     <string name="licencias">Licencias</string>
     <string name="licencias_texto">Del código de otros que usa esta app</string>
     <plurals name="elementos">

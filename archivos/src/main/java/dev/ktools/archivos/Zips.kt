@@ -32,8 +32,8 @@ object Zips {
     }
 
     /** Devuelve cuántos elementos no se ofrecieron por ser enlaces. */
-    private fun recorrer(f: File, clave: CharArray?, visita: Visita): Int {
-        if (!esZip(f)) return Nativo.recorrer(f, visita)
+    private fun recorrer(f: File, clave: CharArray?, soloLista: Boolean = false, visita: Visita): Int {
+        if (!esZip(f)) return Nativo.recorrer(f, clave, soloLista, visita)
         if (tieneClave(f)) conClave(f, clave, visita) else sinClave(f, visita)
         return 0
     }
@@ -41,7 +41,7 @@ object Zips {
     /** Lo que la app sabe abrir por dentro. */
     fun abre(nombre: String) = extension(nombre) in setOf("zip", "jar", "cbz", "rar", "cbr", "7z", "tar", "tgz", "gz", "bz2", "xz", "zst")
 
-    /** Se mira el contenido: hay ZIP con nombre .cbr y RAR con nombre .cbz. También dice si se puede usar una contraseña. */
+    /** Se mira el contenido: hay ZIP con nombre .cbr y RAR con nombre .cbz. */
     fun esZip(f: File): Boolean {
         val b = ByteArray(4)
         val n = f.inputStream().use { it.read(b) }
@@ -78,7 +78,7 @@ object Zips {
         for (e in z.entries()) {
             val seguir = visita.ver(Elemento(e.name, e.isDirectory, e.size.coerceAtLeast(0), e.time)) {
                 // ZipFile no comprueba la suma por su cuenta: un ZIP dañado se extraería mal sin avisar.
-                Lectura(z.getInputStream(e) ?: throw ErrorArchivo(Motivo.ZIP), Motivo.ZIP, e.crc)
+                Lectura(z.getInputStream(e) ?: throw ErrorArchivo(Motivo.ZIP), Motivo.ZIP) { e.crc < 0 || it == e.crc }
             }
             if (!seguir) break
         }
@@ -100,8 +100,8 @@ object Zips {
         }
     }
 
-    /** Al leer, distingue lo que falla por el archivo comprimido de lo que falla al escribir. Con [suma], comprueba también el CRC. */
-    class Lectura(e: InputStream, private val motivo: Motivo, private val suma: Long = -1) : FilterInputStream(CheckedInputStream(e, CRC32())) {
+    /** Al leer, distingue lo que falla por el archivo comprimido de lo que falla al escribir. Al terminar comprueba el CRC con [vale]. */
+    class Lectura(e: InputStream, private val motivo: Motivo, private val vale: (Long) -> Boolean = { true }) : FilterInputStream(CheckedInputStream(e, CRC32())) {
         override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xff }
 
         override fun read(b: ByteArray, desde: Int, n: Int): Int {
@@ -112,7 +112,7 @@ object Zips {
             } catch (e: IOException) {
                 throw ErrorArchivo(motivo)
             }
-            if (leidos < 0 && suma >= 0 && (`in` as CheckedInputStream).checksum.value != suma) throw ErrorArchivo(motivo)
+            if (leidos < 0 && !vale((`in` as CheckedInputStream).checksum.value)) throw ErrorArchivo(motivo)
             return leidos
         }
 
@@ -120,18 +120,25 @@ object Zips {
         override fun close() { runCatching { super.close() } }
     }
 
-    fun listar(f: File): List<Elemento> {
+    /** Falla con FALTA_CLAVE si hasta los nombres van cifrados. */
+    fun listar(f: File, clave: CharArray? = null): List<Elemento> {
         val lista = ArrayList<Elemento>()
-        recorrer(f, null) { e, _ ->
+        recorrer(f, clave, soloLista = true) { e, _ ->
             if (segura(e.ruta)) lista += e
             true
         }
         return lista
     }
 
-    /** Prueba la contraseña con lo más pequeño que esté cifrado, sin escribir nada. */
+    /** Prueba la contraseña con un archivo de dentro, sin escribir nada. */
     fun claveSirve(f: File, clave: CharArray): Boolean {
-        val menor = listar(f).filter { it.cifrado && !it.esCarpeta }.minByOrNull { it.tamano } ?: return true
+        val cifrados = try {
+            listar(f, clave).filter { it.cifrado && !it.esCarpeta }
+        } catch (x: ErrorArchivo) {
+            if (x.motivo == Motivo.CONTRASENA) return false else throw x
+        }
+        // En un ZIP se llega enseguida al más pequeño. En los demás puede que haya que descomprimir todo lo de delante.
+        val menor = (if (esZip(f)) cifrados.minByOrNull { it.tamano } else cifrados.firstOrNull { it.tamano > 0 }) ?: return true
         var sirve = false
         recorrer(f, clave) { e, abrir ->
             if (e.ruta != menor.ruta) return@recorrer true

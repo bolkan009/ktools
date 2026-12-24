@@ -4,6 +4,8 @@ AndroidX, Jetpack Compose, Kotlin y kotlinx.coroutines — Apache License 2.0
 zip4j, de Srikanth Reddy Lingala — Apache License 2.0
 libarchive-android, de Hai Zhang — Apache License 2.0
 Mbed TLS — Apache License 2.0
+XZ para Java — 0BSD
+Shizuku API, de RikkaApps — MIT (texto al final)
 
 === libarchive ===
 Copyright (c) 2003-2018 <author(s)>

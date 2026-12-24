@@ -166,11 +166,20 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
     var prefijo by remember(f) { mutableStateOf("") }
     var clave by remember(f) { mutableStateOf<CharArray?>(null) }
     var alTenerClave by remember(f) { mutableStateOf<((CharArray?) -> Unit)?>(null) }
-    val todos by produceState<Result<List<Zips.Elemento>>?>(null, f) { value = withContext(Dispatchers.IO) { runCatching { Zips.listar(f) } } }
+    var nombresOcultos by remember(f) { mutableStateOf(false) }
+    val paraListar = clave.takeIf { nombresOcultos }
+    val todos by produceState<Result<List<Zips.Elemento>>?>(null, f, paraListar) {
+        val r = withContext(Dispatchers.IO) { runCatching { Zips.listar(f, paraListar) } }
+        if (r.isFailure && paraListar == null && Motor.motivo(r.exceptionOrNull()!!) == Motivo.FALTA_CLAVE) {
+            nombresOcultos = true
+            alTenerClave = {}
+        } else {
+            value = r
+        }
+    }
     fun subir() { if (prefijo.isEmpty()) alCerrar() else prefijo = prefijo.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } }
     /** Pide la contraseña una sola vez, y solo si hace falta. */
     fun conClave(cifrado: Boolean, accion: (CharArray?) -> Unit) { if (cifrado && clave == null) alTenerClave = accion else accion(clave) }
-    fun sinSoporte() { vm.avisar(Motivo.SIN_SOPORTE); alCerrar() }
     BackHandler(onBack = ::subir)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -180,8 +189,7 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
             ) {
                 todos?.getOrNull()?.let { l ->
                     TextButton(onClick = {
-                        val cifrado = l.any { it.cifrado }
-                        if (cifrado && !Zips.esZip(f)) sinSoporte() else conClave(cifrado) { alCerrar(); vm.extraer(f, it) }
+                        conClave(l.any { it.cifrado }) { alCerrar(); vm.extraer(f, it) }
                     }) { Text(stringResource(R.string.extraer_todo)) }
                 }
             }
@@ -200,8 +208,6 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
                     ) {
                         if (e.esCarpeta) {
                             prefijo = e.ruta
-                        } else if (e.cifrado && !Zips.esZip(f)) {
-                            sinSoporte()
                         } else {
                             conClave(e.cifrado) { c ->
                                 alcance.launch {
@@ -219,7 +225,7 @@ fun PantallaZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alNoPoder:
         }
     }
     alTenerClave?.let { accion ->
-        DialogoClaveZip(vm, f, { alTenerClave = null }) {
+        DialogoClaveZip(vm, f, { alTenerClave = null; if (nombresOcultos) alCerrar() }) {
             clave = it
             alTenerClave = null
             accion(it)

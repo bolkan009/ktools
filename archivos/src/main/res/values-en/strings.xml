@@ -234,7 +234,7 @@
     <string name="contrasena_opcional">Password (optional)</string>
     <string name="zip_clave_texto">Encrypts the contents with AES-256, but file names stay visible. Opens with this app, 7-Zip or WinRAR; Windows Explorer cannot open it. If you forget it, nobody can recover it.</string>
     <string name="error_falta_clave">The password is needed</string>
-    <string name="error_sin_soporte">Password-protected RAR and 7z files cannot be opened yet</string>
+    <string name="error_sin_soporte">This kind of compressed file cannot be opened yet</string>
     <string name="licencias">Licenses</string>
     <string name="licencias_texto">For other people\'s code used in this app</string>
     <plurals name="elementos">
