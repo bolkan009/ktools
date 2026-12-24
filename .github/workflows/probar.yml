@@ -51,6 +51,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg
           python3 -m venv venv && venv/bin/pip install -q pillow piexif segno qrcode-artistic
           venv/bin/python pruebas/crear_medios.py medios
+          curl -fsSL -o medios/paquete.zip https://github.com/bolkan009/ktools/releases/download/paquete-descripcion-1/ktools-buscar-por-descripcion-1.zip
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           APK: apk/galeria-x86_64-debug.apk

@@ -134,7 +134,9 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                 }
                 Etiqueta(R.string.busqueda)
                 if (vm.leerTexto) Interruptor(R.string.texto_titulo, R.string.texto_apagar, true) { vm.activarTexto(false) }
-                TarjetaTexto(vm, Modifier.padding(horizontal = 20.dp))
+                else TarjetaTexto(vm, Modifier.padding(horizontal = 20.dp))
+                if (vm.paqueteListo) Interruptor(R.string.descripcion_titulo, R.string.descripcion_apagar, true) { vm.borrarPaquete() }
+                else TarjetaDescripcion(vm, Modifier.padding(horizontal = 20.dp))
                 Etiqueta(R.string.respaldo)
                 Text(
                     stringResource(R.string.respaldo_texto), Modifier.padding(horizontal = 20.dp),

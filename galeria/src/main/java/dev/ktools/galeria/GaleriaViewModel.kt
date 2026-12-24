@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.app.KeyguardManager
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -23,7 +24,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -33,6 +33,9 @@ import kotlinx.coroutines.withContext
 val COLUMNAS = 2..6
 
 private const val ESPERA_MAXIMA = 2000L
+
+/** Desde qué parecido se enseña una foto. Se midió con 1000 fotos y sus descripciones en español; ver modelos/preparar_descripcion.py. */
+private const val PARECIDO = 0.07f
 
 class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     var cargando by mutableStateOf(true)
@@ -105,7 +108,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         app.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observador)
         viewModelScope.launch(Dispatchers.IO) {
             Compartir.borrarCopiasViejas(app)
-            Textos.programar(app)
+            Lectura.programar(app)
         }
     }
 
@@ -240,62 +243,92 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         papelera = withContext(Dispatchers.IO) { leerMedios(app, fechas, enPapelera = true) }
         if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
         withContext(Dispatchers.IO) {
-            if (lista.isNotEmpty() && !Permisos.esParcial(app)) indice.conservarTextos((lista + papelera).mapTo(HashSet()) { it.id })
+            if (lista.isNotEmpty() && !Permisos.esParcial(app)) indice.conservarLeidas((lista + papelera).mapTo(HashSet()) { it.id })
         }
-        contarTextos()
+        textos.contar()
+        descripciones.contar()
         completarFechas(lista)
     }
 
-    // ---- Texto dentro de las fotos
-
-    class Lectura(val faltan: Int, val total: Int, val leyendo: Boolean)
+    // ---- Buscar dentro de las fotos
 
     var leerTexto by mutableStateOf(Ajustes.leerTexto(app))
         private set
-    var lectura by mutableStateOf(Lectura(0, 0, false))
-        private set
-    private var tareaTexto: Job? = null
+    val textos = LecturaVisible(viewModelScope, { todos }, indice::textosListos) { Lectura.textos(getApplication(), hilos = 3, it) }
+    val descripciones = LecturaVisible(viewModelScope, { todos }, indice::resumenesListos) { Lectura.descripciones(getApplication(), hilos = 3, it) }
 
     /** Al activarlo empieza ya, con la app abierta; el resto se lee cuando el teléfono está cargando. */
     fun activarTexto(si: Boolean) {
         leerTexto = si
         Ajustes.guardarLeerTexto(getApplication(), si)
-        Textos.programar(getApplication())
-        if (si) return leerAhora()
-        val tarea = tareaTexto
+        Lectura.programar(getApplication())
+        if (si) return textos.empezar()
         viewModelScope.launch {
-            tarea?.cancelAndJoin()
+            textos.detener()
             withContext(Dispatchers.IO) { indice.borrarTextos() }
-            contarTextos()
+            textos.contar()
         }
     }
 
-    fun leerAhora() {
-        if (tareaTexto?.isActive == true) return
-        val total = todos.count { !it.esVideo }
-        tareaTexto = viewModelScope.launch {
-            lectura = Lectura(lectura.faltan, total, true)
-            try {
-                Textos.completar(getApplication(), hilos = 3) { faltan -> withContext(Dispatchers.Main) { lectura = Lectura(faltan, maxOf(total, faltan), true) } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Se queda con lo leído; se puede volver a intentar.
-            } finally {
-                lectura = Lectura(lectura.faltan, lectura.total, false)
+    var paqueteListo by mutableStateOf(Paquete.instalado(app))
+        private set
+    var instalandoPaquete by mutableStateOf(false)
+        private set
+
+    var falloPaquete by mutableStateOf(false)
+        private set
+    var elegirPaquete: () -> Unit = {}
+
+    fun instalarPaquete(uri: Uri) {
+        if (instalandoPaquete) return
+        instalandoPaquete = true
+        falloPaquete = false
+        viewModelScope.launch {
+            paqueteListo = withContext(Dispatchers.IO) { runCatching { Paquete.instalar(getApplication(), uri) }.isSuccess }
+            instalandoPaquete = false
+            falloPaquete = !paqueteListo
+            Lectura.programar(getApplication())
+            if (paqueteListo) descripciones.empezar()
+        }
+    }
+
+    fun borrarPaquete() {
+        paqueteListo = false
+        viewModelScope.launch {
+            descripciones.detener()
+            cerrarBuscador()
+            withContext(Dispatchers.IO) {
+                Paquete.borrar(getApplication())
+                indice.borrarResumenes()
+                Lectura.programar(getApplication())
             }
+            descripciones.contar()
         }
     }
 
-    fun pausarLectura() {
-        tareaTexto?.cancel()
+    private class Buscador(val frases: LectorFrases, val fotos: Resumenes)
+
+    private var buscador: Buscador? = null
+
+    /** Las fotos que se parecen a la frase, de más a menos. Vacío si no se instaló el paquete. */
+    suspend fun parecidas(consulta: String): List<Long> {
+        if (!paqueteListo || consulta.trim().length < 3) return emptyList()
+        return withContext(cola) {
+            runCatching {
+                val b = buscador ?: Buscador(
+                    LectorFrases(Paquete.archivo(getApplication(), "frase.onnx"), Paquete.archivo(getApplication(), "vocabulario.txt")), indice.resumenes(),
+                ).also { buscador = it }
+                b.fotos.parecidas(b.frases.leer(consulta.trim()), desde = PARECIDO).take(200)
+            }.getOrDefault(emptyList())
+        }
     }
 
-    private suspend fun contarTextos() {
-        if (tareaTexto?.isActive == true) return
-        val lista = todos
-        val faltan = withContext(Dispatchers.IO) { Textos.pendientes(lista, indice.textosListos()).size }
-        lectura = Lectura(faltan, lista.count { !it.esVideo }, false)
+    /** Suelta la memoria del modelo al dejar de buscar. */
+    fun cerrarBuscador() {
+        viewModelScope.launch(cola) {
+            buscador?.frases?.close()
+            buscador = null
+        }
     }
 
     /** Para cada palabra de la búsqueda, las fotos que la llevan escrita. */

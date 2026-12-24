@@ -385,6 +385,26 @@ al_inicio(); buscar_fotos("heliotropo"); anotar("lee las nuevas en segundo plano
 al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search text in your photos|Buscar el texto de tus fotos"); foto("41-texto-ajustes")
 anotar("se puede apagar", bool(buscar("Turn on|Activar", 6)))
 al_inicio(); buscar_fotos("azucena"); anotar("al apagarlo olvida el texto", not buscar(FOTO, 2))
+# Buscar por lo que se ve, con el paquete opcional
+def descripcion():
+    al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); return en_ajustes("Choose file|Elegir archivo")
+def elegir_archivo(nombre):
+    if tocar(nombre + ".*", espera=6): return True
+    tocar("Show roots|Mostrar raíces"); tocar("Downloads|Descargas", -1); return tocar(nombre + ".*", espera=6)
+sh("mkdir -p /sdcard/Download"); open("falso.zip", "wb").write(b"PK\x05\x06" + bytes(18)); adb("push", "falso.zip", "/sdcard/Download/otro-archivo.zip")
+adb("push", f"{MEDIOS}/paquete.zip", "/sdcard/Download/ktools-buscar.zip")
+for f in ("otro-archivo", "ktools-buscar"): sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/{f}.zip")
+descripcion(); foto("41-paquete-elegir", 2)
+anotar("rechaza un archivo que no es el paquete", elegir_archivo("otro-archivo") and bool(buscar("That file could not be used.*|No se pudo usar ese archivo.*", 15))); foto("41-paquete-rechazado")
+descripcion(); elegido = elegir_archivo("ktools-buscar"); time.sleep(5); al_inicio(); tocar("Search|Buscar"); sh("input keyevent 111")
+anotar("instala el paquete y lee las fotos", elegido and bool(buscar("(Done: you can now describe|Listo: ya puedes describir).*", 400))); foto("41-paquete-listo", 0)
+def primera_es(texto, nombre):
+    al_inicio(); buscar_fotos(texto); r = buscar(FOTO, 15); time.sleep(2); foto(f"41-describe-{nombre}", 0); r = buscar(FOTO, 2)
+    if not r: return False
+    cx, cy = centro(r[0]); sh(f"input tap {cx} {cy}"); time.sleep(2); tocar("What this file reveals|Qué revela este archivo"); return bool(buscar(f".*{nombre}.*", 5))
+anotar("busca «recibo de compra» por lo que se ve", primera_es("recibo%sde%scompra", "NOTA_"))
+anotar("busca «qr code» por lo que se ve", primera_es("qr%scode", "CODIGO"))
+sh("rm /sdcard/Download/ktools-buscar.zip /sdcard/Download/otro-archivo.zip")
 al_inicio()
 if abrir_archivo("WA0007"):
     menu("Tags|Etiquetas"); escribir("New tag|Etiqueta nueva", "playa"); foto("42-etiquetas"); tocar("Done|Listo")

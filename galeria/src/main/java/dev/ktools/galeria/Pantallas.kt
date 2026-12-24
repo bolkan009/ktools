@@ -138,6 +138,7 @@ fun PantallaPrincipal(
     albumAbierto: Long?,
     alAbrirAlbum: (Long?) -> Unit,
     visibles: List<Medio>,
+    hayParecidas: Boolean,
     elegidos: List<Medio>,
     seleccion: Set<Long>,
     alSeleccionar: (Set<Long>) -> Unit,
@@ -280,6 +281,7 @@ fun PantallaPrincipal(
                 ) {
                     Text(stringResource(R.string.buscar_ayuda), Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TarjetaTexto(vm)
+                    TarjetaDescripcion(vm)
                 }
                 visibles.isEmpty() -> Text(
                     stringResource(
@@ -300,7 +302,7 @@ fun PantallaPrincipal(
                     }
                     CuadriculaAlbumes(albumes, vm.todasLasEtiquetas, posicion, { alBuscar(it) }, alMantenerAlbum) { alAbrirAlbum(it) }
                 }
-                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA, vm.columnas, posicion, ultimaVista, lugares) {
+                else -> CuadriculaFotos(visibles, seleccion, alSeleccionar, alAbrir, enPapelera, vm.favoritos, vm.orden == Orden.FECHA && !hayParecidas, vm.columnas, posicion, ultimaVista, lugares) {
                     vm.cambiarColumnas(vm.columnas + it)
                 }
             }

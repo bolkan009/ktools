@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,6 +106,11 @@ fun App(vm: GaleriaViewModel, boveda: BovedaViewModel, apariencia: Apariencia, a
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         intentos++
         revisar()
+    }
+    // Aquí, y no en su tarjeta: mientras se elige el archivo la app puede bloquearse y la tarjeta desaparece.
+    val elegirPaquete = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::instalarPaquete) }
+    SideEffect {
+        vm.elegirPaquete = { runCatching { elegirPaquete.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) } }
     }
     // También cubre volver desde los ajustes del sistema.
     LifecycleResumeEffect(Unit) {
@@ -345,20 +351,28 @@ private fun Galeria(
     val enPapelera = seccion == 2
     val palabraFoto = stringResource(R.string.foto)
     val palabraVideo = stringResource(R.string.video)
-    val encontrados by produceState(emptyList<Medio>(), vm.medios, vm.etiquetas, consulta, vm.lectura.leyendo) {
+    val encontrados by produceState(Encontrados(), vm.medios, vm.etiquetas, consulta, vm.textos.leyendo) {
         val texto = consulta
         if (texto.isNullOrBlank()) {
-            value = emptyList()
+            value = Encontrados()
         } else {
             delay(120) // espera a que se deje de escribir
             val enTexto = vm.fotosConTexto(texto)
-            value = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas, enTexto) }
+            val exactos = withContext(Dispatchers.Default) { Busqueda.filtrar(vm.medios, texto, palabraFoto, palabraVideo, vm.etiquetas, enTexto) }
+            value = Encontrados(exactos)
+            if (!vm.paqueteListo) return@produceState
+            delay(250)
+            val porId = vm.medios.associateBy { it.id }
+            val yaEstan = exactos.mapTo(HashSet()) { it.id }
+            value = Encontrados(exactos, vm.parecidas(texto).filter { it !in yaEstan }.mapNotNull(porId::get))
         }
     }
+    val buscando = consulta != null
+    LaunchedEffect(buscando, vm.descripciones.leyendo) { if (!buscando) vm.cerrarBuscador() }
     val existentes = remember(vm.todos) { vm.todos.mapTo(HashSet()) { it.id } }
     val visibles = remember(seccion, albumAbierto, vm.medios, vm.papelera, vm.conUbicacion, vm.favoritos, vm.duplicados, vm.orden, consulta, encontrados, soloFavoritos) {
         val lista = when {
-            consulta != null -> encontrados
+            consulta != null -> encontrados.exactos
             enPapelera -> vm.papelera
             seccion == PRIVACIDAD -> vm.conUbicacion
             albumAbierto == DUPLICADOS -> vm.duplicados.orEmpty().filter { it.id in existentes }
@@ -367,7 +381,7 @@ private fun Galeria(
             seccion == 0 && soloFavoritos -> vm.medios.filter { it.id in vm.favoritos }
             else -> vm.medios
         }
-        ordenar(lista, vm.orden)
+        ordenar(lista, vm.orden) + if (consulta != null) encontrados.parecidos else emptyList()
     }
     val elegidos = remember(visibles, seleccion) { visibles.filter { it.id in seleccion } }
 
@@ -407,6 +421,7 @@ private fun Galeria(
             albumAbierto = albumAbierto,
             alAbrirAlbum = { albumAbierto = it; seleccion = emptySet() },
             visibles = visibles,
+            hayParecidas = buscando && encontrados.parecidos.isNotEmpty(),
             elegidos = elegidos,
             seleccion = seleccion,
             alSeleccionar = { seleccion = it },
@@ -534,3 +549,6 @@ private fun Dialogo(titulo: Int, texto: Int, aceptar: Int, alCerrar: () -> Unit,
         dismissButton = { TextButton(onClick = alCerrar) { Text(stringResource(R.string.cancelar)) } },
     )
 }
+
+/** Lo que coincide con las palabras y, si está el paquete opcional, lo que se parece a la descripción. */
+private class Encontrados(val exactos: List<Medio> = emptyList(), val parecidos: List<Medio> = emptyList())

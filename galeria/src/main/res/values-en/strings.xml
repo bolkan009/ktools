@@ -206,4 +206,12 @@
     <string name="leer_ahora">Read now</string>
     <string name="leer_texto">Read text</string>
     <string name="sin_texto">No text found in this photo.</string>
+    <string name="descripcion_titulo">Search by what you see</string>
+    <string name="descripcion_explica">Type “dog on the beach” to find similar photos. It needs an optional 147 MB package. Download it with your browser, come back and choose the file. Everything is searched on your phone, and it does not recognize whose face it is.</string>
+    <string name="descripcion_listo">Done: you can now describe what you are looking for in your %1$d photos. It is approximate and can be wrong.</string>
+    <string name="descripcion_apagar">Turning it off deletes the package and what it read. Your photos do not change.</string>
+    <string name="paquete_descargar">Download</string>
+    <string name="paquete_elegir">Choose file</string>
+    <string name="paquete_mal">That file could not be used. Check that it is the complete package and that there is free space.</string>
+    <string name="sin_navegador">No browser found to download it.</string>
 </resources>

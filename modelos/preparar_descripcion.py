@@ -115,9 +115,9 @@ for x in ("perro", "playa", "comida", "gato durmiendo", "un perro en la playa", 
 for b, r in elegido.items(): os.replace(r, f"{salida}/{b}.onnx")
 open(f"{salida}/vocabulario.txt", "w", encoding="utf-8", newline="").write("\n".join(nuevas))
 open(f"{salida}/LICENCIA.txt", "wb").write(f"Modelo {MODELO} de Google, con licencia Apache 2.0. Cambios de Ktools: pesos de 4 bits y vocabulario reducido a español e inglés.\n\n".encode() + web("https://www.apache.org/licenses/LICENSE-2.0.txt"))
-with zipfile.ZipFile("ktools-buscar-por-descripcion-1.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile("ktools-buscar-por-descripcion.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in sorted(os.listdir(salida)): z.write(f"{salida}/{f}", f)
-print(f"PAQUETE final {os.path.getsize('ktools-buscar-por-descripcion-1.zip') / 1e6:.1f} MB")
+print(f"PAQUETE final {os.path.getsize('ktools-buscar-por-descripcion.zip') / 1e6:.1f} MB")
 # Para comprobar que la app calcula lo mismo
 with open("ejemplos.txt", "w", encoding="utf-8") as f:
     for x in es[:40] + ["Niño  pequeño, ¿con pingüino?", "日本 perro 🐶"]: f.write(f"{x.lower()}\t{' '.join(map(str, numeros(x)))}\n")
