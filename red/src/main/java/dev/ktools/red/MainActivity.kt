@@ -46,6 +46,9 @@ class Formulario(val anterior: Conexion?) {
         Direccion.de(t)?.cifrada?.let { cifrada = it }
     }
 
+    /** La contraseña guardada es de otro equipo: enviársela a uno distinto sería regalarla. */
+    val faltaClave get() = clave.isEmpty() && !d?.clave.isNullOrEmpty() && Direccion.de(direccion)?.host.let { it != null && !it.equals(d?.host, true) }
+
     val tipoReal get() = if (tipo == Datos.Tipo.DAV && cifrada) Datos.Tipo.DAVS else tipo
 
     fun datos(): Datos? {
@@ -88,7 +91,11 @@ class RedViewModel(app: Application) : AndroidViewModel(app) {
 
     fun probar(alGuardar: (Conexion) -> Unit) {
         val d = formulario?.datos()
-        if (d == null) error = getApplication<Application>().getString(R.string.direccion_mala) else probar(d, alGuardar)
+        when {
+            d == null -> error = getApplication<Application>().getString(R.string.direccion_mala)
+            formulario?.faltaClave == true -> error = getApplication<Application>().getString(R.string.clave_otra_vez)
+            else -> probar(d, alGuardar)
+        }
     }
 
     /** Solo se guarda lo que funciona. */

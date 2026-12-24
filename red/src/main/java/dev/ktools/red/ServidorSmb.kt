@@ -11,6 +11,7 @@ import com.hierynomus.security.bc.BCSecurityProvider
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.session.SMB2GuestSigningRequiredException
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskEntry
 import com.hierynomus.smbj.share.DiskShare
@@ -23,9 +24,13 @@ import java.util.concurrent.TimeUnit
 
 /** Carpetas compartidas de Windows, Samba, macOS y casi cualquier NAS. SMB 2 y 3: el 1, inseguro, no se admite. */
 class ServidorSmb(d: Datos) : Servidor {
+    /**
+     * Con contraseña, todo mensaje va firmado, para que nadie en la red pueda cambiarlo, y cifrado si el servidor sabe (SMB 3).
+     * Un invitado no tiene clave con la que firmar.
+     */
     private val cliente = SMBClient(
         SmbConfig.builder().withSecurityProvider(BCSecurityProvider()).withTimeout(20, TimeUnit.SECONDS).withSoTimeout(0, TimeUnit.SECONDS)
-            .withSigningEnabled(true).withBufferSize(BLOQUE).build(),
+            .withSigningEnabled(true).withSigningRequired(d.usuario.isNotEmpty()).withEncryptData(true).withBufferSize(BLOQUE).build(),
     )
     private val sesion: Session
     private val base = d.partes
@@ -44,6 +49,8 @@ class ServidorSmb(d: Datos) : Servidor {
     }
 
     private fun traducir(e: Throwable): ErrorRed {
+        // El servidor no reconoció al usuario y ofrece entrar como invitado: no es lo que se pidió.
+        if (generateSequence(e) { it.cause }.take(12).any { it is SMB2GuestSigningRequiredException }) return ErrorRed(Fallo.CLAVE, causa = e)
         val api = generateSequence(e) { it.cause }.take(12).firstNotNullOfOrNull { it as? SMBApiException } ?: return deRed(e)
         val fallo = when (api.status) {
             NtStatus.STATUS_LOGON_FAILURE, NtStatus.STATUS_ACCOUNT_DISABLED, NtStatus.STATUS_PASSWORD_EXPIRED -> Fallo.CLAVE
@@ -64,6 +71,8 @@ class ServidorSmb(d: Datos) : Servidor {
     /** El recurso compartido y la ruta dentro de él. null: se está por encima, donde se ven los recursos. */
     private fun donde(ruta: String): Pair<DiskShare, String>? {
         val t = base + ruta.split('/').filter { it.isNotEmpty() }
+        // En SMB, "\\" también separa carpetas: "..\\otra" saldría de la carpeta a la que se dio permiso.
+        if (t.any { '\\' in it || it == ".." || it == "." }) throw ErrorRed(Fallo.NO_EXISTE)
         val recurso = t.firstOrNull() ?: return null
         val disco = synchronized(abiertos) {
             abiertos[recurso.lowercase()]?.takeIf { it.isConnected } ?: (sesion.connectShare(recurso) as? DiskShare ?: throw ErrorRed(Fallo.NO_EXISTE))

@@ -64,5 +64,11 @@ dependencies {
     implementation("com.rapid7.client:dcerpc:0.12.13")
     implementation("com.github.mwiede:jsch:2.28.10") // SFTP
     implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebDAV
+    // Versiones con correcciones de seguridad de lo que traen las de arriba.
+    constraints {
+        implementation("org.apache.commons:commons-lang3:3.18.0")
+        implementation("commons-io:commons-io:2.14.0")
+        implementation("com.google.guava:guava:33.7.2-android")
+    }
     testImplementation("junit:junit:4.13.2")
 }

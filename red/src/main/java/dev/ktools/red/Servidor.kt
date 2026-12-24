@@ -43,6 +43,29 @@ interface Servidor : Closeable {
     fun mover(ruta: String, otra: String)
 }
 
+/**
+ * Pone [nuevo] en el sitio de [ruta]. El anterior se aparta y solo se borra cuando el nuevo ya está: si la conexión se corta en medio, siempre
+ * queda uno de los dos en el servidor. Se puede repetir desde el principio.
+ */
+fun Servidor.reemplazar(nuevo: String, ruta: String) {
+    val apartado = unir(padreDe(ruta), "." + nombreDe(ruta) + ".alkanterior")
+    val f = ficha(ruta)
+    val aparta = f != null && !f.esCarpeta && f.tamano > 0
+    if (f?.esCarpeta == true) throw ErrorRed(Fallo.YA_EXISTE)
+    if (f != null && !aparta) borrar(ruta) // vacío: es el que se crea justo antes de enviar
+    if (aparta) {
+        if (ficha(apartado) != null) borrar(apartado)
+        mover(ruta, apartado)
+    }
+    try {
+        mover(nuevo, ruta)
+    } catch (e: Exception) {
+        if (aparta) runCatching { mover(apartado, ruta) }
+        throw e
+    }
+    runCatching { if (aparta || f == null && ficha(apartado) != null) borrar(apartado) }
+}
+
 class Datos(val tipo: Tipo, val host: String, val puerto: Int, val carpeta: String, val usuario: String, val clave: String, val huella: String?) {
     enum class Tipo(val puerto: Int) { SMB(445), SFTP(22), DAV(80), DAVS(443) }
 

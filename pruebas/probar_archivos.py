@@ -157,6 +157,14 @@ if fila:
     anotar("recibir de otra app", bool(buscar("Guardar aquí"))); foto("22-recibir"); tocar("Guardar aquí")
     anotar("se guardó", esperar(lambda: ".flac" in sh(f"ls {SD}/*.flac {SD}/Pictures/Viaje/*.flac") or ".mp3" in sh(f"ls {SD}/*.mp3 {SD}/Pictures/Viaje/*.mp3")))
 
+# Otra app no puede hacer que esta copie lo que solo ella puede leer, ni con el truco de poner delante el número de usuario.
+sh(f"echo mio > {SD}/Download/propio.txt")
+for i, autoridad in enumerate((f"{APP}.compartir", f"0@{APP}.compartir")):
+    sh(f"am start -a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM content://{autoridad}/almacenamiento/emulated/0/Download/propio.txt -n {PANTALLA}"); time.sleep(2)
+    llega = bool(buscar("Guardar aquí")); tocar("Guardar aquí"); time.sleep(3)
+    anotar(f"no copia lo propio a petición de otra app ({i + 1})", llega and len(sh(f"find {SD} -name 'propio*'").split()) == 1)
+sh(f"rm {SD}/Download/propio.txt")
+
 # --- 0.2: datos ocultos y compartir sin ubicación ---
 ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Más opciones"); tocar("Detalles")
 anotar("los detalles dicen dónde se tomó", bool(buscar(r"19\.43333, -99\.13333"))); foto("27-datos-ocultos"); tocar("Cerrar", -1)

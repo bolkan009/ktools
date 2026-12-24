@@ -119,6 +119,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     fun bloquear() { if (ajustes.bloqueo && !autenticando) bloqueada = true }
 
     init {
+        // Copias de paso de la vez anterior: pueden venir de un comprimido con contraseña o llevar fotos.
+        viewModelScope.launch(Dispatchers.IO) { borrarCopiasViejas() }
         File(app.cacheDir, "abiertos").deleteRecursively()
         leerUbicaciones()
     }
@@ -474,13 +476,19 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         return if (media <= 0) this else Aviso(texto + " · " + texto(R.string.velocidad_media, tamanoTexto(app, bytes), tamanoTexto(app, media)), deshacer, fallos)
     }
 
+    /** La autoridad puede llevar delante un número de usuario ("0@app…"), que Android se salta: se mira de quién es de verdad. */
+    private fun esPropia(u: Uri): Boolean {
+        val autoridad = u.authority.orEmpty().substringAfterLast('@')
+        return autoridad.startsWith(app.packageName) || app.packageManager.resolveContentProvider(autoridad, 0)?.packageName == app.packageName
+    }
+
     private fun guardarRecibidos(uris: List<Uri>, destino: File) = operar(R.string.guardando, { 0L }, { c ->
         val r = Resultado()
         for (u in uris) {
             var nombre = "archivo"
             try {
                 // Solo contenido compartido por otra app, nunca una ruta de archivos privados de esta.
-                if (u.scheme != "content" || u.authority.orEmpty().startsWith(app.packageName)) throw ErrorArchivo(Motivo.OTRO)
+                if (u.scheme != "content" || esPropia(u)) throw ErrorArchivo(Motivo.OTRO)
                 app.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst() && !it.isNull(0)) nombre = Motor.limpiarNombre(it.getString(0))
                 }
@@ -929,6 +937,11 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     // --- Compartir ---
+    /** Al cabo de una hora, la app que recibió una copia ya la ha leído. */
+    private fun borrarCopiasViejas() {
+        File(app.cacheDir, "compartir").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 60 * MINUTO }?.forEach { it.deleteRecursively() }
+    }
+
     /** Si hay fotos o videos que dicen dónde se tomaron, se comparte una copia que no lo dice. Los originales no cambian. */
     fun compartir(archivos: List<File>) {
         val fotos = archivos.filter { Tipo.de(it.name) == Tipo.IMAGEN || Tipo.de(it.name) == Tipo.VIDEO }
@@ -938,8 +951,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         val carpeta = File(app.cacheDir, "compartir")
         val empezo = Tareas.lanzar(app, R.string.preparando, { 0L }, { c ->
-            // Las copias viejas ya las leyó la app que las recibió.
-            carpeta.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 60 * MINUTO }?.forEach { it.deleteRecursively() }
+            borrarCopiasViejas()
             val lote = File(carpeta, System.nanoTime().toString())
             val sinSeguridad = ArrayList<String>()
             var limpias = 0

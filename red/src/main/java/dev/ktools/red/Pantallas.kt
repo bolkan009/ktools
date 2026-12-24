@@ -1,5 +1,7 @@
 package dev.ktools.red
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -162,6 +165,12 @@ private fun PantallaLista(vm: RedViewModel, eligiendo: Boolean, alElegir: (Conex
 @Composable
 private fun PantallaFormulario(vm: RedViewModel, f: Formulario, alGuardar: (Conexion) -> Unit) {
     var verClave by remember { mutableStateOf(false) }
+    // Con la contraseña a la vista, la pantalla no sale en capturas ni en las apps recientes.
+    val ventana = (LocalContext.current as? Activity)?.window
+    DisposableEffect(verClave) {
+        if (verClave) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     BackHandler(onBack = vm::cerrarFormulario)
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Cabecera(stringResource(if (f.anterior == null) R.string.nueva else R.string.editar_titulo), vm::cerrarFormulario)

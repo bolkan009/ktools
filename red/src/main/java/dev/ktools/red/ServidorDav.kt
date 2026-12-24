@@ -10,8 +10,10 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.w3c.dom.Element
+import org.xml.sax.InputSource
 import java.io.File
 import java.io.InputStream
+import java.io.StringReader
 import java.security.KeyStore
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -109,16 +111,19 @@ class ServidorDav(d: Datos, private val temporales: File) : Servidor {
         return pedir(r, 404).use { s ->
             if (s.code == 404) return null
             if (s.code != 207) throw ErrorRed(Fallo.OTRO, "No es WebDAV: HTTP ${s.code}")
-            leer(s.body!!.bytes())
+            // Un índice normal cabe de sobra. Sin límite, un servidor malicioso podría llenar la memoria.
+            val f = s.body!!.source()
+            if (f.request(MAXIMO + 1)) throw ErrorRed(Fallo.OTRO, "Respuesta demasiado grande")
+            leer(f.readUtf8())
         }
     }
 
-    private fun leer(xml: ByteArray): List<Hallado> {
-        val texto = String(xml, Charsets.UTF_8)
-        // Un índice normal no declara entidades. Rechazarlo evita que un servidor malicioso haga leer otras cosas.
+    private fun leer(texto: String): List<Hallado> {
+        // Un índice normal no declara entidades. Rechazarlo evita que un servidor malicioso haga leer otras cosas. Se analiza este mismo
+        // texto, y no los bytes, para que no se cuele en otra codificación.
         if ("<!DOCTYPE" in texto || "<!ENTITY" in texto) throw ErrorRed(Fallo.OTRO)
         val doc = try {
-            DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(xml.inputStream())
+            DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(InputSource(StringReader(texto)))
         } catch (e: org.xml.sax.SAXException) {
             throw ErrorRed(Fallo.OTRO, causa = e)
         }
@@ -163,7 +168,7 @@ class ServidorDav(d: Datos, private val temporales: File) : Servidor {
 
     override fun guardar(ruta: String, datos: InputStream) {
         // Hay servidores que guardan un archivo vacío si no se les dice antes cuánto ocupa.
-        val t = File.createTempFile("subir", null, temporales)
+        val t = File.createTempFile(TEMPORAL, null, temporales)
         try {
             t.outputStream().use { datos.copyTo(it, 256 * 1024) }
             pedir(Request.Builder().url(url(ruta)).put(t.asRequestBody(BINARIO)).build()).close()
@@ -199,9 +204,15 @@ class ServidorDav(d: Datos, private val temporales: File) : Servidor {
         cliente.connectionPool.evictAll()
     }
 
-    private companion object {
-        val XML = "application/xml; charset=utf-8".toMediaType()
-        val BINARIO = "application/octet-stream".toMediaType()
-        const val PREGUNTA = """<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><resourcetype/><getcontentlength/><getlastmodified/></prop></propfind>"""
+    companion object {
+        private const val TEMPORAL = "subir"
+
+        /** Si Android cerró la app en mitad de un envío, su copia se quedó sin borrar. Solo al arrancar, cuando no hay ninguno. */
+        fun limpiar(temporales: File) { temporales.listFiles()?.filter { it.name.startsWith(TEMPORAL) }?.forEach { it.delete() } }
+
+        private val XML = "application/xml; charset=utf-8".toMediaType()
+        private val BINARIO = "application/octet-stream".toMediaType()
+        private const val MAXIMO = 32L * 1024 * 1024
+        private const val PREGUNTA = """<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><resourcetype/><getcontentlength/><getlastmodified/></prop></propfind>"""
     }
 }
