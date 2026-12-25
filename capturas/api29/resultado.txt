@@ -1,0 +1,140 @@
+Android API 29
+BIEN  instalar
+BIEN  bienvenida con estilo y letra
+BIEN  pantalla de permiso
+BIEN  aceptar permiso
+BIEN  cuadrícula con fotos (14 visibles)
+BIEN  agrupa por varios días
+BIEN  abrir foto
+BIEN  doble toque amplía y vuelve (0.49, 0.00, 0.49)
+BIEN  reproducir video
+BIEN  el video se ve
+BIEN  el video avanza
+BIEN  el video se pausa
+BIEN  abrir álbumes
+BIEN  abrir álbum Viaje
+BIEN  seleccionar dos
+BIEN  tocar borrar
+BIEN  confirmar borrado
+BIEN  fecha real de una foto copiada ['Photo, 2021-07-15']
+BIEN  abrir detalles
+BIEN  detalles avisan de la ubicación
+BIEN  compartir abre el menú del sistema
+BIEN  se creó copia para compartir ['cache/compartir/169919724730/foto-1.jpg']
+BIEN  copia sin ubicación ni datos de cámara (29177 bytes)
+BIEN  detalles avisan de la ubicación de un video
+BIEN  compartir .mp4
+BIEN  video compartido sin ubicación (15913341 bytes)
+BIEN  compartir .gif
+BIEN  GIF compartido sin comentarios y con movimiento
+BIEN  fecha tomada del nombre de WhatsApp
+BIEN  abrir Privacidad
+BIEN  encuentra las fotos con ubicación (29)
+BIEN  confirmar limpieza
+BIEN  no queda ninguna ubicación
+BIEN  el original ya no tiene GPS
+BIEN  fecha y cámara intactas
+BIEN  imagen idéntica y mismo tamaño
+BIEN  video limpio y del mismo tamaño
+fecha del archivo tras limpiar: 2026-12-25 11:53:53.000000000 +0000
+BIEN  conserva su día tras limpiar
+BIEN  marcar favorito
+BIEN  álbum Favoritos tras reabrir
+BIEN  deslizar hacia abajo cierra la foto
+BIEN  el teclado se cierra al abrir una foto
+BIEN  el GIF se mueve [(47, 95, 208), (242, 193, 78), (215, 25, 33), (46, 125, 79)]
+BIEN  más fotos por fila (14 -> 20)
+BIEN  el asa lleva a fechas antiguas
+BIEN  tema medianoche
+BIEN  tema bosque
+BIEN  tema lila
+BIEN  tema cerezo
+BIEN  volver al tema original
+BIEN  al cerrar despacio vuelve la cuadrícula
+BIEN  estilo clásico
+BIEN  la barra clásica cambia de sección
+BIEN  volver al estilo original
+BIEN  abrir editor
+BIEN  guardar copia editada ['/sdcard/DCIM/Camera/TRASLADADA_editada.jpg']
+BIEN  copia recortada, con su fecha y sin ubicación (900, 900)
+BIEN  editar no toca el original
+BIEN  leer QR
+BIEN  leer el texto de una foto
+BIEN  sin activarlo no busca dentro de las fotos
+BIEN  activar la lectura de texto
+BIEN  lee todas las fotos
+BIEN  encuentra una foto por el texto que lleva
+BIEN  lee las nuevas en segundo plano Running job [FORCED]
+BIEN  se puede apagar
+BIEN  al apagarlo olvida el texto
+BIEN  rechaza un archivo que no es el paquete
+BIEN  instala el paquete y lee las fotos
+BIEN  busca «recibo de compra» por lo que se ve
+BIEN  busca «qr code» por lo que se ve
+BIEN  se puede quitar el paquete
+BIEN  sin el paquete ya no busca por lo que se ve
+BIEN  buscar por etiqueta
+BIEN  encontrar la foto que se va a mover
+BIEN  mover a un álbum nuevo ['/sdcard/Pictures/Probar/captura.png']
+BIEN  ocultar álbum
+BIEN  lo oculto no aparece al buscar
+BIEN  ordenar por nombre
+BIEN  presentación
+BIEN  la presentación avanza
+BIEN  encuentra la copia exacta
+BIEN  borra la copia y conserva el original
+BIEN  elegir carpeta
+BIEN  avisa de una contraseña fácil
+BIEN  crear bóveda
+BIEN  pide confirmar antes de borrar el original
+BIEN  queda cifrada y el original se borra ['/sdcard/Documents/Boveda/a75543ebeef848dfb00c6d3e6a7d30a2.kta']
+BIEN  el archivo cifrado no deja ver nada
+BIEN  al salir se cierra
+BIEN  rechaza otra contraseña
+BIEN  abre con la correcta
+BIEN  muestra la foto
+BIEN  la bóveda no sale en capturas
+BIEN  devuelve la foto idéntica ['/sdcard/Pictures/Alkoba/IMG_010.jpg']
+BIEN  abre fotos de otras apps, sin acceso a la galería
+BIEN  sirve para elegir
+BIEN  entrega una copia limpia ['cache/compartir/1360445507110/foto-1.jpg']
+BIEN  guardar copia de ajustes ['/sdcard/Download/alkoba-ajustes.json']
+BIEN  reconoce una foto en movimiento
+BIEN  el movimiento se ve
+BIEN  vuelve a la foto
+BIEN  enderezar guarda una copia ['/sdcard/Pictures/Viaje/PANORAMA_editada.jpg']
+BIEN  solo favoritos
+BIEN  quitar el filtro
+BIEN  limpieza agrupada por mes (4)
+BIEN  deslizar a la izquierda marca ['1 to delete · 900 B']
+BIEN  deslizar a la derecha conserva
+BIEN  deshacer regresa las dos
+BIEN  nada se borra antes de confirmar
+BIEN  al confirmar se van las marcadas
+BIEN  recuerda lo ya revisado (29 -> 27)
+BIEN  al cerrar, la cuadrícula está donde ibas
+BIEN  anota los cierres inesperados
+BIEN  prestado: sin botones para tocar nada
+BIEN  atrás no lo saca
+BIEN  cerrar la app a la fuerza tampoco
+BIEN  con el PIN vuelve la galería
+BIEN  Terminar pide el PIN y regresa
+BIEN  la galería vuelve completa
+BIEN  tocar el bloqueo
+BIEN  al volver no enseña las fotos
+BIEN  no aparece en capturas (Android rechazó la captura)
+BIEN  el PIN la abre
+BIEN  se puede quitar el bloqueo
+BIEN  instalar versión final
+BIEN  bienvenida en la versión final
+BIEN  la versión final muestra fotos
+BIEN  la versión final abre una foto
+BIEN  la versión final lee un QR
+BIEN  la versión final lee texto
+BIEN  la versión final agrupa la limpieza
+BIEN  la versión final abre un álbum
+BIEN  tras reinstalar recupera las etiquetas
+BIEN  sin cierres inesperados
+
+        TOTAL    78972    49636    19496       25    59734    54105     5628
+               TOTAL:    78972       TOTAL SWAP PSS:       25
