@@ -1,6 +1,8 @@
 name: Publicar versión firmada
 # Se activa al crear una etiqueta como v1.0.0. Con guion, como v1.0.0-rc1, sale como versión de prueba.
+# También a mano desde la rama principal: crea la etiqueta con el número de galeria/build.gradle.kts.
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
@@ -8,16 +10,21 @@ permissions:
 jobs:
   # Aquí se ejecuta código de terceros (plugins y bibliotecas), así que no ve la firma: sale sin firmar.
   compilar:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      etiqueta: ${{ steps.compilar.outputs.etiqueta }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: { distribution: temurin, java-version: 17 } # sin caché: nada de otras compilaciones entra en la versión final
       - name: Compilar
+        id: compilar
         run: |
           set -euo pipefail
           version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' galeria/build.gradle.kts)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con la versión $version"; exit 1; }
+          echo "etiqueta=v$version" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::La etiqueta no coincide con la versión $version"; exit 1; }
           bash ./gradlew :galeria:testDebugUnitTest :galeria:assembleRelease --no-daemon
           mkdir sin-firmar
           for abi in arm64-v8a armeabi-v7a; do
@@ -65,8 +72,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          ETIQUETA: ${{ needs.compilar.outputs.etiqueta }}
         run: |
           set -euo pipefail
           tipo=--latest
-          [[ "$GITHUB_REF_NAME" != *-* ]] || tipo=--prerelease
-          gh release create "$GITHUB_REF_NAME" apk/*.apk apk/SHA256.txt "$tipo" --title "Alkoba Galería ${GITHUB_REF_NAME#v}" --notes-file apk/notas.md
+          [[ "$ETIQUETA" != *-* ]] || tipo=--prerelease
+          gh release create "$ETIQUETA" apk/*.apk apk/SHA256.txt "$tipo" --target "$GITHUB_SHA" --title "Alkoba Galería ${ETIQUETA#v}" --notes-file apk/notas.md
