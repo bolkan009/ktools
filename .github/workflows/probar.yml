@@ -1,6 +1,8 @@
 name: Probar en Android virtual
 on:
   workflow_dispatch:
+    inputs:
+      solo: { default: '', description: 'visor: repite solo abrir una foto y ampliarla' }
   push:
     branches: [main]
     paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
@@ -60,6 +62,7 @@ jobs:
         env:
           APK: apk/galeria-x86_64-debug.apk
           APK_FINAL: apk/galeria-x86_64-release.apk
+          SOLO: ${{ inputs.solo }}
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
@@ -73,7 +76,7 @@ jobs:
         with: { name: 'capturas-${{ matrix.api }}', path: capturas }
   guardar:
     needs: probar
-    if: always()
+    if: always() && !inputs.solo
     runs-on: ubuntu-latest
     permissions:
       contents: write
