@@ -22,7 +22,10 @@ def leer(ruta): return sh(f"cat '{SD}/{ruta}'").strip()
 
 def foto(nombre, espera=1.2):
     time.sleep(espera)
-    Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB").save(f"{SALIDA}/{nombre}.jpg", quality=88)
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB")
+    im.save(f"{SALIDA}/{nombre}.jpg", quality=88)
+    if max(im.convert("L").getextrema()) < 40:  # normal en una carpeta cifrada; en otro sitio, no
+        print(f"   captura negra: {nombre}", sh("dumpsys window windows | grep -E '^ *Window #|SECURE|mCurrentFocus'; dumpsys power | grep -E 'mWakefulness='")[:1800], flush=True)
 
 
 def nodos():
