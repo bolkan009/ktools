@@ -1,4 +1,6 @@
-# Ktools
+# Alkoba
+
+*Antes, Ktools.*
 
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
 abierto. La primera es la **Galería**.
@@ -9,9 +11,9 @@ abierto. La primera es la **Galería**.
 
 *Capturas de un Android virtual con imágenes inventadas.*
 
-**[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
+**[Descargar Alkoba Galería](../../releases)** (sin cuenta de GitHub)
 
-## Galería 0.13
+## Alkoba Galería 1.0
 
 - **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
   del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto
@@ -77,9 +79,9 @@ abierto. La primera es la **Galería**.
 
 ## Probar
 
-Descarga el APK desde [Releases](../../releases). Es una versión de prueba: cada una lleva una firma distinta, así que
-hay que desinstalar la anterior. Tus fotos y tu bóveda no se borran. Para conservar favoritos y etiquetas, usa antes
-*Ajustes → Copia de ajustes*.
+Descarga el APK desde [Releases](../../releases). Desde la 1.0 todas llevan la misma firma y se instalan encima de la
+anterior. Las que se llamaban Ktools (hasta la 0.12) son otra app para el teléfono: guarda *Ajustes → Copia de ajustes* en la
+vieja, restáurala en la nueva y desinstala la vieja. Tus fotos y tu bóveda no se borran.
 
 Cada cambio en la app se prueba solo en Android 10, 12 y 15 virtuales.
 

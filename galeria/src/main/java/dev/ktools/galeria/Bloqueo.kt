@@ -102,7 +102,7 @@ fun PantallaBloqueo(vm: GaleriaViewModel) {
         Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
-        TituloPuntos(stringResource(R.string.app_name), tamano = 40.sp)
+        TituloPuntos(stringResource(R.string.marca), tamano = 40.sp)
         Text(stringResource(R.string.bloqueada), style = MaterialTheme.typography.titleLarge)
         Button(onClick = pedir) { Text(stringResource(R.string.desbloquear)) }
     }

@@ -20,7 +20,7 @@ jobs:
           # Igual que lo hará una persona: descargado como texto y ejecutado
           $s = [scriptblock]::Create((Get-Content firma/crear-firma.ps1 -Raw -Encoding UTF8))
           & $s -Prueba -Carpeta "$env:RUNNER_TEMP\firma"
-          "FIRMA_ARCHIVO=$env:RUNNER_TEMP\firma\ktools.p12" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FIRMA_ARCHIVO=$env:RUNNER_TEMP\firma\alkoba.p12" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           $c = Get-Content "$env:RUNNER_TEMP\firma\clave.txt" -Raw
           "::add-mask::$c"
           "FIRMA_CLAVE=$c" | Out-File $env:GITHUB_ENV -Append -Encoding utf8

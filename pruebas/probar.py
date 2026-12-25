@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageChops, ImageStat
 
 API, MEDIOS, SALIDA = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-APP = "dev.ktools.galeria"
+APP, CODIGO = "io.github.bolkan009.alkoba.galeria", "dev.ktools.galeria"
 os.makedirs(SALIDA, exist_ok=True)
 notas, fallos = [], 0
 
@@ -85,7 +85,7 @@ anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
 if API >= 33:
     sh(f"cmd locale set-app-locales {APP} --locales es-MX")
 sh("cmd uimode night yes"); adb("logcat", "-c")
-sh(f"am start -W -n {APP}/.MainActivity"); foto("00-bienvenida", 4)
+sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); foto("00-bienvenida", 4)
 bienvenida = bool(buscar("Make it yours|Hazla a tu gusto", 15))
 tocar("Classic|Clásico"); foto("00-bienvenida-clasica", 1); tocar("System|Del sistema"); foto("00-bienvenida-sistema", 1); tocar("Original"); tocar("Dots|Puntos")
 anotar("bienvenida con estilo y letra", bienvenida and tocar("Continue|Continuar")); foto("01-permiso", 3)
@@ -110,10 +110,10 @@ anotar("doble toque amplía y vuelve", negro("05-zoom") < negro("06-siguiente") 
        f"({negro('06-siguiente'):.2f}, {negro('05-zoom'):.2f}, {negro('06-sin-zoom'):.2f})")
 if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
 
-sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(1)
 for _ in range(4):
     if buscar("Albums|Álbumes", 2): break
-    atras(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+    atras(); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(1)
 
 videos = [n for n in buscar(TODO) if (n.get("content-desc") or "").startswith("Video")]
 if videos:
@@ -180,7 +180,7 @@ if r:
         e = Image.open(io.BytesIO(datos)).getexif()
         anotar("copia sin ubicación ni datos de cámara", len(datos) > 5000 and not e.get_ifd(0x8825) and not e.get(0x10F) and b"SECRETA" not in datos,
                f"({len(datos)} bytes)")
-    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2); atras()
+    sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(2); atras()
     if not buscar("Search|Buscar", 2) and not buscar("trasladada", 2): atras()
 tocar("Back|Atrás", espera=3)
 buscar_fotos("VID_001"); r = buscar("Video, .*", 5)
@@ -214,7 +214,7 @@ for texto, patron, extension in (("VID_001", "Video, .*", ".mp4"), ("MOVIDO", FO
             c = Image.open(io.BytesIO(copia))
             anotar("GIF compartido sin comentarios y con movimiento", b"SECRETO" in fuente and b"SECRETO" not in copia and c.n_frames == Image.open(io.BytesIO(fuente)).n_frames)
     else: anotar(f"copia limpia de {extension}", False)
-    sh(f"am start -n {APP}/.MainActivity"); time.sleep(2)
+    sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(2)
     for _ in range(3):
         if buscar("Settings|Ajustes", 1): break
         atras()
@@ -257,7 +257,7 @@ if r:
     x1, y1 = centro(r[0]); sh(f"input tap {x1} {y1}"); time.sleep(2)
     anotar("marcar favorito", tocar("Add to favorites|Agregar a favoritos") and bool(buscar("Remove from favorites|Quitar de favoritos", 4)))
     foto("33-favorito"); atras()
-    sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3)
+    sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(3)
     tocar("Albums|Álbumes"); foto("34-album-favoritos", 2)
     anotar("álbum Favoritos tras reabrir", tocar("Favorites|Favoritos") and len(buscar(TODO)) == 1)
     foto("35-favoritos"); atras()
@@ -314,7 +314,7 @@ for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Li
     if tocar(tema, espera=2):
         anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5)
     else: tocar("Back|Atrás")
-sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); foto("32-tema-recordado")
+sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(3); foto("32-tema-recordado")
 tocar("Settings|Ajustes"); pasar_temas(.1, .95); pasar_temas(.1, .95)
 anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
 # Abrir y cerrar una foto a cámara lenta: debe salir de su celda y volver a ella
@@ -346,7 +346,7 @@ def menu(opcion): return tocar("More|Más") and tocar(opcion)
 
 
 def al_inicio():
-    sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
+    sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(1)
     for _ in range(5):
         n = {x.get("text") for x in nodos()} | {x.get("content-desc") for x in nodos()}
         if n & {"Albums", "Álbumes"} and n & {"Settings", "Ajustes"} and not n & {"Back", "Atrás"}: break
@@ -466,7 +466,7 @@ if abrir_archivo("IMG_010"):
     if cifrados:
         c = original(cifrados[0])
         anotar("el archivo cifrado no deja ver nada", len(c) > len(foto_antes) and b"IMG_010" not in c and b"JFIF" not in c and b"CAMARA" not in c)
-    sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(3)
+    sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(3)
     anotar("al salir se cierra", bool(buscar("Open vault|Abrir bóveda", 5)) and not buscar("Vault file|Archivo de la bóveda", 1))
     escribir("Password|Contraseña", "incorrecta1"); sh("input keyevent 111"); tocar("Open vault|Abrir bóveda")
     anotar("rechaza otra contraseña", bool(buscar("Wrong password|Contraseña incorrecta", 25))); foto("54-boveda-mal")
@@ -488,9 +488,9 @@ al_inicio()
 sh(f"run-as {APP} rm -rf cache/compartir")
 m = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/images/media --projection _id --where \"_display_name='IMG_004.jpg'\""))
 if m:
-    sh(f"am start -a android.intent.action.VIEW -t image/jpeg -d content://media/external/images/media/{m.group(1)} -n {APP}/.VerActivity"); time.sleep(4); foto("55-abrir-desde-otra")
+    sh(f"am start -a android.intent.action.VIEW -t image/jpeg -d content://media/external/images/media/{m.group(1)} -n {APP}/{CODIGO}.VerActivity"); time.sleep(4); foto("55-abrir-desde-otra")
     anotar("abre fotos de otras apps, sin acceso a la galería", bool(buscar("Share|Compartir", 5)) and not buscar("Delete|Borrar", 1)); atras()
-sh(f"am start -a android.intent.action.GET_CONTENT -t 'image/*' -n {APP}/.ElegirActivity"); time.sleep(4); foto("56-elegir")
+sh(f"am start -a android.intent.action.GET_CONTENT -t 'image/*' -n {APP}/{CODIGO}.ElegirActivity"); time.sleep(4); foto("56-elegir")
 anotar("sirve para elegir", bool(buscar("Choose|Elige", 5)))
 buscar_fotos("IMG_004"); tocar(FOTO); time.sleep(3)  # por nombre: la primera de la lista puede ser la dañada, que no se entrega
 anotar("entrega una copia limpia", len(compartidas()) == 1, str(compartidas()))
@@ -499,7 +499,7 @@ al_inicio()
 # Copia de ajustes
 tocar("Settings|Ajustes")
 foto("57-ajustes-abajo"); en_ajustes("Save|Guardar"); time.sleep(3); foto("58-guardar-copia"); tocar("Save|SAVE|Guardar", -1); time.sleep(3)
-copia_ajustes = [l for l in sh("find /sdcard/ -name 'ktools-ajustes*' 2>/dev/null").split() if l.startswith("/sdcard")]
+copia_ajustes = [l for l in sh("find /sdcard/ -name 'alkoba-ajustes*' 2>/dev/null").split() if l.startswith("/sdcard")]
 anotar("guardar copia de ajustes", bool(copia_ajustes) and b'"e":"playa"' in original(copia_ajustes[0]), str(copia_ajustes))
 al_inicio()
 
@@ -596,7 +596,7 @@ def entrar():
         print("  aún no:", sh("dumpsys window | grep mCurrentFocus").strip(), [n.get("text") for n in nodos() if n.get("text")][:8], flush=True)
         sh("wm dismiss-keyguard"); tocar("Unlock|Desbloquear", espera=1); pin()
         # Al forzar el cierre, Android 10 deja en su lugar la pantalla del PIN anterior, que al aceptarse lleva al inicio.
-        sh(f"am start -n {APP}/.MainActivity"); time.sleep(2)
+        sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(2)
     return bool(buscar("Albums|Álbumes", 3))
 
 
@@ -615,7 +615,7 @@ if len(r) > 2:
     for _ in range(4): sh(f"input swipe {int(ancho*.85)} {alto//2} {int(ancho*.1)} {alto//2} 150"); time.sleep(.8)
     atras(); time.sleep(1); sh("input keyevent 4"); time.sleep(2); foto("86-prestado-salir")
     anotar("atrás no lo saca", not buscar(TODO + "|Albums|Álbumes", 1))
-    sh(f"am force-stop {APP}"); time.sleep(1); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+    sh(f"am force-stop {APP}"); time.sleep(1); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(4)
     anotar("cerrar la app a la fuerza tampoco", not buscar("Albums|Álbumes", 1)); foto("87-prestado-reabierta")
     anotar("con el PIN vuelve la galería", entrar()); al_inicio()
     r = buscar(TODO); cx, cy = centro(r[1]); sh(f"input swipe {cx} {cy} {cx} {cy} 900"); time.sleep(1)
@@ -634,7 +634,7 @@ def tocar_bloqueo():
 tocar("Settings|Ajustes"); foto("19-ajustes")
 anotar("tocar el bloqueo", tocar_bloqueo()); pin()
 tocar("Back|Atrás", espera=5)
-sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(4)
 anotar("al volver no enseña las fotos", not buscar(TODO, 2))
 captura = adb("exec-out", "screencap", "-p", binario=True)
 try:
@@ -647,7 +647,7 @@ if not buscar(TODO, 4):  # el emulador a veces va lento
     tocar("Unlock|Desbloquear", espera=3); pin()
 anotar("el PIN la abre", len(buscar(TODO, 8)) > 3)
 tocar("Settings|Ajustes"); tocar_bloqueo(); pin(); tocar("Back|Atrás", espera=5)
-sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4)
+sh("input keyevent 3"); time.sleep(2); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(4)
 anotar("se puede quitar el bloqueo", len(buscar(TODO, 8)) > 3)
 sh("locksettings clear --old 1234")
 sh("cmd uimode night no"); foto("20-claro", 4)
@@ -655,7 +655,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     adb("uninstall", APP); anotar("instalar versión final", "Success" in adb("install", os.environ["APK_FINAL"]))
     for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
         sh(f"pm grant {APP} android.permission.{p}")
-    sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(4)
+    sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(4)
     tocar("Classic|Clásico", espera=15); anotar("bienvenida en la versión final", tocar("Continue|Continuar")); time.sleep(2)
     anotar("la versión final muestra fotos", len(buscar(TODO, 15)) > 5)
     anotar("la versión final abre una foto", tocar(FOTO) and bool(buscar("Share|Compartir", 5))); foto("25-final"); atras()
@@ -665,7 +665,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     al_inicio(); anotar("la versión final abre un álbum", tocar("Albums|Álbumes") and tocar("Camera") and len(buscar(TODO, 8)) > 3); atras(); al_inicio()
     if copia_ajustes:
         tocar("Settings|Ajustes")
-        en_ajustes("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("ktools-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
+        en_ajustes("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("alkoba-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
         buscar_fotos("playa"); anotar("tras reinstalar recupera las etiquetas", len(buscar(FOTO, 8)) == 1); foto("60-recuperado")
 errores = errores_previos + "".join(b for b in re.split(r"(?=.*FATAL EXCEPTION)", adb("logcat", "-d", "-b", "crash"), flags=re.M)
                                     if "shell-induced crash" not in b)  # ese lo provocó la prueba

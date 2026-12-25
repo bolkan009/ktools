@@ -155,7 +155,7 @@ private fun PantallaPermiso(mostrarAjustes: Boolean, alPedir: () -> Unit, alAbri
         Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, androidx.compose.ui.Alignment.CenterVertically),
     ) {
-        TituloPuntos(stringResource(R.string.app_name), tamano = 40.sp)
+        TituloPuntos(stringResource(R.string.marca), tamano = 40.sp)
         Text(stringResource(R.string.permiso_titulo), style = MaterialTheme.typography.titleLarge)
         Text(
             stringResource(R.string.permiso_texto),

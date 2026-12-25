@@ -2,7 +2,7 @@
 import io, re, statistics, subprocess, sys, time
 from PIL import Image, ImageStat
 
-APP, CUANTAS = "dev.ktools.galeria", 6000
+APP, CODIGO, CUANTAS = "io.github.bolkan009.alkoba.galeria", "dev.ktools.galeria", 6000
 
 
 def adb(*a, binario=False):
@@ -64,7 +64,7 @@ def resumen(nombre):
 
 def arranque(nombre):
     """Inicio y duración, en ms, de lo que más ocupa. En qué se va el tiempo desde que se toca el icono."""
-    sh(f"am force-stop {APP}"); time.sleep(2); empezar_traza(); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
+    sh(f"am force-stop {APP}"); time.sleep(2); empezar_traza(); sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(5)
     pid, tramos = traza()
     if not tramos: return print(f"MEDIDA {nombre} arranque: sin traza")
     cero = min(t[2] for t in tramos)
@@ -92,21 +92,23 @@ sh(f"cd /sdcard/DCIM/Muchas; i=0; while [ $i -lt {CUANTAS} ]; do d=$((i/20)); [ 
    "IMG_$((2015+d/336))$(printf %02d $((d/28%12+1)))$(printf %02d $((d%28+1)))_10$(printf %02d $((i%60)))$(printf %02d $((i%53))).jpg; i=$((i+1)); done")
 print(sh("content call --method scan_volume --uri content://media --arg external_primary"))
 for nombre, apk in (("anterior", sys.argv[1]), ("nueva", sys.argv[2])):
-    adb("uninstall", APP); print(adb("install", apk).strip())
+    for a in ("io.github.bolkan009.alkoba.galeria", CODIGO): adb("uninstall", a)
+    print(adb("install", apk).strip())
+    APP = "io.github.bolkan009.alkoba.galeria" if "io.github.bolkan009.alkoba.galeria" in sh("pm list packages") else CODIGO  # hasta la 0.13 se llamaba de otra forma
     for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE"): sh(f"pm grant {APP} android.permission.{p}")
-    sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(6)
+    sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(6)
     sh("uiautomator dump /sdcard/v.xml"); b = re.search(r'text="Continue"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/v.xml"))
     if b: x0, y0, x1, y1 = map(int, b.groups()); sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
     time.sleep(45)  # primera vez: lee las fechas
     # Recién instalada, Android aún no la ha optimizado: así va los primeros días.
-    sh(f"am force-stop {APP}; am start -W -n {APP}/.MainActivity"); time.sleep(6); arranque(nombre + " sin optimizar"); recorrer(nombre + " sin optimizar")
+    sh(f"am force-stop {APP}; am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(6); arranque(nombre + " sin optimizar"); recorrer(nombre + " sin optimizar")
     print(sh(f"cmd package compile -m speed-profile -f {APP}"))  # lo que Android hace solo mientras el teléfono carga
     abrir, volver = [], []
     for _ in range(6):
-        sh(f"am force-stop {APP}"); time.sleep(2); t = time.time(); sh(f"am start -n {APP}/.MainActivity")
+        sh(f"am force-stop {APP}"); time.sleep(2); t = time.time(); sh(f"am start -n {APP}/{CODIGO}.MainActivity")
         while not hay_fotos() and time.time() - t < 30: pass
         abrir.append(time.time() - t); time.sleep(4)
     for _ in range(6):
-        sh("input keyevent 3"); time.sleep(2); a = cpu(); sh(f"am start -n {APP}/.MainActivity"); time.sleep(4); volver.append(cpu() - a)
+        sh("input keyevent 3"); time.sleep(2); a = cpu(); sh(f"am start -n {APP}/{CODIGO}.MainActivity"); time.sleep(4); volver.append(cpu() - a)
     print(f"MEDIDA {nombre}: abrir {statistics.median(abrir):.2f} s {[round(x, 2) for x in abrir]} · CPU al volver {statistics.median(volver)} ms {volver}")
     arranque(nombre); recorrer(nombre)

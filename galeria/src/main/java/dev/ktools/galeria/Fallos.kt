@@ -71,7 +71,7 @@ object Fallos {
         if (cierres.isEmpty() && propios.isBlank()) return null
         val version = runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull()
         return listOf(
-            "Galería $version · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}",
+            "Alkoba Galería $version · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}",
             cierres.joinToString("\n"), propios,
         ).filter { it.isNotBlank() }.joinToString("\n\n")
     }

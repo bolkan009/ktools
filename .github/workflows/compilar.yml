@@ -28,5 +28,5 @@ jobs:
           for f in galeria/build/outputs/apk/release/*.apk; do python3 pruebas/revisar_apk.py "$f"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ktools-galeria-apk
+          name: alkoba-galeria-apk
           path: galeria/build/outputs/apk/debug/galeria-arm64-v8a-debug.apk

@@ -143,7 +143,7 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(Modifier.padding(horizontal = 12.dp)) {
-                    TextButton(onClick = { guardar.launch("ktools-ajustes.json") }) { Text(stringResource(R.string.guardar)) }
+                    TextButton(onClick = { guardar.launch("alkoba-ajustes.json") }) { Text(stringResource(R.string.guardar)) }
                     TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream")) }) { Text(stringResource(R.string.restaurar)) }
                 }
                 Etiqueta(R.string.fallos)

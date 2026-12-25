@@ -1,5 +1,5 @@
 name: Publicar versión firmada
-# Se activa al crear una etiqueta como v0.3.0
+# Se activa al crear una etiqueta como v1.0.0. Con guion, como v1.0.0-rc1, sale como versión de prueba.
 on:
   push:
     tags: ['v*']
@@ -23,8 +23,12 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do
             apk=galeria/build/outputs/apk/release/galeria-$abi-release-unsigned.apk
             python3 pruebas/revisar_apk.py "$apk"
-            cp "$apk" "sin-firmar/Ktools-Galeria-$GITHUB_REF_NAME-$abi.apk"
+            nombre=Alkoba-Galeria-$version
+            [ "$abi" = arm64-v8a ] || nombre+=-telefonos-antiguos
+            cp "$apk" "sin-firmar/$nombre.apk"
           done
+          codigo=$(sed -n 's/.*versionCode = //p' galeria/build.gradle.kts)
+          cat "galeria/fastlane/metadata/android/es-ES/changelogs/$codigo.txt" > sin-firmar/notas.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: sin-firmar, path: sin-firmar, retention-days: 3 }
   # Solo este trabajo ve la firma, y no ejecuta nada más que la herramienta de Android que firma.
@@ -45,13 +49,15 @@ jobs:
           if [ -z "$FIRMA_BASE64" ] || [ -z "$FIRMA_CLAVE" ]; then
             echo "::error::Faltan los secretos FIRMA_BASE64 y FIRMA_CLAVE. Ejecuta firma/crear-firma.ps1"; exit 1
           fi
-          firma=$RUNNER_TEMP/ktools.p12
+          firma=$RUNNER_TEMP/firma.p12
           trap 'rm -f "$firma"' EXIT
           base64 -d <<<"$FIRMA_BASE64" > "$firma"
           t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for a in apk/*.apk; do
             "$t/apksigner" sign --ks "$firma" --ks-type PKCS12 --ks-pass env:FIRMA_CLAVE "$a"
-            "$t/apksigner" verify --print-certs "$a"
+            # La huella pública de la firma Alkoba. Con otra firma, nadie podría actualizar.
+            "$t/apksigner" verify --print-certs "$a" | tee certificado.txt
+            grep -q a0d66c55280d78614661f994e616af018c0472c604533e9cfcd765466b7d221b certificado.txt || { echo "::error::No es la firma de Alkoba"; exit 1; }
           done
           rm -f apk/*.idsig
           cd apk && sha256sum *.apk | tee SHA256.txt
@@ -59,4 +65,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" apk/*.apk apk/SHA256.txt --prerelease --title "Ktools Galería $GITHUB_REF_NAME" --generate-notes
+        run: |
+          set -euo pipefail
+          tipo=--latest
+          [[ "$GITHUB_REF_NAME" != *-* ]] || tipo=--prerelease
+          gh release create "$GITHUB_REF_NAME" apk/*.apk apk/SHA256.txt "$tipo" --title "Alkoba Galería ${GITHUB_REF_NAME#v}" --notes-file apk/notas.md

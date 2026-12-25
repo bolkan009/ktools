@@ -1,8 +1,6 @@
 name: Probar en Android virtual
 on:
   workflow_dispatch:
-    inputs:
-      publicar: { type: boolean, default: false, description: 'Publicar el APK como versión de prueba si todo pasa' }
   push:
     branches: [main]
     paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
@@ -92,34 +90,3 @@ jobs:
           git add -f capturas
           git commit -qm "Capturas de prueba"
           git push -f origin capturas
-  descarga:
-    needs: probar
-    if: inputs.publicar
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with: { name: apk, path: apk }
-      - name: Publicar la misma compilación que se probó
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          set -euo pipefail
-          v=$(grep -oP 'versionName = "\K[^"]+' galeria/build.gradle.kts)
-          # La optimizada: la de depuración es la misma app, pero Android la ejecuta mucho más despacio.
-          mv apk/galeria-arm64-v8a-release.apk "Ktools-Galeria-$v-prueba.apk"
-          mv apk/galeria-armeabi-v7a-release.apk "Ktools-Galeria-$v-prueba-telefonos-antiguos.apk"
-          for f in Ktools-*.apk; do sha256sum "$f" > "$f.sha256"; done
-          cat > notas.md <<'FIN'
-          **Versión de prueba**, con firma temporal. Para Android 8 o posterior.
-
-          Descarga `Ktools-Galeria-VERSION-prueba.apk`. Solo si no se instala, usa la de teléfonos antiguos (32 bits).
-
-          Si tienes una versión anterior, desinstálala primero: tus fotos y tu bóveda no se borran, pero los favoritos sí.
-          Para conservarlos, guarda antes *Ajustes → Copia de ajustes* y restáurala después.
-
-          Bóveda: si olvidas la contraseña, nadie puede recuperar las fotos. Guarda otra copia de lo que no puedas perder.
-          FIN
-          sed -i "s/VERSION/$v/" notas.md
-          gh release create "v$v-prueba" Ktools-*.apk Ktools-*.sha256 --prerelease --target "$GITHUB_SHA" --title "Galería $v (prueba)" --notes-file notas.md

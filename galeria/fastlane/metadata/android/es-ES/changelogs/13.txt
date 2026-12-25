@@ -1,0 +1,7 @@
+Primera candidata a la versión final, con el nombre definitivo: Alkoba Galería.
+
+- Fotos que cargan a la medida de la pantalla y miniaturas por adelantado
+- Bóveda y lectura de archivos más seguras
+- Firma propia: las próximas versiones se instalan encima
+
+Para el teléfono es una app nueva. En la anterior guarda Ajustes, Copia de ajustes; restáurala aquí y desinstala la vieja. Tus fotos y tu bóveda no se borran.

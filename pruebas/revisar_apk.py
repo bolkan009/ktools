@@ -2,14 +2,14 @@
 Uso: revisar_apk.py app.apk [--depuracion]"""
 import glob, os, re, subprocess, sys
 
-APP = "dev.ktools.galeria"
+APP, CODIGO = "io.github.bolkan009.alkoba.galeria", "dev.ktools.galeria"
 P = "android.permission."
 # Cualquier permiso que no esté aquí detiene la compilación, también si lo añade una biblioteca.
 PERMISOS = {P + p for p in (
     "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
     "ACCESS_MEDIA_LOCATION", "USE_BIOMETRIC")} | {f"{APP}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 # Lo que otras apps pueden abrir. El último solo lo puede llamar el sistema, y se comprueba.
-EXPORTADOS = {f"{APP}.MainActivity": None, f"{APP}.VerActivity": None, f"{APP}.ElegirActivity": None,
+EXPORTADOS = {f"{CODIGO}.MainActivity": None, f"{CODIGO}.VerActivity": None, f"{CODIGO}.ElegirActivity": None,
               "androidx.profileinstaller.ProfileInstallReceiver": P + "DUMP"}
 
 apk, depuracion = sys.argv[1], "--depuracion" in sys.argv

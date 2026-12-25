@@ -14,9 +14,9 @@
 - [x] 0.11 Buscar el texto que aparece dentro de las fotos, y leerlo o copiarlo
 - [x] 0.12 Buscar por descripción ("perro en la playa") con un paquete opcional que se descarga aparte
 - [x] 0.13 Seguridad reforzada y fotos que cargan a la medida de la pantalla
-- [ ] 0.14 Collage, texto sobre fotos y accesibilidad
-- [ ] 1.0 Nombre definitivo, firma propia, compilaciones reproducibles y F-Droid
+- [ ] 1.0 Nombre definitivo (Alkoba Galería), firma propia y ficha para F-Droid
+- [ ] Después: compilaciones reproducibles, collage, texto sobre fotos y accesibilidad
 
-## La serie Ktools
+## La serie Alkoba
 
 Galería → Notas → Archivos → Calculadora y grabadora → Cámara. Todas comparten el módulo `core`.

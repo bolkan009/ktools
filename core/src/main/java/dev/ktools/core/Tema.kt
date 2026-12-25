@@ -233,7 +233,7 @@ private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
     )
 }
 
-/** Tema compartido por todas las apps de Ktools. */
+/** Tema compartido por todas las apps de Alkoba. */
 @Composable
 fun KtoolsTema(esquema: ColorScheme, estilo: Estilo, letra: Letra, contenido: @Composable () -> Unit) {
     CompositionLocalProvider(LocalEstilo provides estilo, LocalLetra provides letra) {

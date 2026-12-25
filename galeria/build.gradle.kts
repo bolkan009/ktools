@@ -13,12 +13,13 @@ android {
     namespace = "dev.ktools.galeria"
     compileSdk = 36
     defaultConfig {
-        // Provisional: cámbialo antes de publicar, después ya no se puede.
-        applicationId = "dev.ktools.galeria"
+        // Definitivo: si cambia, los teléfonos la tratan como otra app. Va con la cuenta de GitHub porque F-Droid rechaza dominios ajenos.
+        // El código conserva el paquete dev.ktools.galeria, que nadie ve.
+        applicationId = "io.github.bolkan009.alkoba.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.13.0"
+        versionCode = 13
+        versionName = "1.0.0-rc1"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {
