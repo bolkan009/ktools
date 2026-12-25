@@ -133,8 +133,9 @@ def dar_permiso():
 
 def terminar():
     registro = adb("logcat", "-d")
-    caidas = [l for l in registro.splitlines() if "FATAL EXCEPTION" in l or "ANR in app.alkoba" in l]
-    i = registro.find("FATAL EXCEPTION")
+    # Solo las de Alkoba: «uiautomator», que lee la pantalla para estas pruebas, también se cae a veces.
+    m = re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.alkoba|ANR in app\.alkoba", registro)
+    caidas, i = bool(m), m.start() if m else -1
     anotar("sin cierres inesperados", not caidas, registro[i:i + 2500] if i >= 0 else "")
     anotar("sin restos de copias a medias", ".ktparte" not in sh(f"find {SD} -name '*.ktparte' 2>/dev/null"))
     open(f"{SALIDA}/resultado.txt", "w").write("\n".join(notas) + f"\n\n{len(notas) - fallos} de {len(notas)}\n")

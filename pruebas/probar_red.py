@@ -17,7 +17,12 @@ open(f"{t}/grande.bin", "wb").write(FOTO)
 os.makedirs(f"{t}/Viaje/día 1"); open(f"{t}/Viaje/día 1/ñandú.txt", "w").write("hola"); open(f"{t}/Viaje/vacio.txt", "w").close()
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1")
 sh("svc power stayon true; input keyevent 82")
-sh(f"mkdir -p {SD}/Download {SD}/Documents"); adb("push", f"{t}/grande.bin", f"{SD}/Download/"); adb("push", f"{t}/Viaje", f"{SD}/Download/")
+sh(f"mkdir -p {SD}/Download {SD}/Documents"); 
+# Recién arrancado, Android tarda en aceptar archivos en la memoria.
+def subir():
+    adb("push", f"{t}/grande.bin", f"{SD}/Download/"); adb("push", f"{t}/Viaje", f"{SD}/Download/")
+    return hay("Download/grande.bin") and hay("Download/Viaje/día 1/ñandú.txt") and hay("Download/Viaje/vacio.txt")
+esperar(subir, 90)
 anotar("instalar Alkoba Archivos", "Success" in adb("install", "-r", "apk/alkoba-archivos.apk"))
 en_espanol(APP)
 sh("cmd uimode night yes"); adb("logcat", "-c"); dar_permiso()

@@ -72,6 +72,7 @@ sh(f"am start -W -n {PANTALLA}"); foto("01-permiso", 3)
 if buscar(".*isn.t responding|.*no responde", 1): tocar("Wait|Esperar")  # el escritorio del emulador, no la app
 anotar("explica el permiso antes de pedirlo", bool(buscar("Permitir acceso", 15)))
 dar_permiso()
+if API >= 33: sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}")
 anotar("inicio con recientes", bool(buscar("Recientes", 30))); foto("02-inicio", 2)
 
@@ -189,7 +190,7 @@ anotar("crear carpeta cifrada", bool(buscar("Aún no hay nada.*", 25)) and hay("
 antes = huella("DCIM/con gps.jpg")
 ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado("incorrecta")
 anotar("otra contraseña no abre", bool(buscar("Contraseña incorrecta.*")))
-sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado(); tocar("Mover aquí")
+sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); ir(["DCIM"]); mantener(r"con gps\.jpg"); tocar("Mover"); abrir_privado(); tocar("Mover aquí", espera=25)
 anotar("mover cifra y quita el original", esperar(lambda: not hay("DCIM/con gps.jpg"), 25) and ".kta" in sh(f"ls {SD}/Documents/Privado"))
 anotar("dentro se ve su nombre", bool(buscar(r"con gps\.jpg")))
 anotar("fuera no se ve", "con gps" not in sh(f"grep -rl 'con gps' {SD}/Documents/Privado; ls {SD}/Documents/Privado"))
@@ -329,7 +330,7 @@ for nombre in ("Medianoche", "Océano", "Alto contraste"):
     for _ in range(5):
         if buscar(nombre, 1): break
         fila = buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 2)
-        if fila: y = centro(fila[-1])[1] - 80; sh(f"input swipe {ancho - 60} {y} {ancho // 3} {y} 400"); time.sleep(.6)
+        if fila: y = centro(fila[-1])[1] - 80; sh(f"input swipe {ancho * 3 // 4} {y} {ancho // 3} {y} 400"); time.sleep(.6)
     tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower().replace(" ", "-").replace("é", "e")}", 1); tocar("Ajustes")
 tocar("Original"); tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
 tocar("Inicio"); tocar("Ajustes"); tocar("Clásico"); foto("50-ajustes-clasico")
