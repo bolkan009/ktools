@@ -1,0 +1,100 @@
+BIEN  instalar la versión final
+BIEN  explica el permiso antes de pedirlo
+BIEN  inicio con recientes
+BIEN  abrir imágenes
+BIEN  abrir carpetas
+BIEN  carpetas primero y en orden ['Destino', 'Trabajo', 'Vacia', 'notas.txt']
+BIEN  crear carpeta
+BIEN  la carpeta existe
+BIEN  copiar con conflicto
+BIEN  conserva los dos
+BIEN  reemplazar manda lo viejo a la papelera
+BIEN  mover carpeta
+BIEN  renombrar
+BIEN  cambiar solo mayúsculas no pierde el archivo
+BIEN  a la papelera
+BIEN  deshacer
+BIEN  se ve en la papelera
+BIEN  hereda la papelera de Ktools /sdcard/.AlkobaPapelera /sdcard/.AlkobaPapelera/1-vieja /sdcard/.AlkobaPapelera/1-vieja/datos /sdcard/.AlkobaPapelera/1-vieja/datos/vieja.txt /sdcard/.AlkobaPapelera/1-vieja/info /sdcard/.AlkobaPapelera/1798206875128-fc71085f /sdcard/.AlkobaPapelera/1798206875128-fc71085f/datos /sdcard/.AlkobaPapelera/1798206875128-fc71085f/datos/notas.txt /sdcard/.AlkobaPapelera/1798206875128-fc71085f/info /sdcard/.AlkobaPapelera/.nomedia /sdcard/.AlkobaPapelera/1798206955954-b157adfd /sdcard/.AlkobaPapelera/1798206955954-b157adfd/datos /sdcard/.AlkobaPapelera/1798206955954-b157adfd/datos/COMPRA.txt /sdcard/.AlkobaPapelera/1798206955954-b157adfd/info find: '/sdcard/.KtoolsPapelera': No such file or directory
+BIEN  restaurar
+BIEN  editar texto
+BIEN  comprimir
+BIEN  el ZIP es correcto
+BIEN  mirar dentro del ZIP
+BIEN  extraer
+BIEN  ZIP malicioso rechazado
+BIEN  cifrar conserva el original
+BIEN  descifrar devuelve lo mismo
+BIEN  buscar
+BIEN  espacio por tipo
+BIEN  duplicados
+BIEN  de cada duplicado queda uno [True, False]
+BIEN  pestañas
+BIEN  dos paneles en horizontal
+BIEN  recibir de otra app
+BIEN  se guardó
+BIEN  no copia lo propio a petición de otra app (1)
+BIEN  no copia lo propio a petición de otra app (2)
+BIEN  los detalles dicen dónde se tomó
+BIEN  lo compartido no dice dónde
+BIEN  el original no cambia
+BIEN  crear carpeta cifrada
+BIEN  otra contraseña no abre
+BIEN  mover cifra y quita el original
+BIEN  dentro se ve su nombre
+BIEN  fuera no se ve
+BIEN  se cierra sola al minuto
+BIEN  sacar devuelve lo mismo
+BIEN  la ubicación se queda en Inicio
+BIEN  ver dentro de la ubicación
+BIEN  copiar a otra app
+BIEN  traer una carpeta de otra app
+BIEN  mapa del espacio
+BIEN  entrar en una carpeta del mapa
+BIEN  un archivo del mapa sale elegido en su carpeta
+BIEN  comparar
+BIEN  copiar lo que falta
+BIEN  y al otro lado
+BIEN  lo distinto no se toca
+BIEN  dice que son iguales
+BIEN  crear ZIP con contraseña
+BIEN  7-Zip lo abre solo con la contraseña
+BIEN  otra contraseña no abre el ZIP
+BIEN  extraer ZIP con contraseña
+BIEN  mirar dentro de un RAR
+BIEN  extraer RAR 5
+BIEN  extraer RAR 4
+BIEN  los enlaces no se extraen
+BIEN  RAR en partes total 236036
+-rw-rw---- 1 u0_a185 media_rw     20111 2011-08-18 16:14 LibarchiveAddingTest.html
+-rw-rw---- 1 u0_a185 media_rw 241647978 2011-08-18 13:47 ppmd_lzss_conversion_test.txt
+drwxrws--- 2 u0_a185 media_rw      4096 2026-12-25 14:12 testdir
+drwxrws--- 2 u0_a185 media_rw      4096 2026-12-25 14:12 testemptydir
+BIEN  otra contraseña no abre el RAR
+BIEN  ver los nombres ocultos de un RAR
+BIEN  extraer RAR 5 en partes con contraseña
+BIEN  extraer RAR 5 sin comprimir con contraseña
+BIEN  extraer RAR 4 con contraseña
+BIEN  extraer 7z con los nombres ocultos con contraseña
+BIEN  extraer 7z
+BIEN  extraer 7z con contraseña
+BIEN  extraer TAR
+BIEN  TAR malicioso rechazado
+BIEN  sin Shizuku, Android/data sigue cerrada
+BIEN  Shizuku en marcha
+BIEN  ver Android/data con Shizuku
+BIEN  ver los archivos de otra app
+BIEN  crear carpeta en Android/data
+BIEN  copiar a Android/data
+BIEN  renombrar en Android/data
+BIEN  copiar desde Android/data
+BIEN  borrar en Android/data
+BIEN  el asa lleva al final de una lista larga
+BIEN  tirar hacia abajo actualiza
+BIEN  elegir el estilo Clásico
+BIEN  elegir la letra del teléfono
+BIEN  volver al estilo Original respeta la letra elegida
+BIEN  sin cierres inesperados
+BIEN  sin restos de copias a medias
+
+94 de 94

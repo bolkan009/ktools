@@ -1,0 +1,36 @@
+BIEN  instalar Alkoba Archivos
+BIEN  sin Alkoba Red, explica qué falta
+BIEN  instalar Alkoba Red
+BIEN  se abre Alkoba Red
+BIEN  contraseña mala: lo dice
+BIEN  la conexión se queda en Inicio
+BIEN  ver lo que comparte el servidor
+BIEN  ver los archivos del servidor
+BIEN  Samba: copiar del teléfono al servidor
+BIEN  Samba: no quedan restos
+BIEN  Samba: crear carpeta
+BIEN  Samba: renombrar
+BIEN  Samba: copiar del servidor al teléfono
+BIEN  Samba: borrar
+BIEN  en una carpeta de solo lectura no se escribe
+BIEN  SSH: pide confirmar el servidor
+BIEN  Servidor: copiar del teléfono al servidor
+BIEN  Servidor: no quedan restos
+BIEN  Servidor: crear carpeta
+BIEN  Servidor: renombrar
+BIEN  Servidor: copiar del servidor al teléfono
+BIEN  Servidor: borrar
+BIEN  Nube: copiar del teléfono al servidor
+BIEN  Nube: no quedan restos
+BIEN  Nube: crear carpeta
+BIEN  Nube: renombrar
+BIEN  Nube: copiar del servidor al teléfono
+BIEN  Nube: borrar
+BIEN  servidor apagado: lo explica
+BIEN  otras apps no pueden pedir conexiones
+BIEN  la lista de conexiones
+BIEN  quitar una conexión
+BIEN  sin cierres inesperados
+BIEN  sin restos de copias a medias
+
+34 de 34
