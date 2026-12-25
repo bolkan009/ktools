@@ -2,15 +2,16 @@ package dev.ktools.archivos
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.view.Window
-import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -44,7 +43,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -132,36 +130,23 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
     }
 }
 
-/** Tocar fuera sin querer no debe borrar lo que se estaba escribiendo. */
-private val SIN_CIERRE_ACCIDENTAL = DialogProperties(dismissOnClickOutside = false)
-
 /**
- * Para los diálogos en los que se escribe: el teclado nunca tapa los botones. Sin pedirlo, Android decide solo si encoge la ventana o la desplaza,
- * y al desplazarla los puede tapar. Compose vuelve a dejarlo sin pedir cada vez que redibuja el diálogo, así que se pide otra vez justo después.
+ * Para los diálogos en los que se escribe. La ventana ocupa toda la pantalla y el hueco del teclado lo deja la propia app: si se le confía a Android,
+ * en la versión 16 a veces no mueve la ventana y el teclado tapa los botones. Tocar fuera sin querer tampoco borra lo escrito.
  */
 @Composable
 private fun DialogoConTeclado(
     onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit, dismissButton: @Composable () -> Unit,
-) {
-    val ventana = remember { arrayOfNulls<Window>(1) }
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        properties = SIN_CIERRE_ACCIDENTAL,
-        title = title,
-        text = {
-            val suya = (LocalView.current.parent as? DialogWindowProvider)?.window
-            SideEffect { ventana[0] = suya; suya.encogerConTeclado() }
-            text()
-        },
-        confirmButton = confirmButton,
-        dismissButton = dismissButton,
-    )
-    SideEffect { ventana[0].encogerConTeclado() } // va después de AlertDialog para que se ejecute después de lo suyo
-}
-
-@Suppress("DEPRECATION") // para la ventana de un diálogo no hay otra forma
-private fun Window?.encogerConTeclado() { this?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+) = AlertDialog(
+    onDismissRequest = onDismissRequest,
+    confirmButton = confirmButton,
+    modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 12.dp).wrapContentSize(),
+    dismissButton = dismissButton,
+    title = title,
+    text = text,
+    properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+)
 
 /** Pide un nombre y solo se cierra si sirvió. */
 @Composable

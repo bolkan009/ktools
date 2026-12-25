@@ -1,0 +1,35 @@
+name: Teclado en Android 16
+on: { push: { branches: [medir-archivos] } }
+permissions: { contents: read, actions: read }
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { cual: [antes, nueva] } }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - env: { GH_TOKEN: '${{ github.token }}', CUAL: '${{ matrix.cual }}' }
+        run: |
+          set -e
+          mkdir -p apk/x
+          if [ $CUAL = antes ]; then gh run download 51786112345 -n alkoba-archivos-apk -D apk/x; mv apk/x/alkoba-archivos.apk apk/antes.apk
+          else
+            export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
+            keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -validity 10000 -dname CN=Prueba
+            bash ./gradlew :archivos:assembleRelease --no-daemon -q; mv archivos/build/outputs/apk/release/archivos-release.apk apk/nueva.apk
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          python3 -m venv venv && venv/bin/pip install -q pillow
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env: { APK: 'apk/${{ matrix.cual }}.apk' }
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: venv/bin/python pruebas/probar_archivos.py 36 capturas/${{ matrix.cual }}
