@@ -11,7 +11,7 @@ abierto. La primera es la **Galería**.
 
 **[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
 
-## Galería 0.12
+## Galería 0.13
 
 - **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
   del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto
