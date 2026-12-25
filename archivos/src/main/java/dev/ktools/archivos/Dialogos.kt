@@ -2,6 +2,7 @@ package dev.ktools.archivos
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -40,14 +43,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.window.DialogWindowProvider
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun Dialogo(titulo: String, texto: String, aceptar: Int, alCerrar: () -> Unit, alAceptar: () -> Unit) = AlertDialog(
@@ -130,6 +134,17 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
 /** Tocar fuera sin querer no debe borrar lo que se estaba escribiendo. */
 private val SIN_CIERRE_ACCIDENTAL = DialogProperties(dismissOnClickOutside = false)
 
+/**
+ * Para los diálogos en los que se escribe. Sin pedirlo, Android decide solo si encoge la ventana o la desplaza, y al desplazarla el teclado puede
+ * tapar los botones.
+ */
+@Suppress("DEPRECATION") // para la ventana de un diálogo no hay otra forma
+@Composable
+private fun HuecoParaTeclado() {
+    val ventana = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect { ventana?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+}
+
 /** Pide un nombre y solo se cierra si sirvió. */
 @Composable
 private fun DialogoNombre(
@@ -159,6 +174,7 @@ private fun DialogoNombre(
         properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(titulo)) },
         text = {
+            HuecoParaTeclado()
             OutlinedTextField(
                 valor, { valor = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco),
                 singleLine = true, isError = error != null, label = { Text(stringResource(R.string.nombre)) },
@@ -187,6 +203,7 @@ private fun DialogoComprimir(vm: ArchivosViewModel, lista: List<Entrada>, alCerr
         properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(R.string.comprimir)) },
         text = {
+            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     nombre, { nombre = it }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, isError = malo, label = { Text(stringResource(R.string.nombre)) },
@@ -240,6 +257,7 @@ fun DialogoClaveZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alAbri
         properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(f.name) },
         text = {
+            HuecoParaTeclado()
             OutlinedTextField(
                 clave, { clave = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, label = { Text(stringResource(R.string.contrasena)) },
                 visualTransformation = PasswordVisualTransformation(), isError = error != null, supportingText = error?.let { { Text(vm.explicar(it)) } },
@@ -275,6 +293,7 @@ private fun DialogoClave(vm: ArchivosViewModel, h: Hoja.Clave, alCerrar: () -> U
         properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(if (h.cifrar) R.string.cifrar else R.string.descifrar)) },
         text = {
+            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(if (h.cifrar) R.string.cifrar_texto else R.string.descifrar_texto, h.f.name))
                 val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
@@ -314,6 +333,7 @@ private fun DialogoNuevaCifrada(vm: ArchivosViewModel, padre: File, alCerrar: ()
         properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(R.string.nueva_cifrada)) },
         text = {
+            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.nueva_cifrada_texto))
                 val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
