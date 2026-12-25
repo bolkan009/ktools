@@ -303,7 +303,7 @@ fun recordarAgregarUbicacion(vm: ArchivosViewModel): () -> Unit {
     return { runCatching { selector.launch(null) }.onFailure { vm.avisar(Motivo.OTRO) } }
 }
 
-private const val ALKOBA_RED = "app.alkoba.red"
+private const val ALKOBA_RED = "io.github.bolkan009.alkoba.red"
 
 /** Elige un PC o NAS en Alkoba Red, que es quien se conecta. Si no está instalada, lo explica. */
 @Composable

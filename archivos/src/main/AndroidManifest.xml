@@ -24,7 +24,7 @@
     <!-- Para saber si Shizuku y Alkoba Red están instalados. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
-        <package android:name="app.alkoba.red" />
+        <package android:name="io.github.bolkan009.alkoba.red" />
     </queries>
 
     <application

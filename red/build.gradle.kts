@@ -13,7 +13,7 @@ android {
     namespace = "dev.ktools.red"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.alkoba.red"
+        applicationId = "io.github.bolkan009.alkoba.red"
         minSdk = 26
         targetSdk = 36
         versionCode = 2

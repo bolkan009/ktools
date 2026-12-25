@@ -118,7 +118,7 @@ jobs:
           "$t/apksigner" verify --print-certs apk/alkoba-red.apk
           permisos=$("$t/aapt2" dump permissions apk/alkoba-red.apk)
           echo "$permisos" | tee -a apk/permisos.txt
-          if grep "^uses-permission" <<<"$permisos" | grep -Ev "android\.permission\.INTERNET'|app\.alkoba\.red\."; then
+          if grep "^uses-permission" <<<"$permisos" | grep -Ev "android\.permission\.INTERNET'|io\.github\.bolkan009\.alkoba\.red\."; then
             echo "::error::Alkoba Red pide permisos de más"; exit 1
           fi
           (cd apk && sha256sum *.apk | tee SHA256.txt; ls -l)

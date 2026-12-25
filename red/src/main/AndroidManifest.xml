@@ -24,7 +24,7 @@
             </intent-filter>
             <!-- Alkoba Archivos la abre para que elijas una conexión. -->
             <intent-filter>
-                <action android:name="app.alkoba.red.ELEGIR" />
+                <action android:name="io.github.bolkan009.alkoba.red.ELEGIR" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

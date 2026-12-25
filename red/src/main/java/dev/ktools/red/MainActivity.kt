@@ -178,5 +178,5 @@ class MainActivity : ComponentActivity() {
         finish()
     }
 
-    private companion object { const val ELEGIR = "app.alkoba.red.ELEGIR" }
+    private companion object { const val ELEGIR = "io.github.bolkan009.alkoba.red.ELEGIR" }
 }

@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from PIL import Image
 
 API, SALIDA = int(sys.argv[1]), sys.argv[2]
-APP, SD = "app.alkoba.archivos", "/sdcard"
+APP, SD = "io.github.bolkan009.alkoba.archivos", "/sdcard"
 PANTALLA = f"{APP}/dev.ktools.archivos.MainActivity"
 os.makedirs(SALIDA, exist_ok=True)
 notas, fallos = [], 0
@@ -137,7 +137,7 @@ def dar_permiso():
 def terminar():
     registro = adb("logcat", "-d")
     # Solo las de Alkoba: «uiautomator», que lee la pantalla para estas pruebas, también se cae a veces.
-    m = re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.alkoba|ANR in app\.alkoba", registro)
+    m = re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*Process: io\.github\.bolkan009\.alkoba|ANR in io\.github\.bolkan009\.alkoba", registro)
     caidas, i = bool(m), m.start() if m else -1
     anotar("sin cierres inesperados", not caidas, registro[i:i + 2500] if i >= 0 else "")
     anotar("sin restos de copias a medias", ".ktparte" not in sh(f"find {SD} -name '*.ktparte' 2>/dev/null"))

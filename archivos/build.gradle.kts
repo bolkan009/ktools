@@ -23,7 +23,7 @@ android {
     compileSdk = 36
     defaultConfig {
         // Provisional: cámbialo antes de publicar, después ya no se puede.
-        applicationId = "app.alkoba.archivos"
+        applicationId = "io.github.bolkan009.alkoba.archivos"
         minSdk = 26
         targetSdk = 36
         versionCode = 6

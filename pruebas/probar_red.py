@@ -3,7 +3,7 @@ import hashlib, os, re, shutil, tempfile, time
 from manejar import *
 
 PC, S = "10.0.2.2", "/tmp/servidores"  # así ve el emulador al ordenador
-RED = "app.alkoba.red"
+RED = "io.github.bolkan009.alkoba.red"
 
 
 def suma(datos): return hashlib.sha256(datos).hexdigest()
