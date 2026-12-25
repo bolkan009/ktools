@@ -98,9 +98,16 @@ anotar("cuadrícula con fotos", total > 5, f"({total} visibles)")
 anotar("agrupa por varios días", len(buscar("Yesterday|Ayer", 3)) == 1)
 anotar("abrir foto", tocar(FOTO)); foto("04-visor", 3)
 x, y = ancho // 2, alto // 2
-sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); foto("05-zoom", 2)
-sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); time.sleep(1.5)
+# La primera es la foto dañada: el zoom se prueba en la siguiente.
 sh(f"input swipe {int(ancho*.85)} {y} {int(ancho*.1)} {y} 200"); foto("06-siguiente", 3)
+sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); foto("05-zoom", 3)
+sh(f"input tap {x} {y} & sleep 0.08; input tap {x} {y}"); foto("06-sin-zoom", 3)
+def negro(nombre):
+    """Cuánto de la franja central queda sin foto: al ampliar, la foto la llena."""
+    im = Image.open(f"{SALIDA}/{nombre}.png").convert("L").crop((ancho // 4, alto // 6, ancho * 3 // 4, alto * 5 // 6))
+    return im.histogram()[0] / (im.width * im.height)
+anotar("doble toque amplía y vuelve", negro("05-zoom") < negro("06-siguiente") - .1 and abs(negro("06-sin-zoom") - negro("06-siguiente")) < .02,
+       f"({negro('06-siguiente'):.2f}, {negro('05-zoom'):.2f}, {negro('06-sin-zoom'):.2f})")
 if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
 
 sh(f"am start -n {APP}/.MainActivity"); time.sleep(1)
