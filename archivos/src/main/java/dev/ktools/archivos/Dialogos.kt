@@ -2,6 +2,7 @@ package dev.ktools.archivos
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.view.Window
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -135,15 +136,32 @@ fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
 private val SIN_CIERRE_ACCIDENTAL = DialogProperties(dismissOnClickOutside = false)
 
 /**
- * Para los diálogos en los que se escribe. Sin pedirlo, Android decide solo si encoge la ventana o la desplaza, y al desplazarla el teclado puede
- * tapar los botones.
+ * Para los diálogos en los que se escribe: el teclado nunca tapa los botones. Sin pedirlo, Android decide solo si encoge la ventana o la desplaza,
+ * y al desplazarla los puede tapar. Compose vuelve a dejarlo sin pedir cada vez que redibuja el diálogo, así que se pide otra vez justo después.
  */
-@Suppress("DEPRECATION") // para la ventana de un diálogo no hay otra forma
 @Composable
-private fun HuecoParaTeclado() {
-    val ventana = (LocalView.current.parent as? DialogWindowProvider)?.window
-    SideEffect { ventana?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
+private fun DialogoConTeclado(
+    onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit, dismissButton: @Composable () -> Unit,
+) {
+    val ventana = remember { arrayOfNulls<Window>(1) }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        properties = SIN_CIERRE_ACCIDENTAL,
+        title = title,
+        text = {
+            val suya = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect { ventana[0] = suya; suya.encogerConTeclado() }
+            text()
+        },
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+    )
+    SideEffect { ventana[0].encogerConTeclado() } // va después de AlertDialog para que se ejecute después de lo suyo
 }
+
+@Suppress("DEPRECATION") // para la ventana de un diálogo no hay otra forma
+private fun Window?.encogerConTeclado() { this?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
 
 /** Pide un nombre y solo se cierra si sirvió. */
 @Composable
@@ -169,12 +187,10 @@ private fun DialogoNombre(
             if (it == null) alCerrar()
         }
     }
-    AlertDialog(
+    DialogoConTeclado(
         onDismissRequest = alCerrar,
-        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(titulo)) },
         text = {
-            HuecoParaTeclado()
             OutlinedTextField(
                 valor, { valor = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco),
                 singleLine = true, isError = error != null, label = { Text(stringResource(R.string.nombre)) },
@@ -198,12 +214,10 @@ private fun DialogoComprimir(vm: ArchivosViewModel, lista: List<Entrada>, alCerr
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { foco.requestFocus() }
     val malo = nombre.text.isNotBlank() && !Motor.nombreValido(nombre.text.trim())
-    AlertDialog(
+    DialogoConTeclado(
         onDismissRequest = alCerrar,
-        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(R.string.comprimir)) },
         text = {
-            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     nombre, { nombre = it }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, isError = malo, label = { Text(stringResource(R.string.nombre)) },
@@ -252,12 +266,10 @@ fun DialogoClaveZip(vm: ArchivosViewModel, f: File, alCerrar: () -> Unit, alAbri
             if (r.getOrNull() == true) alAbrir(c) else error = r.exceptionOrNull()?.let(Motor::motivo) ?: Motivo.CONTRASENA
         }
     }
-    AlertDialog(
+    DialogoConTeclado(
         onDismissRequest = alCerrar,
-        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(f.name) },
         text = {
-            HuecoParaTeclado()
             OutlinedTextField(
                 clave, { clave = it; error = null }, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true, label = { Text(stringResource(R.string.contrasena)) },
                 visualTransformation = PasswordVisualTransformation(), isError = error != null, supportingText = error?.let { { Text(vm.explicar(it)) } },
@@ -288,12 +300,10 @@ private fun DialogoClave(vm: ArchivosViewModel, h: Hoja.Clave, alCerrar: () -> U
     var otra by remember { mutableStateOf("") }
     val corta = h.cifrar && clave.length < 8
     val sirve = clave.isNotEmpty() && !corta && (!h.cifrar || clave == otra)
-    AlertDialog(
+    DialogoConTeclado(
         onDismissRequest = alCerrar,
-        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(if (h.cifrar) R.string.cifrar else R.string.descifrar)) },
         text = {
-            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(if (h.cifrar) R.string.cifrar_texto else R.string.descifrar_texto, h.f.name))
                 val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
@@ -328,12 +338,10 @@ private fun DialogoNuevaCifrada(vm: ArchivosViewModel, padre: File, alCerrar: ()
     var otra by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Motivo?>(null) }
     var ocupado by remember { mutableStateOf(false) }
-    AlertDialog(
+    DialogoConTeclado(
         onDismissRequest = { if (!ocupado) alCerrar() },
-        properties = SIN_CIERRE_ACCIDENTAL,
         title = { Text(stringResource(R.string.nueva_cifrada)) },
         text = {
-            HuecoParaTeclado()
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.nueva_cifrada_texto))
                 val opciones = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
