@@ -448,6 +448,8 @@ if abrir_archivo("IMG_010"):
     anotar("elegir carpeta", tocar("Choose folder|Elegir carpeta") and tocar("Boveda", espera=12)); foto("51-selector", 2)
     tocar("Use this folder|Allow access to .*|Usar esta carpeta", espera=6); tocar("Allow|Permitir", espera=5)
     foto("52-boveda-clave", 3)
+    escribir("Password|Contraseña", "19851224"); anotar("avisa de una contraseña fácil", bool(buscar("That is easy to guess.*|Es fácil de adivinar.*", 5)))
+    sh("input keyevent 123; " + "input keyevent 67; " * 8)
     escribir("Password|Contraseña", CLAVE); escribir("Repeat the password|Repite la contraseña", CLAVE); sh("input keyevent 111"); time.sleep(1); foto("53-boveda-lista")
     anotar("crear bóveda", tocar("Create vault|Crear bóveda")); time.sleep(10)
     confirmado = tocar("Allow|Permitir" if API >= 30 else "Delete|Borrar", espera=40); time.sleep(3)

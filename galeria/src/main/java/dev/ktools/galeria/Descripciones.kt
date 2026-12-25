@@ -41,6 +41,9 @@ object Paquete {
         "vocabulario.txt" to "4240bbea32c4d7a0182f2347f6289c86f6ebfd605b6d5538c98d716338afa658",
     )
 
+    /** Bastante más de lo que ocupa. Un archivo falso podría inflarse hasta llenar el teléfono antes de comprobar su huella. */
+    private const val MAXIMO = 600L * 1024 * 1024
+
     private fun carpeta(contexto: Context) = File(contexto.filesDir, "descripcion-1")
     fun archivo(contexto: Context, nombre: String) = File(carpeta(contexto), nombre)
     fun instalado(contexto: Context) = carpeta(contexto).isDirectory
@@ -50,6 +53,7 @@ object Paquete {
         val temporal = File(contexto.filesDir, "descripcion-temporal").apply { deleteRecursively(); mkdirs() }
         try {
             val faltan = HUELLAS.toMutableMap()
+            var total = 0L
             ZipInputStream(contexto.contentResolver.openInputStream(uri) ?: throw IOException()).use { zip ->
                 while (faltan.isNotEmpty()) {
                     val entrada = zip.nextEntry ?: break
@@ -60,6 +64,8 @@ object Paquete {
                         while (true) {
                             val n = zip.read(parte)
                             if (n < 0) break
+                            total += n
+                            if (total > MAXIMO) throw IOException("No es el paquete publicado")
                             resumen.update(parte, 0, n)
                             salida.write(parte, 0, n)
                         }

@@ -85,6 +85,8 @@ object Exif {
         }
     } catch (e: Exception) {
         null
+    } catch (e: OutOfMemoryError) {
+        null
     }
 }
 

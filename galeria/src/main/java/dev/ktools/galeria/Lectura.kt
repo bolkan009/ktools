@@ -4,8 +4,6 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.os.Process
@@ -268,7 +266,7 @@ fun DialogoTexto(medio: Medio, alCerrar: () -> Unit) {
         },
         confirmButton = {
             if (!leido.isNullOrEmpty()) TextButton(onClick = {
-                contexto.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, leido))
+                copiarTexto(contexto, leido)
                 alCerrar()
             }) { Text(stringResource(R.string.copiar)) }
         },

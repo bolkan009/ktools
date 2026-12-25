@@ -32,11 +32,27 @@ object Cifrado {
     private const val TROZO = 1024 * 1024
     private val MARCA_BOVEDA = "KTBV1".toByteArray()
     private val MARCA_ARCHIVO = "KTA1".toByteArray()
+    private val COMUNES = setOf(
+        "password", "passw0rd", "contraseña", "contrasena", "clave", "secreto", "secreta", "qwerty", "qwertyui", "qwertyuiop", "asdfghjk",
+        "asdfghjkl", "zxcvbnm", "iloveyou", "teamo", "tequiero", "bienvenido", "welcome", "princesa", "princess", "football", "futbol",
+        "galeria", "boveda", "bóveda", "ktools", "alkoba", "admin", "administrador", "letmein",
+    )
     private val azar = SecureRandom()
 
     class Ficha(
         val nombre: String, val mime: String, val esVideo: Boolean, val fecha: Long, val duracion: Long, val miniatura: ByteArray,
     )
+
+    /**
+     * Quien copie la carpeta puede probar contraseñas sin límite en su computadora. Esto no mide lo buena que es:
+     * solo descarta las que caerían en minutos u horas.
+     */
+    fun esDebil(contrasena: CharSequence): Boolean {
+        if (contrasena.length < 8 || contrasena.toSet().size < 5) return true
+        if (contrasena.all { it.isDigit() } && contrasena.length < 14) return true
+        if (contrasena.zipWithNext { a, b -> b - a }.count { it in -1..1 } >= contrasena.length - 3) return true // abcdefgh1, 87654321a
+        return contrasena.toString().lowercase().trim { !it.isLetter() } in COMUNES
+    }
 
     /** Devuelve el contenido de `boveda.ktools` y la clave maestra. */
     fun crear(contrasena: CharArray, vueltas: Int = VUELTAS): Pair<ByteArray, ByteArray> {

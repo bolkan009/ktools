@@ -62,6 +62,8 @@ object Privacidad {
             if (medio.esVideo) Revelado(lugarDeVideo(contexto, medio)) else leerFoto(contexto, medio)
         } catch (e: Exception) {
             Revelado(Lugar.Desconocido)
+        } catch (e: OutOfMemoryError) {
+            Revelado(Lugar.Desconocido)
         }
         // Sin permiso, "no hay ubicación" no es de fiar: Android la borra de lo que leemos.
         return if (permitido) leido else Revelado(Lugar.Oculto, leido.camara, leido.movimiento)
@@ -121,6 +123,8 @@ object Privacidad {
         }
     } catch (e: Exception) {
         Estado.NO_SE
+    } catch (e: OutOfMemoryError) {
+        Estado.NO_SE
     }
 
     /** Borra la ubicación del original. Devuelve true solo si al volver a leerlo ya no está. */
@@ -143,6 +147,8 @@ object Privacidad {
             despues.lugar == Lugar.Ninguno
         }
     } catch (e: Exception) {
+        false
+    } catch (e: OutOfMemoryError) {
         false
     }
 

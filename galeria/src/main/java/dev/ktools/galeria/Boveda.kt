@@ -69,6 +69,9 @@ class BovedaViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var ocupada by mutableStateOf<String?>(null)
         private set
+    /** Su pantalla está abierta. Desde antes de escribir la contraseña, no debe salir en capturas ni grabaciones. */
+    var aLaVista by mutableStateOf(false)
+
     /** Recurso de texto con el último problema, o null. */
     var aviso by mutableStateOf<Int?>(null)
 
@@ -105,7 +108,7 @@ class BovedaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun crear(contrasena: CharArray) = trabajar(R.string.boveda_error) {
+    fun crear(contrasena: CharArray) = conClave(contrasena) {
         val c = carpeta!!
         if (c.listar().any { it.nombre == CABECERA }) throw IOException("Ya existe")
         val (datos, clave) = Cifrado.crear(contrasena)
@@ -120,12 +123,20 @@ class BovedaViewModel(app: Application) : AndroidViewModel(app) {
         entrar(clave)
     }
 
-    fun abrir(contrasena: CharArray) = trabajar(R.string.boveda_error) {
+    fun abrir(contrasena: CharArray) = conClave(contrasena) {
         val c = carpeta!!
         val cabecera = c.listar().first { it.nombre == CABECERA }
         val clave = Cifrado.abrir(c.abrir(cabecera.uri, "r").use { FileInputStream(it.fileDescriptor).readBytes() }, contrasena)
-        contrasena.fill('0')
         if (clave == null) withContext(Dispatchers.Main) { aviso = R.string.boveda_mal } else entrar(clave)
+    }
+
+    /** Pase lo que pase, la contraseña no se queda en la memoria. */
+    private fun conClave(contrasena: CharArray, accion: suspend () -> Unit) = trabajar(R.string.boveda_error) {
+        try {
+            accion()
+        } finally {
+            contrasena.fill('0')
+        }
     }
 
     private suspend fun entrar(clave: ByteArray) {

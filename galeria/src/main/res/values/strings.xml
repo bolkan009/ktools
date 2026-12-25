@@ -158,6 +158,7 @@
     <string name="boveda_mal">Contraseña incorrecta</string>
     <string name="boveda_no_todos">Algunos archivos no se pudieron guardar y siguen en tu galería.</string>
     <string name="boveda_nueva">Crea una contraseña de al menos 8 caracteres.</string>
+    <string name="boveda_debil">Es fácil de adivinar. Prueba con tres o cuatro palabras que no tengan relación.</string>
     <string name="boveda_advertencia">Si la olvidas, nadie podrá recuperar tus fotos: ni tú ni nosotros. Anótala en un lugar seguro.</string>
     <string name="contrasena">Contraseña</string>
     <string name="contrasena_repetir">Repite la contraseña</string>

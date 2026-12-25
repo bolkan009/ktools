@@ -58,21 +58,18 @@ def traza():
 def resumen(nombre):
     pid, tramos = traza()
     cuadros = sorted(d for h, n, _, d, _ in tramos if h == pid and n.startswith("Choreographer#doFrame"))
-    fotos = sorted(d for _, n, _, d, _ in tramos if n.startswith("ImageDecoder#decode"))
     def p(l, x): return f"{l[int((len(l) - 1) * x)]:.1f}" if l else "?"
-    print(f"MEDIDA {nombre}: preparar cuadro p50 {p(cuadros, .5)} p90 {p(cuadros, .9)} p99 {p(cuadros, .99)} ms, más de 8 ms: {sum(d > 8 for d in cuadros)} de {len(cuadros)}"
-          f" · abrir imagen p50 {p(fotos, .5)} p90 {p(fotos, .9)} ms, total {sum(fotos):.0f} ms en {len(fotos)}")
+    print(f"MEDIDA {nombre}: preparar cuadro p50 {p(cuadros, .5)} p90 {p(cuadros, .9)} p99 {p(cuadros, .99)} ms, más de 8 ms: {sum(d > 8 for d in cuadros)} de {len(cuadros)}")
 
 
 def arranque(nombre):
-    """En qué se va el tiempo desde que se toca el icono."""
+    """Inicio y duración, en ms, de lo que más ocupa. En qué se va el tiempo desde que se toca el icono."""
     sh(f"am force-stop {APP}"); time.sleep(2); empezar_traza(); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(5)
     pid, tramos = traza()
     if not tramos: return print(f"MEDIDA {nombre} arranque: sin traza")
     cero = min(t[2] for t in tramos)
     linea = [f"{n[:40]} {desde - cero:.0f}+{d:.0f}" for h, n, desde, d, hondo in sorted(tramos, key=lambda t: t[2]) if h == pid and d > 25]
-    fotos = [desde + d - cero for _, n, desde, d, _ in tramos if n.startswith("ImageDecoder#decode")]
-    print(f"MEDIDA {nombre} arranque: primera imagen a los {min(fotos, default=0):.0f} ms, 20 imágenes a los {(sorted(fotos)[19:20] or [0])[0]:.0f} ms · " + " | ".join(linea[:25]))
+    print(f"MEDIDA {nombre} arranque: " + " | ".join(linea[:25]))
 
 
 def recorrer(nombre):

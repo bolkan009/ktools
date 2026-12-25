@@ -13,9 +13,11 @@ class Parche(val pos: Long, val bytes: ByteArray)
  */
 object BorradorUbicacion {
     private const val MAXIMO = 48L * 1024 * 1024
+    private const val NIVELES = 8
     private val XMP = "http://ns.adobe.com/xap/1.0/\u0000"
-    private val GPS_ATRIBUTO = Regex("""\b\w+:GPS\w*\s*=\s*("[^"]*"|'[^']*')""")
-    private val GPS_ELEMENTO = Regex("""<(\w+:GPS\w*)\b[^>]*>[^<]*</\1\s*>""")
+    // Con longitudes limitadas: sin ellas, un archivo preparado a propósito tendría a la app buscando sin fin.
+    private val GPS_ATRIBUTO = Regex("""\b\w{1,40}:GPS\w{0,60}\s{0,20}=\s{0,20}("[^"]{0,300}"|'[^']{0,300}')""")
+    private val GPS_ELEMENTO = Regex("""<(\w{1,40}:GPS\w{0,60})\b[^<>]{0,300}>[^<]{0,300}</\1\s{0,20}>""")
 
     fun jpeg(entrada: InputStream): List<Parche>? {
         val e = Contador(entrada)
@@ -83,7 +85,8 @@ object BorradorUbicacion {
         }
     }
 
-    private fun vaciarCajas(d: ByteArray, desde: Int, hasta: Int): Boolean {
+    private fun vaciarCajas(d: ByteArray, desde: Int, hasta: Int, nivel: Int = 0): Boolean {
+        if (nivel > NIVELES) return false // un video normal tiene dos o tres
         var p = desde
         while (p + 8 <= hasta) {
             val largo = d.u32(p)
@@ -91,7 +94,7 @@ object BorradorUbicacion {
             if (largo < 8 || p + largo > hasta) return false
             val fin = p + largo.toInt()
             when (String(d, p + 4, 4, Charsets.ISO_8859_1)) {
-                "trak", "udta" -> if (!vaciarCajas(d, p + 8, fin)) return false
+                "trak", "udta" -> if (!vaciarCajas(d, p + 8, fin, nivel + 1)) return false
                 "\u00A9xyz", "loci" -> {
                     "free".forEachIndexed { i, l -> d[p + 4 + i] = l.code.toByte() }
                     d.fill(0, p + 8, fin)

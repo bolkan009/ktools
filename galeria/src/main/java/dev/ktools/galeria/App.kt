@@ -89,7 +89,7 @@ fun App(vm: GaleriaViewModel, boveda: BovedaViewModel, apariencia: Apariencia, a
 
     // Con el bloqueo activo, tampoco se ve en "recientes" ni en capturas de pantalla.
     val ventana = (contexto as? Activity)?.window
-    val secreta = vm.bloqueoActivo || boveda.estado == BovedaViewModel.Estado.ABIERTA
+    val secreta = vm.bloqueoActivo || boveda.aLaVista || boveda.estado == BovedaViewModel.Estado.ABIERTA
     LaunchedEffect(secreta) {
         if (secreta) ventana?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else ventana?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

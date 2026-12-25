@@ -155,6 +155,7 @@
     <string name="boveda_mal">Wrong password</string>
     <string name="boveda_no_todos">Some files could not be saved and are still in your gallery.</string>
     <string name="boveda_nueva">Create a password of at least 8 characters.</string>
+    <string name="boveda_debil">That is easy to guess. Try three or four unrelated words.</string>
     <string name="boveda_advertencia">If you forget it, nobody can recover your photos: not you, not us. Write it down somewhere safe.</string>
     <string name="contrasena">Password</string>
     <string name="contrasena_repetir">Repeat the password</string>
