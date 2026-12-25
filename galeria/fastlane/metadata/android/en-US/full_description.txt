@@ -1,0 +1,13 @@
+Alkoba Gallery shows and organizes the photos and videos on your phone and cannot send them anywhere: it has no internet permission.
+
+* What each photo reveals: see if it carries your location, remove it or share a clean copy
+* Password-encrypted vault, in the folder you choose. If you forget the password, nobody can recover the photos
+* Search the text that appears in your photos. Everything is read on your phone
+* Search by description, like "dog on the beach", with an optional package you download separately
+* Editor that saves a copy and never touches the original: crop, straighten, adjust and cover up details
+* Quick cleanup, albums, tags, favorites and duplicate copies
+* Lend your phone: show only the photos you choose
+* Lock with fingerprint, face or PIN
+* Original dotted style or a classic one, with several themes
+
+Works without Google services. On Android 10 and earlier there is no trash: deleting is permanent, and the app warns you.

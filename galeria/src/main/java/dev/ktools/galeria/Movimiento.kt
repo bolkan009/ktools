@@ -51,11 +51,13 @@ object Movimiento {
         val hayPistas = desdeElFinal != null || "MotionPhoto" in inicio || "MicroVideo" in inicio ||
             "MotionPhoto_Data" in cola || "LIVE_" in cola // Samsung; Huawei y Honor
         if (!hayPistas) return null
+        var intentos = 0
         var pos = 8L // un HEIC también empieza por "ftyp": ese no cuenta
         while (pos < total) {
             val trozo = canal.texto(pos, TROZO)
             var i = trozo.indexOf("ftyp")
             while (i >= 0) {
+                if (++intentos > 1000) return null
                 val caja = pos + i - 4
                 if (caja > 4 && canal.esVideo(caja)) return Video(caja, total - caja)
                 i = trozo.indexOf("ftyp", i + 1)

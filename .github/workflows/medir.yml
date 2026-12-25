@@ -1,38 +1,41 @@
 name: Medir fluidez
-# Compara esta rama con una versión publicada, con 6000 fotos.
+# Compara esta rama con otra rama o etiqueta, con 6000 fotos.
 on:
   push:
-    paths: ['pruebas/medir.py', '.github/workflows/medir.yml']
+    paths: ['pruebas/medir.py', '.github/workflows/medir.yml', 'build.gradle.kts', 'core/build.gradle.kts']
   workflow_dispatch:
     inputs:
-      anterior: { default: v0.9.0-prueba, description: 'Versión con la que se compara' }
+      anterior: { default: descripcion, description: 'Rama o etiqueta con la que se compara' }
 permissions:
   contents: read
 jobs:
   medir:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - name: Preparar las dos versiones
-        env: { GH_TOKEN: '${{ github.token }}', ANTERIOR: "${{ inputs.anterior || 'v0.9.0-prueba' }}" }
+        env: { ANTERIOR: "${{ inputs.anterior || 'descripcion' }}" }
         run: |
           set -euo pipefail
           export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
           keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -dname CN=Prueba
           bash ./gradlew :galeria:assembleRelease --no-daemon
-          gh release download "$ANTERIOR" --pattern '*.apk' --output anterior.apk
+          git fetch -q --depth 1 origin "$ANTERIOR" && git worktree add -q "$RUNNER_TEMP/antes" FETCH_HEAD
+          (cd "$RUNNER_TEMP/antes" && bash ./gradlew :galeria:assembleRelease --no-daemon)
+          cp "$RUNNER_TEMP/antes/galeria/build/outputs/apk/release/galeria-x86_64-release.apk" anterior.apk
           python3 -m venv venv && venv/bin/pip install -q pillow
           venv/bin/python -c "from PIL import Image; Image.linear_gradient('L').resize((1600, 1200)).convert('RGB').save('foto.jpg', quality=80)"
+          venv/bin/python -c "from PIL import Image; Image.effect_noise((1000, 750), 90).resize((4000, 3000), Image.BICUBIC).convert('RGB').save('grande.jpg', quality=88)"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 31
           arch: x86_64
           profile: pixel_6
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/release/galeria-x86_64-release.apk foto.jpg
+          script: venv/bin/python pruebas/medir.py anterior.apk galeria/build/outputs/apk/release/galeria-x86_64-release.apk foto.jpg grande.jpg

@@ -71,7 +71,10 @@ object Heif {
         val anchoIndice = if (v == 0) 0 else tam and 15
         var p = iloc + 6
         val total = m.num(p, if (v < 2) 2 else 4).also { p += if (v < 2) 2 else 4 }
+        // Sin tamaños no hay nada que leer, y un índice preparado a propósito daría miles de millones de vueltas.
+        if (anchoPos + anchoLargo + anchoIndice == 0) return null
         val lugares = ArrayList<Triple<Boolean, Long, Int>>()
+        var suma = 0L
         for (n in 0 until total) {
             val id = m.num(p, if (v < 2) 2 else 4).also { p += if (v < 2) 2 else 4 }
             val metodo = if (v == 0) 0 else (m.num(p, 2) and 15).toInt().also { p += 2 }
@@ -84,6 +87,9 @@ object Heif {
                 val largo = m.num(p, anchoLargo).also { p += anchoLargo }
                 val esExif = interesan[id] ?: continue
                 if (metodo != 0 || trozos != 1 || largo !in 1..MAXIMO) return null
+                // Muchas piezas pueden señalar los mismos bytes: sin este límite, una foto pequeña llenaría la memoria.
+                suma += largo
+                if (suma > MAXIMO) return null
                 lugares += Triple(esExif, base + pos, largo.toInt())
             }
         }

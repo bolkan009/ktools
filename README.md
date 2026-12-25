@@ -1,6 +1,6 @@
 # Alkoba
 
-**No eres el producto.** *Antes, Ktools.*
+*Antes, Ktools.*
 
 **Herramientas básicas para Android que no te espían.** Sin internet, sin anuncios, sin telemetría y de código
 abierto. Ya están la **Galería** y **Archivos**. Si quieres ver tu PC o tu NAS, hay un complemento aparte: **Red**.
@@ -56,12 +56,14 @@ El complemento que conecta Archivos con tu PC, tu NAS o un servidor. Es la únic
 - Un archivo que ya existía solo se reemplaza cuando el nuevo ha llegado entero
 - También funciona desde el selector de archivos de Android, para abrir o guardar en el NAS desde otras apps
 
-**[Descargar la versión de prueba](../../releases)** (sin cuenta de GitHub)
+## Alkoba Galería 1.0
 
-## Galería 0.11
+**[Descargar Alkoba Galería](../../releases)** (sin cuenta de GitHub)
 
 - **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
   del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto
+- **Buscar por lo que se ve:** escribe `perro en la playa` y salen las fotos parecidas. Necesita un
+  [paquete opcional de 147 MB](../../releases/tag/paquete-descripcion-1) que descargas con tu navegador. No reconoce caras
 - **A tu gusto desde el principio:** al instalar eliges el estilo Original o el Clásico, parecido a las apps de siempre, y
   la letra: Puntos, la de tu teléfono o Roboto. Se puede cambiar en Ajustes
 - Fotos y videos por día y por álbum, con la fecha en que se tomaron aunque los hayas copiado de otro teléfono
@@ -113,16 +115,19 @@ El complemento que conecta Archivos con tu PC, tu NAS o un servidor. Es la únic
 - Guarda en el teléfono únicamente tus ajustes, favoritos y etiquetas, qué fotos decidiste conservar, los últimos cierres inesperados, un índice de fechas y si cada archivo tiene ubicación (nunca cuál).
 - Si activas la búsqueda de texto, también guarda lo que leyó en cada foto. Queda en el espacio privado de la app, **sin
   cifrar por la app**, e incluye los álbumes ocultos, que no salen en los resultados. Se borra al apagarla.
+- Con el paquete opcional guarda, de la misma forma, 768 números que resumen cada foto. Al quitarlo se borran.
+- La app no descarga el paquete: abre el enlace en tu navegador, y solo acepta un archivo idéntico al publicado.
 - Dependencias: AndroidX, Jetpack Compose, las corrutinas de Kotlin y ZXing (Apache 2.0) para leer QR,
-  ONNX Runtime (MIT) para ejecutar los modelos y dos modelos de PaddleOCR (Apache 2.0) para leer texto. ONNX Runtime se
+  ONNX Runtime (MIT) para ejecutar los modelos y dos modelos de PaddleOCR (Apache 2.0) para leer texto. El paquete
+  opcional lleva SigLIP 2 de Google (Apache 2.0). ONNX Runtime se
   queda en la 1.22: las versiones más nuevas para Android piden internet e incluyen telemetría.
 - Archivos usa además zip4j, libarchive y XZ para los archivos comprimidos, y la API de Shizuku. Red usa smbj, JSch y OkHttp.
 
 ## Probar
 
-Descarga el APK desde [Releases](../../releases). Es una versión de prueba: cada una lleva una firma distinta, así que
-hay que desinstalar la anterior. Tus fotos y tu bóveda no se borran. Para conservar favoritos y etiquetas, usa antes
-*Ajustes → Copia de ajustes*.
+Descarga el APK desde [Releases](../../releases). Desde la 1.0 todas llevan la misma firma y se instalan encima de la
+anterior. Las que se llamaban Ktools (hasta la 0.12) son otra app para el teléfono: guarda *Ajustes → Copia de ajustes* en la
+vieja, restáurala en la nueva y desinstala la vieja. Tus fotos y tu bóveda no se borran.
 
 Cada cambio en la app se prueba solo en Android 10, 12 y 15 virtuales.
 

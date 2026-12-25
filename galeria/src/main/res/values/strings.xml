@@ -2,7 +2,6 @@
 <resources>
     <string name="marca" translatable="false">Alkoba</string>
     <string name="nombre_completo">Alkoba Galería</string>
-    <string name="app_name">Galería</string>
     <string name="fotos">Fotos</string>
     <string name="albumes">Álbumes</string>
     <string name="papelera">Papelera</string>
@@ -160,6 +159,7 @@
     <string name="boveda_mal">Contraseña incorrecta</string>
     <string name="boveda_no_todos">Algunos archivos no se pudieron guardar y siguen en tu galería.</string>
     <string name="boveda_nueva">Crea una contraseña de al menos 8 caracteres.</string>
+    <string name="boveda_debil">Es fácil de adivinar. Prueba con tres o cuatro palabras que no tengan relación.</string>
     <string name="boveda_advertencia">Si la olvidas, nadie podrá recuperar tus fotos: ni tú ni nosotros. Anótala en un lugar seguro.</string>
     <string name="contrasena">Contraseña</string>
     <string name="contrasena_repetir">Repite la contraseña</string>
@@ -213,4 +213,12 @@
     <string name="leer_ahora">Leer ahora</string>
     <string name="leer_texto">Leer texto</string>
     <string name="sin_texto">No encontré texto en esta foto.</string>
+    <string name="descripcion_titulo">Buscar por lo que se ve</string>
+    <string name="descripcion_explica">Escribe “perro en la playa” y salen las fotos parecidas. Necesita un paquete opcional de 147 MB. Descárgalo con tu navegador, vuelve aquí y elige el archivo. Todo se busca dentro del teléfono, y no reconoce de quién es una cara.</string>
+    <string name="descripcion_listo">Listo: ya puedes describir lo que buscas en tus %1$d fotos. Es aproximado y puede equivocarse.</string>
+    <string name="descripcion_apagar">Al apagarlo se borra el paquete y lo que leyó. Tus fotos no cambian.</string>
+    <string name="paquete_descargar">Descargar</string>
+    <string name="paquete_elegir">Elegir archivo</string>
+    <string name="paquete_mal">No se pudo usar ese archivo. Revisa que sea el paquete completo y que haya espacio libre.</string>
+    <string name="sin_navegador">No encontré un navegador para descargarlo.</string>
 </resources>

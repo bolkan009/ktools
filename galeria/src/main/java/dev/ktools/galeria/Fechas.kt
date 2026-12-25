@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.media.ExifInterface
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.DateTimeException
 import java.time.LocalDateTime
@@ -84,11 +85,13 @@ object Exif {
         }
     } catch (e: Exception) {
         null
+    } catch (e: OutOfMemoryError) {
+        null
     }
 }
 
 /** Recuerda las fechas ya leídas para no abrir cada foto en cada arranque. Se guarda solo en el teléfono. */
-class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 6) {
+class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(contexto, "fechas.db", null, 7) {
     class Entrada(val modificado: Long, val fecha: Long?)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -98,6 +101,7 @@ class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(con
         crearEtiquetas(db)
         crearConservadas(db)
         crearTextos(db)
+        crearResumenes(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
@@ -106,6 +110,7 @@ class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(con
         if (vieja < 4) crearEtiquetas(db)
         if (vieja < 5) crearConservadas(db)
         if (vieja < 6) crearTextos(db)
+        if (vieja < 7) crearResumenes(db)
     }
 
     // Guarda si hay ubicación o no, nunca cuál es.
@@ -126,10 +131,17 @@ class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(con
     private fun crearTextos(db: SQLiteDatabase) =
         db.execSQL("CREATE TABLE textos (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, texto TEXT NOT NULL)")
 
+    // Los números que resumen lo que se ve en cada foto; ver LectorFotos. Vacío si no se pudo abrir.
+    private fun crearResumenes(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE resumenes (id INTEGER PRIMARY KEY, modificado INTEGER NOT NULL, resumen BLOB NOT NULL)")
+
+    fun textosListos() = leidas("textos")
+    fun resumenesListos() = leidas("resumenes")
+
     /** Fotos ya leídas y la fecha de modificación que tenían entonces. */
-    fun textosListos(): Map<Long, Long> {
+    private fun leidas(tabla: String): Map<Long, Long> {
         val mapa = HashMap<Long, Long>()
-        readableDatabase.query("textos", arrayOf("id", "modificado"), null, null, null, null, null).use { c ->
+        readableDatabase.query(tabla, arrayOf("id", "modificado"), null, null, null, null, null).use { c ->
             while (c.moveToNext()) mapa[c.getLong(0)] = c.getLong(1)
         }
         return mapa
@@ -144,19 +156,42 @@ class IndiceFechas private constructor(contexto: Context) : SQLiteOpenHelper(con
         db.insertWithOnConflict("textos", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    fun guardarResumen(medio: Medio, resumen: ByteArray) = enLote { db ->
+        val fila = ContentValues().apply {
+            put("id", medio.id)
+            put("modificado", medio.modificado)
+            put("resumen", resumen)
+        }
+        db.insertWithOnConflict("resumenes", null, fila, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun resumenes(): Resumenes {
+        val ids = ArrayList<Long>()
+        val datos = ByteArrayOutputStream()
+        readableDatabase.rawQuery("SELECT id, resumen FROM resumenes WHERE length(resumen) > 0", null).use { c ->
+            while (c.moveToNext()) {
+                ids += c.getLong(0)
+                datos.write(c.getBlob(1))
+            }
+        }
+        return Resumenes(ids.toLongArray(), datos.toByteArray())
+    }
+
     fun conTexto(palabra: String): Set<Long> {
         val ids = HashSet<Long>()
         readableDatabase.rawQuery("SELECT id FROM textos WHERE instr(texto, ?) > 0", arrayOf(palabra)).use { c -> while (c.moveToNext()) ids += c.getLong(0) }
         return ids
     }
 
-    /** Olvida el texto de las fotos que ya no están: por ejemplo, las que se borraron o pasaron a la bóveda. */
-    fun conservarTextos(existentes: Set<Long>) {
-        val sobran = textosListos().keys - existentes
-        if (sobran.isNotEmpty()) enLote { db -> sobran.forEach { db.delete("textos", "id = ?", arrayOf(it.toString())) } }
+    /** Olvida lo leído en las fotos que ya no están: por ejemplo, las que se borraron o pasaron a la bóveda. */
+    fun conservarLeidas(existentes: Set<Long>) = listOf("textos", "resumenes").forEach { tabla ->
+        val sobran = leidas(tabla).keys - existentes
+        if (sobran.isNotEmpty()) enLote { db -> sobran.forEach { db.delete(tabla, "id = ?", arrayOf(it.toString())) } }
     }
 
     fun borrarTextos() = enLote { it.delete("textos", null, null) }
+
+    fun borrarResumenes() = enLote { it.delete("resumenes", null, null) }
 
     fun conservadas(): Set<Long> {
         val ids = HashSet<Long>()

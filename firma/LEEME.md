@@ -16,6 +16,7 @@ No subas esa carpeta a ningún lado ni la compartas por chat.
 
 ## Publicar una versión
 
-1. Sube `versionCode` y `versionName` en `galeria/build.gradle.kts`.
-2. Crea una etiqueta con el mismo número, por ejemplo `v0.3.0`. GitHub compila, firma, revisa que no haya permiso
+1. Sube `versionCode` y `versionName` en `galeria/build.gradle.kts`, y cuenta lo nuevo en
+   `galeria/fastlane/metadata/android/*/changelogs/<versionCode>.txt`.
+2. Crea una etiqueta con el mismo número, por ejemplo `v1.0.0`; con guion (`v1.0.0-rc1`) sale como versión de prueba. GitHub compila, firma, revisa que no haya permiso
    de internet y publica el APK en *Releases*.

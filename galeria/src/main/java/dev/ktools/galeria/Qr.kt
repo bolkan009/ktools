@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PersistableBundle
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -41,6 +42,13 @@ private fun leerCodigo(contexto: Context, medio: Medio): String? {
     return null
 }
 
+/** Android 13 y posteriores muestran lo copiado en pantalla: puede ser la clave de un Wi-Fi o un documento, así que se pide ocultarlo. */
+fun copiarTexto(contexto: Context, texto: String) {
+    val copia = ClipData.newPlainText(null, texto)
+    copia.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    contexto.getSystemService(ClipboardManager::class.java).setPrimaryClip(copia)
+}
+
 /** Muestra lo que dice el código. Nunca abre un enlace por su cuenta. */
 @Composable
 fun DialogoCodigo(medio: Medio, alCerrar: () -> Unit) {
@@ -58,7 +66,7 @@ fun DialogoCodigo(medio: Medio, alCerrar: () -> Unit) {
         confirmButton = {
             if (texto != null) {
                 TextButton(onClick = {
-                    contexto.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, texto))
+                    copiarTexto(contexto, texto)
                     alCerrar()
                 }) { Text(stringResource(R.string.copiar)) }
                 if (texto.startsWith("http://", true) || texto.startsWith("https://", true)) {

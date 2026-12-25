@@ -1,0 +1,13 @@
+Alkoba Galería muestra y organiza las fotos y videos de tu teléfono sin poder enviarlos a ningún lado: no tiene permiso de internet.
+
+* Qué revela cada foto: mira si lleva tu ubicación, bórrala o comparte una copia limpia
+* Bóveda cifrada con contraseña, en la carpeta que elijas. Si olvidas la contraseña, nadie puede recuperar las fotos
+* Busca el texto que aparece en tus fotos. Todo se lee dentro del teléfono
+* Busca por descripción, como "perro en la playa", con un paquete opcional que descargas aparte
+* Editor que guarda una copia y no toca el original: recortar, enderezar, ajustar y tapar datos
+* Limpieza rápida, álbumes, etiquetas, favoritos y copias repetidas
+* Prestar teléfono: enseña solo las fotos que elijas
+* Bloqueo con huella, rostro o PIN
+* Estilo original de puntos o clásico, con varios temas
+
+Funciona sin servicios de Google. En Android 10 y anteriores no hay papelera: el borrado es definitivo y la app lo avisa.

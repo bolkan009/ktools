@@ -15,6 +15,28 @@ import kotlin.math.sin
 /** Una imagen como lista de colores ARGB. */
 class Puntos(val color: IntArray, val ancho: Int, val alto: Int)
 
+/** Color entre cuatro puntos, de -1 a 1 y en el orden azul, verde, rojo que usan las redes de texto. */
+fun Puntos.muestra(x: Float, y: Float, destino: FloatArray) {
+    val cx = x.coerceIn(0f, ancho - 1f)
+    val cy = y.coerceIn(0f, alto - 1f)
+    val x0 = cx.toInt()
+    val y0 = cy.toInt()
+    val x1 = min(x0 + 1, ancho - 1)
+    val y1 = min(y0 + 1, alto - 1)
+    val fx = cx - x0
+    val fy = cy - y0
+    val a = color[y0 * ancho + x0]
+    val b = color[y0 * ancho + x1]
+    val c = color[y1 * ancho + x0]
+    val d = color[y1 * ancho + x1]
+    for (k in 0..2) {
+        val m = 8 * k
+        val arriba = (a shr m and 255) * (1 - fx) + (b shr m and 255) * fx
+        val abajo = (c shr m and 255) * (1 - fx) + (d shr m and 255) * fx
+        destino[k] = (arriba * (1 - fy) + abajo * fy) / 127.5f - 1f
+    }
+}
+
 /**
  * Lee el texto de una imagen sin salir del teléfono. Usa dos redes de PaddleOCR (Apache 2.0): una señala dónde hay
  * renglones y la otra lee cada uno. No depende de Android para poder probarlo también en una computadora.
@@ -212,28 +234,6 @@ class LectorTexto(zonas: ByteArray, letras: ByteArray, private val alfabeto: Str
                 FloatArray(b.remaining()).also(b::get)
             }
         }
-
-    /** Color entre cuatro puntos, de -1 a 1 y en el orden azul, verde, rojo que usan las dos redes. */
-    private fun Puntos.muestra(x: Float, y: Float, destino: FloatArray) {
-        val cx = x.coerceIn(0f, ancho - 1f)
-        val cy = y.coerceIn(0f, alto - 1f)
-        val x0 = cx.toInt()
-        val y0 = cy.toInt()
-        val x1 = min(x0 + 1, ancho - 1)
-        val y1 = min(y0 + 1, alto - 1)
-        val fx = cx - x0
-        val fy = cy - y0
-        val a = color[y0 * ancho + x0]
-        val b = color[y0 * ancho + x1]
-        val c = color[y1 * ancho + x0]
-        val d = color[y1 * ancho + x1]
-        for (k in 0..2) {
-            val m = 8 * k
-            val arriba = (a shr m and 255) * (1 - fx) + (b shr m and 255) * fx
-            val abajo = (c shr m and 255) * (1 - fx) + (d shr m and 255) * fx
-            destino[k] = (arriba * (1 - fy) + abajo * fy) / 127.5f - 1f
-        }
-    }
 
     override fun close() {
         redZonas.close()

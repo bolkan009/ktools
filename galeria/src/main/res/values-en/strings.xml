@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nombre_completo">Alkoba Gallery</string>
-    <string name="app_name">Gallery</string>
     <string name="fotos">Photos</string>
     <string name="albumes">Albums</string>
     <string name="papelera">Trash</string>
@@ -156,6 +155,7 @@
     <string name="boveda_mal">Wrong password</string>
     <string name="boveda_no_todos">Some files could not be saved and are still in your gallery.</string>
     <string name="boveda_nueva">Create a password of at least 8 characters.</string>
+    <string name="boveda_debil">That is easy to guess. Try three or four unrelated words.</string>
     <string name="boveda_advertencia">If you forget it, nobody can recover your photos: not you, not us. Write it down somewhere safe.</string>
     <string name="contrasena">Password</string>
     <string name="contrasena_repetir">Repeat the password</string>
@@ -207,4 +207,12 @@
     <string name="leer_ahora">Read now</string>
     <string name="leer_texto">Read text</string>
     <string name="sin_texto">No text found in this photo.</string>
+    <string name="descripcion_titulo">Search by what you see</string>
+    <string name="descripcion_explica">Type “dog on the beach” to find similar photos. It needs an optional 147 MB package. Download it with your browser, come back and choose the file. Everything is searched on your phone, and it does not recognize whose face it is.</string>
+    <string name="descripcion_listo">Done: you can now describe what you are looking for in your %1$d photos. It is approximate and can be wrong.</string>
+    <string name="descripcion_apagar">Turning it off deletes the package and what it read. Your photos do not change.</string>
+    <string name="paquete_descargar">Download</string>
+    <string name="paquete_elegir">Choose file</string>
+    <string name="paquete_mal">That file could not be used. Check that it is the complete package and that there is free space.</string>
+    <string name="sin_navegador">No browser found to download it.</string>
 </resources>

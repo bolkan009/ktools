@@ -1,0 +1,7 @@
+First candidate for the final version, with its final name: Alkoba Gallery.
+
+- Photos load at screen size and thumbnails are prepared ahead
+- Safer vault and file reading
+- Permanent signature: future versions install on top
+
+Your phone sees it as a new app. In the old one, save Settings, Settings backup; restore it here and uninstall the old one. Your photos and vault are not deleted.

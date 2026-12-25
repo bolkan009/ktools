@@ -337,7 +337,7 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
     }
     // La versión con todo el detalle solo se carga al ampliar, y se suelta al pasar a otra foto.
     var detallada by remember(medio.uri) { mutableStateOf<Bitmap?>(null) }
-    val ampliada by remember(medio.uri) { derivedStateOf { escala > 1.4f } }
+    val ampliada by remember(medio.uri) { derivedStateOf { escala > 1.15f } }
     LaunchedEffect(medio.uri, ampliada, visible) {
         if (!visible) detallada = null
         else if (ampliada && detallada == null) detallada = Imagenes.completa(contexto, medio)

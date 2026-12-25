@@ -80,6 +80,7 @@ os.utime(f"{viaje}/ANIMADA.jpg", (hoy.timestamp() - 9 * 86400,) * 2)
 
 codigo = segno.make("https://ejemplo.mx/ktools", error="m").to_pil(scale=12).convert("RGB")
 lienzo = paisaje(1200, 1600, 0.55); lienzo.paste(codigo, (350, 600)); lienzo.save(f"{viaje}/CODIGO.png")
+os.utime(f"{viaje}/CODIGO.png", (hoy.timestamp() - 9 * 86400,) * 2)  # la limpieza rápida borra la más nueva
 
 
 def nota(archivo, renglones):

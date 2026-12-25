@@ -2,9 +2,8 @@ name: Preparar paquete de descripción
 # Arma el paquete opcional para buscar por descripción y lo deja en un borrador, para revisarlo antes de publicarlo.
 on:
   workflow_dispatch:
-  push:
-    branches: [busqueda-ia]
-    paths: ['modelos/preparar_descripcion.py', '.github/workflows/preparar-paquete.yml']
+    inputs:
+      numero: { required: true, description: 'Número del paquete nuevo. Los publicados no se cambian: la app comprueba su huella' }
 permissions:
   contents: write
 jobs:
@@ -12,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' } # la última con ONNX Runtime 1.22, el mismo que lleva la app
       - run: |
@@ -21,7 +20,7 @@ jobs:
           python modelos/preparar_descripcion.py paquete
           sha256sum paquete/* *.zip | tee huellas.txt | sed 's/^/PAQUETE /'
       - name: Guardar en un borrador
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', N: '${{ inputs.numero }}' }
         run: |
-          gh release view paquete-descripcion-1 >/dev/null 2>&1 || gh release create paquete-descripcion-1 --draft --prerelease --title "Paquete para buscar por descripción (1)" --notes "En preparación."
-          gh release upload paquete-descripcion-1 ktools-buscar-por-descripcion-1.zip huellas.txt ejemplos.txt --clobber
+          mv ktools-buscar-por-descripcion.zip "ktools-buscar-por-descripcion-$N.zip"
+          gh release create "paquete-descripcion-$N" "ktools-buscar-por-descripcion-$N.zip" huellas.txt ejemplos.txt --draft --prerelease --title "Paquete para buscar por descripción ($N)" --notes "En preparación."
