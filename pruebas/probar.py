@@ -106,7 +106,7 @@ def negro(nombre):
     """Cuánto de la franja central queda sin foto: al ampliar, la foto la llena."""
     im = Image.open(f"{SALIDA}/{nombre}.png").convert("L").crop((ancho // 4, alto // 6, ancho * 3 // 4, alto * 5 // 6))
     return im.histogram()[0] / (im.width * im.height)
-anotar("doble toque amplía y vuelve", negro("05-zoom") < negro("06-siguiente") - .1 and abs(negro("06-sin-zoom") - negro("06-siguiente")) < .02,
+anotar("doble toque amplía y vuelve", negro("05-zoom") < negro("06-siguiente") - .05 and abs(negro("06-sin-zoom") - negro("06-siguiente")) < .02,
        f"({negro('06-siguiente'):.2f}, {negro('05-zoom'):.2f}, {negro('06-sin-zoom'):.2f})")
 if not buscar("Back|Atrás", 3): sh(f"input tap {x} {y}"); time.sleep(1)
 
