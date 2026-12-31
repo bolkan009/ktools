@@ -51,7 +51,7 @@ entrar("Descargas"); foto("05-descargas", 0)
 anotar("lanzar al muro", lanzar(r"lista\.txt", ancho // 2, alto - 90) and esperar(lambda: not hay("Download/lista.txt"))); foto("06-tirado", .2)
 anotar("deshacer", tocar("Deshacer", espera=5) and esperar(lambda: hay("Download/lista.txt")))
 time.sleep(2); tocar(r"Factura luz\.pdf"); time.sleep(2); foto("07-ficha", 0); anotar("tirar con el botón", tocar("Tirar") and esperar(lambda: not hay("Download/Factura luz.pdf"))); foto("08-muro", 0)
-time.sleep(6); anotar("lanzar arriba comparte", lanzar(r"Curso\.mp4", ancho // 2, 70)); time.sleep(3); foto("09-compartir", 0)
+time.sleep(6); anotar("lanzar arriba comparte", lanzar(r"lista\.txt", ancho // 2, 70)); time.sleep(3); foto("09-compartir", 0)
 encima = sh("dumpsys window | grep mCurrentFocus"); anotar("se abre Compartir", "ktools.archivos.MainActivity" not in encima, encima.strip()); atras() if "MainActivity" not in encima else None
 time.sleep(1); anotar("al bolsillo", lanzar(r"lista\.txt", 100, alto - 170) and bool(buscar("1 en el bolsillo", 5))); foto("10-bolsillo", 0)
 abrir(); entrar("Descargas"); u, d = donde(r"gemelo uno\.bin"), donde(r"gemelo dos\.bin")
@@ -69,7 +69,8 @@ tocar(r"Factura luz\.pdf"); time.sleep(2); foto("14-en-papelera", 0); anotar("re
 abrir(); sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://{SD}/DCIM/Camera/foto%2040.jpg'"); time.sleep(2)
 entrar("Cámara"); p = buscar(r"foto \d+\.jpg", 10)
 nombre = (p[0].get("content-desc") if p else "") or ""
-tocar(re.escape(nombre)); time.sleep(2); tocar("Tirar"); time.sleep(3); abrir(); entrar("Papelera"); tocar(re.escape(nombre)); time.sleep(2); tocar("Borrar"); tocar(r"¿Para siempre\?", espera=2)
+tocar(re.escape(nombre)); time.sleep(2); tocar("Tirar"); time.sleep(3); abrir(); entrar("Papelera"); tocar(re.escape(nombre)); time.sleep(2); p = donde("Borrar")
+if p: sh(f"input tap {p[0]} {p[1]}; sleep .5; input tap {p[0]} {p[1]}")
 anotar("borrar para siempre", esperar(lambda: nombre and not sh(f"find {SD}/ -name '{nombre}' 2>/dev/null").strip()), nombre)
 anotar("Android tampoco lo recuerda", not nombre or nombre not in sh("content query --uri content://media/external/images/media --projection _display_name").replace("\r", ""))
 
@@ -84,7 +85,7 @@ abrir(); entrar("Documentos"); tocar(r"nota 1\.txt"); time.sleep(2); tocar("Move
 
 abrir(); tocar("Más opciones"); foto("22-menu"); tocar("Nueva carpeta"); escribir("Proyectos"); tocar("Crear", -1)
 anotar("crear carpeta", esperar(lambda: hay("Proyectos"))); foto("23-carpeta", 3)
-tocar("Más opciones"); tocar("Ver los gestos"); anotar("guía de gestos", bool(buscar("Comparar", 4))); foto("24-gestos"); atras()
+tocar("Más opciones"); tocar("Ver los gestos"); anotar("guía de gestos", bool(buscar("Comprimir", 4))); foto("24-gestos"); atras()
 tocar("Aspecto"); foto("25-aspecto"); tocar("Agujero"); tocar("Medianoche"); foto("26-medianoche", 3); entrar("Descargas")
 p = donde(r"lista\.txt")
 if p and API >= 30: sh(f"input motionevent DOWN {p[0]} {p[1]}"); time.sleep(1); sh(f"input motionevent MOVE {ancho // 2} {alto // 2}"); time.sleep(1.5); foto("27-agujero", 0); sh(f"input motionevent MOVE {p[0]} {p[1]}; input motionevent UP {p[0]} {p[1]}"); time.sleep(2)
@@ -93,7 +94,7 @@ anotar("y de vuelta a los puntos", tocar("Vista de puntos", espera=3) or (tocar(
 sh("cmd uimode night no"); time.sleep(4); foto("30-claro", 0); sh("cmd uimode night yes")
 
 abrir(); sh(f"dumpsys gfxinfo {APP} reset > /dev/null"); entrar("Cámara"); atras(); time.sleep(2); entrar("Descargas"); time.sleep(1)
-print("   fluidez:", " | ".join(l.strip() for l in sh(f"dumpsys gfxinfo {APP}").splitlines() if re.search(r"Total frames|Janky frames:|^ *(50|90|95|99)th percentile", l)), flush=True)
+print("   fluidez:", " | ".join(l.strip() for l in sh(f"dumpsys gfxinfo {APP}").splitlines() if re.search(r"Total frames|Janky frames:|Slow|^ *(50|90|95|99)th percentile", l)), flush=True)
 time.sleep(25); sh(f"dumpsys gfxinfo {APP} reset > /dev/null"); time.sleep(5); m = re.search(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {APP}"))
 anotar("quieto no gasta batería", bool(m) and int(m[1]) < 20, m[1] if m else "")
 terminar()
