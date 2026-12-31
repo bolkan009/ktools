@@ -43,7 +43,7 @@
     <string name="confiar">Confiar</string>
     <string name="fallo_sin_conexion">No se pudo conectar. Comprueba que el servidor esté encendido, que estés en la misma red y que la dirección sea correcta.</string>
     <string name="fallo_clave">El usuario o la contraseña no son correctos.</string>
-    <string name="fallo_cambiado">El servidor no es el de antes. Abre Alkoba Red, edita la conexión y compruébalo.</string>
+    <string name="fallo_cambiado">El servidor no es el de antes. En Alkoba Archivos, abre Ajustes, Alkoba Red, y edita la conexión para comprobarlo.</string>
     <string name="fallo_permiso">El servidor no te da permiso para eso.</string>
     <string name="fallo_no_existe">Esa carpeta o archivo no existe en el servidor.</string>
     <string name="fallo_ya_existe">Ya existe algo con ese nombre.</string>

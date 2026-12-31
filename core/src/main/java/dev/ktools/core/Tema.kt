@@ -237,7 +237,8 @@ fun colores(contexto: Context, tema: Tema, oscuro: Boolean, negroPuro: Boolean):
     return if (oscuro && negroPuro) base.copy(background = Color.Black, surface = Color.Black) else base
 }
 
-private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
+/** Los colores de las pantallas a partir de los de un tema. */
+fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
     val borde = lerp(t.fondo, t.suave, 0.7f)
     return (if (oscuro) darkColorScheme() else lightColorScheme()).copy(
         primary = t.boton,

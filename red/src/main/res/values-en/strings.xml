@@ -43,7 +43,7 @@
     <string name="confiar">Trust</string>
     <string name="fallo_sin_conexion">Could not connect. Check that the server is on, that you are on the same network and that the address is right.</string>
     <string name="fallo_clave">The user or password is not correct.</string>
-    <string name="fallo_cambiado">The server is not the same as before. Open Alkoba Network, edit the connection and check it.</string>
+    <string name="fallo_cambiado">The server is not the same as before. In Alkoba Files, open Settings, Alkoba Network, and edit the connection to check it.</string>
     <string name="fallo_permiso">The server does not allow you to do that.</string>
     <string name="fallo_no_existe">That folder or file does not exist on the server.</string>
     <string name="fallo_ya_existe">Something with that name already exists.</string>

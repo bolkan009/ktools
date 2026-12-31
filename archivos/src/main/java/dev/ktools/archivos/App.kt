@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,18 +52,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +81,8 @@ import kotlinx.coroutines.delay
 
 /** Lo que se abre encima de las listas. */
 sealed interface Hoja {
-    data object Nueva : Hoja
+    /** [en]: dónde se crea. null: en la carpeta que se está viendo. */
+    data class Nueva(val en: String? = null) : Hoja
     data object ArchivoNuevo : Hoja
     data class Renombrar(val lista: List<Entrada>) : Hoja
     data class Comprimir(val lista: List<Entrada>) : Hoja
@@ -91,7 +98,7 @@ sealed interface Hoja {
 }
 
 @Composable
-fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
+fun App(vm: ArchivosViewModel, apariencia: Apariencia, paquete: PaqueteLeido?) {
     val contexto = LocalContext.current
     // Con el bloqueo activo, o en una carpeta cifrada, tampoco se ve en "recientes" ni en capturas de pantalla.
     val ventana = (contexto as? Activity)?.window
@@ -103,6 +110,7 @@ fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
     var acceso by remember { mutableStateOf(Permisos.hay(contexto)) }
     fun revisar() {
         acceso = Permisos.hay(contexto)
+        Extension.revisar(contexto)
         if (acceso) vm.refrescar()
     }
     var intentos by rememberSaveable { mutableStateOf(0) }
@@ -115,21 +123,23 @@ fun App(vm: ArchivosViewModel, apariencia: Apariencia) {
         runCatching { contexto.startActivity(Permisos.pantallaDelSistema(contexto)) }
             .onFailure { if (Build.VERSION.SDK_INT >= 30) contexto.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
     }
+    fun pedirAcceso() {
+        if (Build.VERSION.SDK_INT >= 30 || intentos >= 2) aAjustesDelSistema()
+        else pedir.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
             vm.bloqueada -> PantallaBloqueo(vm)
-            acceso -> Explorador(vm, apariencia)
-            else -> PantallaPermiso(apariencia) {
-                if (Build.VERSION.SDK_INT >= 30 || intentos >= 2) aAjustesDelSistema()
-                else pedir.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
-            }
+            !apariencia.configurada -> Bienvenida(vm, apariencia, acceso, ::pedirAcceso) { apariencia.terminarBienvenida(); if (acceso) vm.releerCampo() }
+            acceso -> Explorador(vm, apariencia, paquete)
+            else -> PantallaPermiso(::pedirAcceso)
         }
     }
 }
 
-/** Lo primero que se ve al instalar. El estilo cambia al momento, así que la propia pantalla sirve de muestra. */
+/** Si falta el permiso después de la bienvenida. */
 @Composable
-private fun PantallaPermiso(apariencia: Apariencia, alPedir: () -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+private fun PantallaPermiso(alPedir: () -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding()) {
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
@@ -140,8 +150,6 @@ private fun PantallaPermiso(apariencia: Apariencia, alPedir: () -> Unit) = Colum
             stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.permiso_texto else R.string.permiso_texto_viejo),
             Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Etiqueta(R.string.elige_estilo)
-        ElegirEstilo(apariencia)
     }
     Button(onClick = alPedir, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 52.dp)) {
         Text(stringResource(R.string.permitir), style = MaterialTheme.typography.titleMedium)
@@ -149,12 +157,16 @@ private fun PantallaPermiso(apariencia: Apariencia, alPedir: () -> Unit) = Colum
 }
 
 @Composable
-private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
+private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia, paquete: PaqueteLeido?) {
     val contexto = LocalContext.current
     var ajustes by rememberSaveable { mutableStateOf(false) }
     var hoja by remember { mutableStateOf<Hoja?>(null) }
     var zip by remember { mutableStateOf<File?>(null) }
     var texto by remember { mutableStateOf<File?>(null) }
+    var gestos by remember { mutableStateOf(false) }
+    var aspecto by remember { mutableStateOf(false) }
+    val tema = LocalCampo.current
+    val estado = remember { EstadoCampo(contexto, vm, tema) }
 
     fun abrir(e: Entrada) {
         val f = e.archivo
@@ -181,7 +193,34 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
     }
 
     BackHandler(enabled = vm.puedeVolver) { vm.atras() }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    val mixta = vm.ajustes.exploracion == Exploracion.MIXTA
+    /** De la lista a los puntos, en la misma carpeta. */
+    fun aPuntos() {
+        val aqui = when (vm.seccion) { CARPETAS -> vm.panel.carpeta; PAPELERA -> GRUPO_PAPELERA; else -> null }
+        vm.ajustes.verCampo(true)
+        vm.irASeccion(INICIO)
+        estado.irA(aqui)
+    }
+    /** De los puntos a la lista, también en la misma carpeta. */
+    fun aLista() {
+        val c = estado.campo.abierto
+        vm.ajustes.verCampo(false)
+        if (c?.clase == Clase.PAPELERA) vm.irASeccion(PAPELERA) else if (c != null) vm.abrir(Origen.Carpeta(c.clave))
+    }
+    val enPuntos = vm.ajustes.enCampo && vm.seccion == INICIO && vm.sitio == null && vm.comparacion == null && vm.mapa == null
+    val barras: @Composable () -> Unit = {
+        Column {
+            BarraTarea()
+            BarraAviso(vm) { hoja = Hoja.Fallos(it) }
+            BarraPegar(vm)
+            BarraComparar(vm)
+        }
+    }
+    if (enPuntos) {
+        PantallaPuntos(
+            vm, estado, tema, LocalMarcos.current, apariencia.letra, barras, ::abrir, { hoja = it }, { ajustes = true }, { aspecto = true }, { gestos = true }, if (mixta) ::aLista else null,
+        )
+    } else CompositionLocalProvider(LocalAPuntos provides if (mixta) ::aPuntos else null) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
         val donde = lugar(vm)
         val antes = remember { intArrayOf(donde.second) }
         val lado = remember(donde) { donde.second.compareTo(antes[0]).also { antes[0] = donde.second } }
@@ -198,10 +237,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
                 else -> PantallaEspacio(vm)
             }
         }
-        BarraTarea()
-        BarraAviso(vm) { hoja = Hoja.Fallos(it) }
-        BarraPegar(vm)
-        BarraComparar(vm)
+        barras()
         val p = vm.panel
         val sitio = vm.sitio
         val eligiendo = if (sitio != null) sitio.seleccion.isNotEmpty() else vm.seccion == CARPETAS && p.seleccion.isNotEmpty()
@@ -215,8 +251,11 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
                 is Sitio -> BarraSitio(vm, cual) { hoja = it }
                 null -> BarraInferior {
                     Pestana(R.string.inicio, Icons.Outlined.Home, vm.seccion == INICIO) { vm.irASeccion(INICIO) }
-                    Pestana(R.string.archivos, Icons.Outlined.Folder, vm.seccion == CARPETAS) { vm.irASeccion(CARPETAS) }
-                    Pestana(R.string.papelera, Icons.Outlined.Delete, vm.seccion == PAPELERA) { vm.irASeccion(PAPELERA) }
+                    // Quien eligió solo los puntos tiene ahí sus carpetas y su papelera.
+                    if (vm.ajustes.exploracion != Exploracion.PUNTOS) {
+                        Pestana(R.string.archivos, Icons.Outlined.Folder, vm.seccion == CARPETAS) { vm.irASeccion(CARPETAS) }
+                        Pestana(R.string.papelera, Icons.Outlined.Delete, vm.seccion == PAPELERA) { vm.irASeccion(PAPELERA) }
+                    }
                     Pestana(R.string.espacio, Icons.Outlined.DataUsage, vm.seccion == ESPACIO) { vm.irASeccion(ESPACIO) }
                 }
                 else -> BarraInferior {
@@ -229,9 +268,22 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
                 }
             }
         }
-    }
+    } }
 
-    Encima(Unit.takeIf { ajustes }) { PantallaAjustes(vm, apariencia, { hoja = Hoja.Licencias }) { ajustes = false } }
+    Encima(Unit.takeIf { aspecto }) { PantallaAspecto(vm, apariencia, paquete) { aspecto = false } }
+    Encima(Unit.takeIf { ajustes }) { PantallaAjustes(vm, apariencia, paquete, { hoja = Hoja.Licencias }, { gestos = true }) { ajustes = false } }
+    Encima(Unit.takeIf { gestos }) {
+        PantallaGestos({ g ->
+            // La demostración se ve en el campo.
+            gestos = false
+            ajustes = false
+            if (vm.ajustes.exploracion != Exploracion.CLASICA) {
+                vm.ajustes.verCampo(true)
+                vm.irASeccion(INICIO)
+                estado.demostrar(g)
+            }
+        }) { gestos = false }
+    }
     Encima(zip) { f -> PantallaZip(vm, f, { zip = null }, { hoja = Hoja.AbrirComo(it) }) }
     Encima(texto) { f -> PantallaTexto(f, { hoja = Hoja.AbrirComo(f) }) { cambio -> texto = null; if (cambio) vm.refrescar(cambio = true) } }
     hoja?.let { Hojas(vm, it) { hoja = null } }
@@ -247,6 +299,7 @@ private fun Explorador(vm: ArchivosViewModel, apariencia: Apariencia) {
             vm.paraEnviar = d.archivos
         }
     }
+    vm.cotejo?.let { DialogoCotejo(vm, it) }
     vm.conflicto?.let { DialogoConflicto(it, { vm.conflicto = null }, vm::pegar) }
 }
 
@@ -279,8 +332,21 @@ fun Cabecera(titulo: String, izquierda: @Composable () -> Unit = {}, derecha: @C
     derecha()
 }
 
+/** Lleva a la interfaz de puntos. null cuando la persona eligió usar solo la clásica. */
+val LocalAPuntos = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@Composable
+fun BotonAPuntos() {
+    val ir = LocalAPuntos.current ?: return
+    val nombre = stringResource(R.string.vista_puntos)
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = ir).semantics { contentDescription = nombre }, contentAlignment = Alignment.Center) {
+        DibujoPuntos("campo", Modifier.size(22.dp))
+    }
+}
+
 @Composable
 fun BotonesInicio(vm: ArchivosViewModel, alAjustes: () -> Unit) {
+    BotonAPuntos()
     BotonIcono(Icons.Filled.Search, R.string.buscar) { vm.buscarEn(Origen.Busqueda("", null)) }
     BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAjustes)
 }
@@ -337,7 +403,7 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
     val a = vm.aviso
     LaunchedEffect(a) {
         if (a == null) return@LaunchedEffect
-        delay(if (a.deshacer.isNotEmpty() || a.fallos.isNotEmpty()) 8000 else 4000)
+        delay(if (a.deshacer != null || a.fallos.isNotEmpty()) 8000 else 4000)
         if (vm.aviso === a) vm.aviso = null
     }
     Asoma(a) { x ->
@@ -355,8 +421,8 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
                         Text(stringResource(R.string.ver), color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
-                if (x.deshacer.isNotEmpty()) {
-                    TextButton(onClick = { vm.aviso = null; vm.restaurar(x.deshacer) }) {
+                if (x.deshacer != null) {
+                    TextButton(onClick = vm::deshacer) {
                         Text(stringResource(R.string.deshacer), color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
@@ -394,10 +460,13 @@ private fun BarraPegar(vm: ArchivosViewModel) = Asoma(
             )
             TextButton(onClick = { vm.portapapeles = null }) { Text(stringResource(R.string.cancelar)) }
             val listo = vm.puedePegar
-            Button(onClick = { if (listo) vm.pegar() else vm.irASeccion(CARPETAS) }) {
+            // En los puntos no hace falta cambiar de pantalla: basta con abrir una carpeta.
+            val enCampo = vm.ajustes.enCampo && vm.seccion == INICIO && vm.sitio == null
+            Button(onClick = { if (listo) vm.pegar() else vm.irASeccion(CARPETAS) }, enabled = listo || !enCampo) {
                 Text(
                     stringResource(
                         when {
+                            !listo && enCampo -> R.string.abre_carpeta
                             !listo -> R.string.elegir_carpeta
                             p.recibidos.isNotEmpty() || vm.sitio is SitioCifrado && !p.mover -> R.string.guardar_aqui
                             p.mover -> R.string.mover_aqui

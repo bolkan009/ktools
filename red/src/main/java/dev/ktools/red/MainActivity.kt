@@ -150,9 +150,10 @@ class MainActivity : ComponentActivity() {
         // Solo las apps de Alkoba pueden pedir una conexión por aquí. Las demás pasan por el selector de Android.
         val quien = callingPackage
         val eligiendo = intent?.action == ELEGIR
-        if (eligiendo && (quien == null || packageManager.checkSignatures(quien, packageName) != PackageManager.SIGNATURE_MATCH)) return finish()
+        val deArchivos = eligiendo || intent?.action == GESTIONAR
+        if (deArchivos && (quien == null || packageManager.checkSignatures(quien, packageName) != PackageManager.SIGNATURE_MATCH)) return finish()
         val apariencia = Apariencia(this)
-        if (eligiendo) apariencia.tomarDe(intent)
+        if (deArchivos) apariencia.tomarDe(intent)
         setContent {
             val oscura = apariencia.esOscura()
             val esquema = remember(apariencia.tema, oscura, apariencia.negroPuro) { colores(this, apariencia.tema, oscura, apariencia.negroPuro) }
@@ -178,5 +179,8 @@ class MainActivity : ComponentActivity() {
         finish()
     }
 
-    private companion object { const val ELEGIR = "io.github.bolkan009.alkoba.red.ELEGIR" }
+    private companion object {
+        const val ELEGIR = "io.github.bolkan009.alkoba.red.ELEGIR"
+        const val GESTIONAR = "io.github.bolkan009.alkoba.red.GESTIONAR"
+    }
 }

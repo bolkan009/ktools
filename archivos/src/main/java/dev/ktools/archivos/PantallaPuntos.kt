@@ -139,7 +139,9 @@ fun PantallaPuntos(
             estado.estrenado = true
             campo.arrancar()
         }
+        estado.atenderPendiente()
     }
+    LaunchedEffect(v) { estado.atenderDemostracion() }
     LaunchedEffect(vm.dentro) { vm.dentro?.let(campo::ponerDentro) }
     LaunchedEffect(estado.frase, vm.indice == null) {
         if (estado.frase.isNotBlank()) delay(280)
@@ -206,7 +208,7 @@ fun PantallaPuntos(
         }
         // Abajo: chips, regla de fechas y búsqueda.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()) {
-            AnimatedVisibility(!campo.llevando) { barras() }
+            AnimatedVisibility(!campo.llevando && abierto == null) { barras() }
             AnimatedVisibility(
                 libre && !campo.eligiendo, enter = fadeIn(tween(250)) + slideInVertically(tween(350)) { it / 5 }, exit = fadeOut(tween(150)) + slideOutVertically(tween(200)) { it / 5 },
             ) {
@@ -223,6 +225,8 @@ fun PantallaPuntos(
             if (abierto != null) ultimo = abierto
             ultimo?.let { Ficha(vm, estado, it, alAbrir, alPedir, ::atras) }
         }
+        // Con un archivo abierto, abajo están sus botones: los avisos salen arriba.
+        if (abierto != null) Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 52.dp)) { barras() }
         if (campo.llevandoConBoton) {
             Boton(R.string.cancelar, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 54.dp, end = 12.dp)) { campo.volver() }
         }
@@ -621,7 +625,7 @@ private fun Ficha(vm: ArchivosViewModel, estado: EstadoCampo, p: Punto, alAbrir:
             else R.string.parecidos to { campo.cerrar(); campo.atraer(Iman.parecidos(e, vm.indice?.porTipo?.get(e.tipo).orEmpty())) },
             (if (p.cifrado) R.string.descifrar else R.string.cifrar) to { campo.cerrar(); estado.cifrar(p); estado.ensenar("cifrar", R.string.pista_cifrar) },
             R.string.al_bolsillo to { campo.cerrar(); estado.alBolsillo(l); estado.ensenar("bolsillo", R.string.pista_bolsillo) },
-            (if (fijado) R.string.soltar_estrella else R.string.fijar) to { estado.fijar(l); if (!fijado) { campo.cerrar(); estado.ensenar("fijar", R.string.pista_fijar) } },
+            (if (fijado) R.string.soltar_estrella else R.string.fijar) to { campo.cerrar(); estado.fijar(l); if (!fijado) estado.ensenar("fijar", R.string.pista_fijar) },
             R.string.tirar to { campo.tirarCon(l); estado.ensenar("tirar", R.string.pista_tirar) },
         )
         botones.chunked(3).forEachIndexed { i, fila ->

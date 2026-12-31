@@ -26,8 +26,10 @@ android {
         applicationId = "io.github.bolkan009.alkoba.archivos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0"
+        versionCode = 7
+        versionName = "2.0"
+        // La de :red, para saber si la extensión que viene dentro es más nueva que la instalada.
+        buildConfigField("long", "VERSION_RED", "3L")
         // Los teléfonos de hoy (64 y 32 bits) y los Android virtuales. Cada uno añade más de 1 MB.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -57,6 +59,7 @@ android {
     buildFeatures {
         compose = true
         aidl = true
+        buildConfig = true
     }
     // Comprimida, la biblioteca nativa pesa menos de la mitad en la descarga.
     packaging { jniLibs { useLegacyPackaging = true } }

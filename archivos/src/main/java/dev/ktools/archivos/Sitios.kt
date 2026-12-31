@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.ktools.core.Apariencia
 import java.io.File
 
 /** Un lugar que no se recorre como las carpetas del teléfono. Se ve en lugar de la sección actual. */
@@ -303,23 +303,24 @@ fun recordarAgregarUbicacion(vm: ArchivosViewModel): () -> Unit {
     return { runCatching { selector.launch(null) }.onFailure { vm.avisar(Motivo.OTRO) } }
 }
 
-private const val ALKOBA_RED = "io.github.bolkan009.alkoba.red"
-
-/** Elige un PC o NAS en Alkoba Red, que es quien se conecta. Si no está instalada, lo explica. */
+/** Elige un PC o NAS en Alkoba Red, que es quien se conecta. Si no está activada, ofrece activarla. */
 @Composable
 fun recordarConectar(vm: ArchivosViewModel): () -> Unit {
     val contexto = LocalContext.current
     var falta by remember { mutableStateOf(false) }
     val selector = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let(vm::agregarUbicacion) }
+    val alcance = rememberCoroutineScope()
+    fun elegir() { runCatching { selector.launch(Extension.para(contexto, "ELEGIR")) }.onFailure { vm.avisar(Motivo.OTRO) } }
     if (falta) {
         AlertDialog(
             onDismissRequest = { falta = false }, title = { Text(stringResource(R.string.pc_o_nas)) }, text = { Text(stringResource(R.string.red_falta)) },
-            confirmButton = { TextButton(onClick = { falta = false }) { Text(stringResource(R.string.cerrar)) } },
+            confirmButton = { TextButton(onClick = { falta = false; activarRed(contexto, alcance, vm, ::elegir) }) { Text(stringResource(R.string.activar)) } },
+            dismissButton = { TextButton(onClick = { falta = false }) { Text(stringResource(R.string.cancelar)) } },
         )
     }
     return {
-        val hay = runCatching { contexto.packageManager.getPackageInfo(ALKOBA_RED, 0) }.isSuccess
-        if (!hay) falta = true else runCatching { selector.launch(Apariencia(contexto).ponerEn(Intent("$ALKOBA_RED.ELEGIR").setPackage(ALKOBA_RED))) }.onFailure { vm.avisar(Motivo.OTRO) }
+        Extension.revisar(contexto)
+        if (Extension.activa) elegir() else falta = true
     }
 }
 

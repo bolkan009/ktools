@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import dev.ktools.core.Apariencia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -82,6 +83,9 @@ object Extension {
             alTerminar(false)
         }
     }
+
+    /** Abre la extensión con el mismo aspecto que esta app. [accion]: ELEGIR una conexión o GESTIONAR las que hay. */
+    fun para(contexto: Context, accion: String): Intent = Apariencia(contexto).ponerEn(Intent("$RED.$accion").setPackage(RED))
 
     /** La ficha de Android de la extensión, desde donde se desinstala. */
     fun ficha(contexto: Context) { runCatching { contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", RED, null))) } }

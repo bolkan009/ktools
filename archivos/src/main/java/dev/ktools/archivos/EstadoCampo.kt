@@ -192,10 +192,22 @@ class EstadoCampo(contexto: Context, private val vm: ArchivosViewModel, tema: Te
         campo.atraer(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { i.buscar(base) })
     }
 
-    /** Abre en el campo la misma carpeta que se veía en la vista clásica. */
+    /** A dónde ir en cuanto se lean las carpetas, si todavía no se habían leído. */
+    private var pendiente: String? = null
+    private var porEnsenar: String? = null
+
+    /** Enseña un gesto en cuanto el campo esté a la vista. */
+    fun demostrar(gesto: String) { porEnsenar = gesto; version++ }
+    fun atenderDemostracion() { porEnsenar?.let { porEnsenar = null; campo.mostrar(it) } }
+    fun atenderPendiente() { pendiente?.let { pendiente = null; irA(it) } }
+
+    /** Abre en el campo la misma carpeta que se veía en la vista clásica. null: el inicio. */
     fun irA(ruta: String?) {
-        if (ruta == null || ruta == campo.abierto?.clave) return
+        if (ruta != null && ruta == campo.abierto?.clave) return
+        frase = ""
+        if (campo.grupos.isEmpty()) { pendiente = ruta; return }
         campo.alInicio()
+        if (ruta == null) return
         val g = campo.grupos.firstOrNull { it.clave == ruta }
         if (g != null) return campo.abrir(g)
         campo.grupos.firstOrNull { it.clave == vm.volumenes.firstOrNull { v -> ruta.startsWith(v.raiz) }?.raiz }?.let(campo::abrir)

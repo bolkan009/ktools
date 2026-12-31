@@ -18,13 +18,10 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Alkoba Archivos la abre para que elijas una conexión. -->
+            <!-- Es una extensión: no tiene icono. Alkoba Archivos la abre para que elijas una conexión o las gestiones. -->
             <intent-filter>
                 <action android:name="io.github.bolkan009.alkoba.red.ELEGIR" />
+                <action android:name="io.github.bolkan009.alkoba.red.GESTIONAR" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

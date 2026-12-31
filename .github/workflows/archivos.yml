@@ -4,7 +4,7 @@ name: Archivos
 on:
   workflow_dispatch:
   push:
-    branches: [main, archivos, seguridad]
+    branches: [main, archivos, seguridad, gratuita]
     paths:
       - 'archivos/**'
       - 'red/**'
@@ -59,7 +59,7 @@ jobs:
       - name: Pruebas y compilación
         run: |
           set -euo pipefail
-          bash ./gradlew :archivos:testDebugUnitTest :red:testDebugUnitTest :archivos:assembleRelease :red:assembleRelease --no-daemon --stacktrace
+          bash ./gradlew :core:testDebugUnitTest :archivos:testDebugUnitTest :red:testDebugUnitTest :archivos:assembleRelease :red:assembleRelease --no-daemon --stacktrace
           mkdir sin-firmar
           cp archivos/build/outputs/apk/release/archivos-release-unsigned.apk sin-firmar/alkoba-archivos.apk
           cp red/build/outputs/apk/release/red-release-unsigned.apk sin-firmar/alkoba-red.apk
@@ -102,7 +102,13 @@ jobs:
           fi
           export FIRMA_CLAVE
           t=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          for a in apk/*.apk; do "$t/apksigner" sign --ks "$firma" --ks-type PKCS12 --ks-pass env:FIRMA_CLAVE "$a"; done
+          firmar() { "$t/apksigner" sign --ks "$firma" --ks-type PKCS12 --ks-pass env:FIRMA_CLAVE "$1"; }
+          # La extensión, ya firmada, viaja dentro de Archivos para poder activarla sin descargar nada.
+          firmar apk/alkoba-red.apk
+          mkdir assets && cp apk/alkoba-red.apk assets/
+          zip -q -0 apk/alkoba-archivos.apk assets/alkoba-red.apk
+          "$t/zipalign" -P 16 -f 4 apk/alkoba-archivos.apk alineado.apk && mv alineado.apk apk/alkoba-archivos.apk
+          firmar apk/alkoba-archivos.apk
           rm -f apk/*.idsig
       - name: Comprobar firma y que no hay permiso de internet
         run: |
@@ -114,6 +120,9 @@ jobs:
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$permisos"; then
             echo "::error::El APK pide acceso a la red"; exit 1
           fi
+          unzip -p apk/alkoba-archivos.apk assets/alkoba-red.apk | cmp - apk/alkoba-red.apk
+          # Alkoba Red es una extensión: sin icono.
+          if "$t/aapt2" dump badging apk/alkoba-red.apk | grep launchable-activity; then echo "::error::Alkoba Red tiene icono"; exit 1; fi
           # Alkoba Red es la única que se conecta, y no debe pedir nada más: ni archivos, ni ubicación, ni contactos.
           "$t/apksigner" verify --print-certs apk/alkoba-red.apk
           permisos=$("$t/aapt2" dump permissions apk/alkoba-red.apk)

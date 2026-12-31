@@ -320,7 +320,10 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     // --- Leer ---
-    fun releer() = paneles.forEach { leer(it, silencioso = true) }
+    fun releer() {
+        paneles.forEach { leer(it, silencioso = true) }
+        releerCampo()
+    }
 
     private fun reordenar(p: Panel) {
         val (orden, alReves) = ajustes.ordenDe(p.carpeta)
@@ -477,7 +480,14 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     val puedePegar: Boolean get() = when (val s = sitio) {
         is SitioCifrado -> s.boveda != null && portapapeles?.archivos?.isNotEmpty() == true
         is SitioAjeno -> s.actual.aceptaNuevos && portapapeles?.archivos?.isNotEmpty() == true
-        null -> seccion == CARPETAS && panel.carpeta != null
+        null -> aqui != null
+    }
+
+    /** La carpeta que se está viendo, en la lista o en los puntos. */
+    private val aqui: String? get() = when (seccion) {
+        CARPETAS -> panel.carpeta
+        INICIO -> dentro?.clave?.takeIf { ajustes.enCampo && it != GRUPO_PAPELERA }
+        else -> null
     }
 
     fun pegar(respuesta: Conflicto? = null) {
@@ -487,7 +497,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             is SitioAjeno -> return subirA(s, p)
             null -> {}
         }
-        val destino = File(panel.carpeta ?: return)
+        val destino = File(aqui ?: return)
         if (p.ajenos.isNotEmpty()) return bajarA(destino, p.ajenos)
         if (p.recibidos.isNotEmpty()) return guardarRecibidos(p.recibidos, destino)
         if (respuesta == null) {

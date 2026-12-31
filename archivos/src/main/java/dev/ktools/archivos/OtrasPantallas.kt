@@ -61,6 +61,7 @@ fun PantallaPapelera(vm: ArchivosViewModel) {
             }
         } else {
             Cabecera(stringResource(R.string.papelera)) {
+                BotonAPuntos()
                 if (vm.tirados.isNotEmpty()) TextButton(onClick = { confirmar = vm.tirados }) { Text(stringResource(R.string.vaciar)) }
             }
         }
