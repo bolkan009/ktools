@@ -258,7 +258,7 @@ jobs:
         with: { name: 'archivos-capturas-puntos-${{ matrix.api }}', path: capturas }
   guardar:
     needs: [probar, probar-red, probar-puntos]
-    if: always() && needs.probar.result != 'skipped' && github.ref_name != 'gratuita'
+    if: always() && needs.probar.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -267,11 +267,12 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { pattern: 'archivos-capturas-*', path: capturas, merge-multiple: true }
       - name: Guardar en la rama "capturas-archivos"
+        env: { RAMA: "${{ github.ref_name == 'gratuita' && 'capturas-gratuita' || 'capturas-archivos' }}" }
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan capturas-archivos
+          git checkout --orphan "$RAMA"
           git rm -rqf --cached .
           git add -f capturas
           git commit -qm "Capturas de prueba de Archivos"
-          git push -f origin capturas-archivos
+          git push -f origin "$RAMA"

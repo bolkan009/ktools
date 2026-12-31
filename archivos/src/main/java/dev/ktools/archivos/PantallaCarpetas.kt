@@ -185,6 +185,7 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
         else -> stringResource(R.string.vacias)
     }
     Cabecera(titulo, izquierda = atras) {
+        if (ruta != null) BotonAPuntos()
         BotonIcono(Icons.Filled.Search, R.string.buscar) { vm.buscarEn(Origen.Busqueda("", ruta)) }
         if (ruta != null) {
             MenuMas(Icons.Filled.Add, R.string.crear) {
