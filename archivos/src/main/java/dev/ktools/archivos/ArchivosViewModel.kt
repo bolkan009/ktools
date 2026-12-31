@@ -57,8 +57,13 @@ class Portapapeles(
 /** Lo que se iba a compartir y los nombres de lo que quizá diga dónde se tomó. */
 class Dudosos(val archivos: List<File>, val nombres: List<String>)
 
-/** Mensaje breve. Con [deshacer], ofrece devolver a su sitio lo que se acaba de tirar. */
-class Aviso(val texto: String, val deshacer: List<Papelera.Tirado> = emptyList(), val fallos: List<Pair<String, Motivo>> = emptyList())
+/** Mensaje breve. Con [deshacer], ofrece dejarlo todo como estaba. */
+class Aviso(val texto: String, val deshacer: (() -> Unit)? = null, val fallos: List<Pair<String, Motivo>> = emptyList()) {
+    fun con(accion: (() -> Unit)?) = Aviso(texto, accion, fallos)
+}
+
+/** Dos archivos que se hicieron chocar. */
+class Cotejo(val a: Entrada, val b: Entrada, val iguales: Boolean)
 
 /** El mapa del espacio: dónde está y por dónde empezó. */
 class MapaAbierto(val raiz: String) {
@@ -69,7 +74,20 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     val ajustes = Ajustes(app)
     var volumenes by mutableStateOf(Volumen.todos(app))
         private set
-    val papelera = Papelera({ volumenes.map { File(it.raiz) } })
+    val papelera = Papelera({ volumenes.map { File(it.raiz) } }).apply {
+        // La memoria interna ya va cifrada y reparte lo que se escribe: machacar ahí solo la gasta. En una SD o un USB sí sirve.
+        machacar = { f -> ajustes.sinRastro && volumenes.any { it.extraible && Motor.esDentro(f, File(it.raiz)) } }
+        alBorrar = { t, rutas ->
+            if (ajustes.sinRastro) {
+                Rastros.borrar(app, t, rutas, volumenes.map { it.raiz })
+                val juntas = rutas.toSet() + t.datos.path
+                viewModelScope.launch {
+                    ajustes.olvidar(juntas)
+                    bolsillo = bolsillo.filter { it.ruta !in juntas }
+                }
+            }
+        }
+    }
     var tirados by mutableStateOf<List<Papelera.Tirado>>(emptyList())
         private set
     var tamanoPapelera by mutableStateOf(0L)
@@ -85,6 +103,22 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     var portapapeles by mutableStateOf<Portapapeles?>(null)
     var conflicto by mutableStateOf<Int?>(null) // cuántos nombres ya existen en el destino
     var aviso by mutableStateOf<Aviso?>(null)
+
+    /** Lo último que se hizo, para deshacerlo con dos dedos aunque el aviso ya no esté. */
+    private var deshacible: (() -> Unit)? = null
+
+    // --- Campo de puntos ---
+    /** Los grupos del inicio del campo. null: todavía no se han leído. */
+    var grupos by mutableStateOf<List<DatosGrupo>?>(null)
+        private set
+    /** Lo que hay en la carpeta abierta en el campo. */
+    var dentro by mutableStateOf<DatosGrupo?>(null)
+        private set
+    private var claveDentro: String? = null
+    /** Rutas que acaban de cambiar: el punto de antes es el mismo que el de ahora. */
+    val mudanzas = HashMap<String, String>()
+    var bolsillo by mutableStateOf<List<Entrada>>(emptyList())
+    var cotejo by mutableStateOf<Cotejo?>(null)
 
     var indice by mutableStateOf<Indice?>(null)
         private set
@@ -141,6 +175,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                 leer(p, silencioso = true)
             }
             leerPapelera()
+            leerCampo()
             when (val s = sitio) {
                 is SitioCifrado -> leerCifrada(s)
                 is SitioAjeno -> leerAjeno(s)
@@ -168,6 +203,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                     }
                 }
                 fechaIndice = SystemClock.elapsedRealtime()
+                leerCampo()
                 // Estas listas salen del índice; la de duplicados tarda, así que solo se rehace si se pide.
                 paneles.filter { it.origen !is Origen.Carpeta && it.origen !is Origen.Busqueda && it.origen != Origen.Duplicados }
                     .forEach { leer(it, silencioso = true) }
@@ -406,11 +442,13 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun <T> operar(titulo: Int, total: () -> Long, accion: (Control) -> T, bien: (T) -> Aviso?) {
         val empezo = Tareas.lanzar(app, titulo, total, accion) { r ->
-            aviso = when {
+            val a = when {
                 r == null -> Aviso(texto(R.string.cancelada))
                 r.isSuccess -> bien(r.getOrThrow())
                 else -> Aviso(explicar(Motor.motivo(r.exceptionOrNull()!!)))
             }
+            aviso = a
+            deshacible = a?.deshacer
             refrescar(cambio = true)
         }
         if (empezo) panel.seleccion = emptySet() else aviso = Aviso(texto(R.string.ocupada))
@@ -466,7 +504,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             { c -> Motor.pasar(p.archivos, destino, p.mover, respuesta ?: Conflicto.CONSERVAR, papelera, c).also { Abrir.avisarCambios(app, it.cambios) } },
         ) { r ->
             portapapeles = null
-            resumir(r, if (p.mover) R.plurals.movidos else R.plurals.copiados).conVelocidad()
+            alPasar(r, p.mover)
         }
     }
 
@@ -516,7 +554,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             // Los cambios se avisan con las rutas de antes, así que hay que anotarlas ya.
             val dentro = if (f.isDirectory) ArrayList<File>().also { l -> Motor.recorrer(f) { h, _ -> if (l.size < 3000) l += h } } else listOf(f)
             try {
-                r.tirados += papelera.tirar(f)
+                r.tirados += papelera.tirar(f, if (ajustes.sinRastro) Rastros.medios(app, dentro) else emptyList())
                 r.cambios += dentro
                 r.bien++
             } catch (e: Exception) {
@@ -525,14 +563,17 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         Abrir.avisarCambios(app, r.cambios)
         r
-    }) { r -> resumir(r, R.plurals.tirados).let { Aviso(it.texto, r.tirados, r.fallos) } }
+    }) { r ->
+        r.tirados.forEach { mudanzas[it.original.path] = it.datos.path }
+        resumir(r, R.plurals.tirados).con(if (r.tirados.isEmpty()) null else ({ restaurar(r.tirados) }))
+    }
 
     fun restaurar(lista: List<Papelera.Tirado>) = operar(R.string.restaurando, { 0L }, { c ->
         val r = Resultado()
         for (t in lista) {
             c.avanzar(0, t.original.name)
             try {
-                r.cambios += papelera.restaurar(t)
+                r.cambios += papelera.restaurar(t).also { r.pares += t.datos to it }
                 r.bien++
             } catch (e: Exception) {
                 r.fallos += t.original.name to Motor.motivo(e)
@@ -540,13 +581,17 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         Abrir.avisarCambios(app, r.cambios)
         r
-    }) { resumir(it, R.plurals.restaurados) }
+    }) { r ->
+        r.pares.forEach { (a, b) -> mudanzas[a.path] = b.path }
+        val vueltos = r.pares.map { it.second }
+        resumir(r, R.plurals.restaurados).con(if (vueltos.isEmpty()) null else ({ tirar(vueltos) }))
+    }
 
     fun borrarSiempre(lista: List<Papelera.Tirado>) = operar(R.string.borrando, { 0L }, { c ->
         val r = Resultado()
         for (t in lista) {
             c.avanzar(0, t.original.name)
-            if (runCatching { papelera.borrar(t) }.isSuccess) r.bien++ else r.fallos += t.original.name to Motivo.OTRO
+            if (runCatching { papelera.borrar(t, c) }.onFailure { if (it is CancellationException) throw it }.isSuccess) r.bien++ else r.fallos += t.original.name to Motivo.OTRO
         }
         r
     }) { resumir(it, R.plurals.borrados) }
@@ -570,14 +615,22 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun crear(nombre: String, carpeta: Boolean, alTerminar: (Motivo?) -> Unit) {
-        val f = File(panel.carpeta ?: return, nombre)
+    fun crear(nombre: String, carpeta: Boolean, en: String? = null, alTerminar: (Motivo?) -> Unit) {
+        val f = File(en ?: panel.carpeta ?: return, nombre)
         corto({
             if (!Motor.nombreValido(nombre)) throw ErrorArchivo(Motivo.NOMBRE)
             if (Motor.existe(f)) throw ErrorArchivo(Motivo.YA_EXISTE)
             if (!(if (carpeta) f.mkdir() else f.createNewFile())) throw ErrorArchivo(Motivo.OTRO)
             if (carpeta) emptyList() else listOf(f)
-        }, alTerminar)
+        }) { m ->
+            if (m == null) {
+                // Creada en el inicio del campo, se ve ahí como un grupo más.
+                if (carpeta && en != null && volumenes.any { it.raiz == en }) ajustes.recordarCampo(ajustes.carpetasCampo + f.path)
+                // Solo si sigue vacía: lo que se haya guardado dentro no se toca.
+                hecho(texto(R.string.creado, nombre)) { if (f.list()?.isEmpty() == true || (!carpeta && f.length() == 0L)) { f.delete(); refrescar(cambio = true) } }
+            }
+            alTerminar(m)
+        }
     }
 
     fun renombrar(archivos: List<File>, nombres: List<String>, alTerminar: (Motivo?) -> Unit) = corto({
@@ -587,12 +640,22 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         val cambios = archivos.map { it.path }.zip(despues.map { it.path }).toMap()
         if (ajustes.cifradas.any { it in cambios }) ajustes.recordarCifradas(ajustes.cifradas.mapTo(HashSet()) { cambios[it] ?: it })
         if (ajustes.favoritos.any { it in cambios }) ajustes.cambiarFavoritos(ajustes.favoritos.mapTo(HashSet()) { cambios[it] ?: it })
+        if (ajustes.carpetasCampo.any { it in cambios }) ajustes.recordarCampo(ajustes.carpetasCampo.mapTo(HashSet()) { cambios[it] ?: it })
+        cambiados = cambios
         antes + despues
-    }, alTerminar)
+    }) { m ->
+        if (m == null) {
+            mudanzas += cambiados
+            val vuelta = cambiados.filter { it.key != it.value }.entries.toList()
+            if (vuelta.isNotEmpty()) hecho(texto(R.string.renombrado)) { renombrar(vuelta.map { File(it.value) }, vuelta.map { File(it.key).name }) { e -> if (e != null) avisar(e) } }
+        }
+        alTerminar(m)
+    }
+    private var cambiados: Map<String, String> = emptyMap()
 
     /** Con [clave], el contenido del ZIP queda cifrado. */
     fun comprimir(archivos: List<File>, nombre: String, clave: CharArray? = null) {
-        val carpeta = File(panel.carpeta ?: archivos[0].parent!!)
+        val carpeta = panel.carpeta?.let(::File)?.takeIf { c -> archivos.any { it.parentFile == c } } ?: archivos[0].parentFile!!
         val limpio = Motor.limpiarNombre(nombre.removeSuffix(".zip"))
         operar(R.string.comprimiendo, { archivos.sumOf(Motor::tamano) }, { c ->
             try {
@@ -600,7 +663,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             } finally {
                 clave?.fill(' ')
             }
-        }) { Aviso(texto(R.string.creado, it.name)) }
+        }) { creado(it) }
     }
 
     fun extraer(zip: File, clave: CharArray? = null) {
@@ -608,7 +671,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         operar(
             R.string.extrayendo, { runCatching { Zips.listar(zip, clave).sumOf { it.tamano } }.getOrDefault(0) },
             { c -> Zips.extraer(zip, zip.parentFile!!, c, clave) { saltados = it }.also { Abrir.avisarCambios(app, listOf(it)) } },
-        ) { Aviso(texto(R.string.creado, it.name) + if (saltados > 0) " · " + cuantos(R.plurals.enlaces_saltados, saltados) else "") }
+        ) { creado(it, if (saltados > 0) " · " + cuantos(R.plurals.enlaces_saltados, saltados) else "") }
     }
 
     // --- Comparar ---
@@ -665,7 +728,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         } finally {
             contrasena.fill(' ')
         }
-    }) { Aviso(texto(R.string.creado, it.name)) }
+    }) { creado(it) }
 
     fun descifrar(f: File, contrasena: CharArray) = operar(R.string.descifrando, { f.length() }, { c ->
         try {
@@ -676,12 +739,198 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         } finally {
             contrasena.fill(' ')
         }
-    }) { Aviso(texto(R.string.creado, it.name)) }
+    }) { creado(it) }
 
     fun alternarFavoritos(rutas: List<String>) {
         val todos = rutas.all { it in ajustes.favoritos }
         ajustes.cambiarFavoritos(if (todos) ajustes.favoritos - rutas.toSet() else ajustes.favoritos + rutas)
         panel.seleccion = emptySet()
+    }
+
+    // --- Deshacer ---
+    private fun creado(f: File, mas: String = "") = Aviso(texto(R.string.creado, f.name) + mas).con { tirar(listOf(f)) }
+
+    /** Para lo instantáneo, que no pasa por [operar]. En la vista clásica se ve en la propia lista, así que solo se avisa en el campo. */
+    private fun hecho(que: String, deshacer: () -> Unit) {
+        deshacible = deshacer
+        if (ajustes.enCampo) aviso = Aviso(que, deshacer)
+    }
+
+    private fun alPasar(r: Resultado, mover: Boolean): Aviso {
+        if (mover) r.pares.forEach { (a, b) -> mudanzas[a.path] = b.path }
+        val pares = r.pares.toList()
+        return resumir(r, if (mover) R.plurals.movidos else R.plurals.copiados).conVelocidad()
+            .con(if (pares.isEmpty()) null else if (mover) ({ devolver(pares) }) else ({ tirar(pares.map { it.second }) }))
+    }
+
+    /** Lo movido vuelve a su carpeta, y con su nombre si sigue libre. */
+    private fun devolver(pares: List<Pair<File, File>>) = operar(R.string.restaurando, { 0L }, { c ->
+        val r = Resultado()
+        for ((antes, ahora) in pares) {
+            c.avanzar(0, antes.name)
+            val x = Motor.pasar(listOf(ahora), antes.parentFile!!, true, Conflicto.CONSERVAR, papelera, c)
+            r.cambios += x.cambios
+            r.fallos += x.fallos
+            r.bien += x.bien
+            var fin = x.pares.firstOrNull()?.second ?: continue
+            if (fin.name != antes.name && !Motor.existe(antes)) fin = Motor.renombrar(fin, antes.name).also { r.cambios += it }
+            r.pares += ahora to fin
+        }
+        Abrir.avisarCambios(app, r.cambios)
+        r
+    }) { r ->
+        r.pares.forEach { (a, b) -> mudanzas[a.path] = b.path }
+        resumir(r, R.plurals.restaurados)
+    }
+
+    fun deshacer() {
+        val d = deshacible
+        aviso = null
+        if (d == null) aviso = Aviso(texto(R.string.nada_que_deshacer))
+        else if (Tareas.actual != null) aviso = Aviso(texto(R.string.ocupada))
+        else {
+            deshacible = null
+            d()
+        }
+    }
+
+    // --- Campo de puntos ---
+    private fun nombreCarpeta(ruta: String): String = when {
+        ruta.endsWith("/DCIM/Camera") -> texto(R.string.camara)
+        ruta.endsWith("/Download") -> texto(R.string.descargas)
+        ruta.endsWith("/Pictures/Screenshots") || ruta.endsWith("/DCIM/Screenshots") -> texto(R.string.capturas)
+        ruta.endsWith("/Documents") -> texto(R.string.documentos)
+        ruta.endsWith("/Music") -> texto(R.string.musica)
+        ruta.endsWith("/Movies") -> texto(R.string.videos)
+        ruta.endsWith("/Pictures") -> texto(R.string.imagenes)
+        else -> volumenes.firstOrNull { it.raiz == ruta }?.nombre ?: File(ruta).name
+    }
+
+    private fun listar(ruta: String): List<Entrada> = File(ruta).listFiles()
+        ?.filter { it.name != Papelera.NOMBRE && (ajustes.ocultos || !it.name.startsWith(".")) }?.map(Entrada::de)
+        ?.let { ordenar(it, ajustes.ordenCampo, false, indice?.tamanos.orEmpty()) }.orEmpty()
+
+    private fun deCarpeta(ruta: String, tope: Int): DatosGrupo {
+        val l = listar(ruta)
+        val dibujo = volumenes.firstOrNull { it.raiz == ruta }?.let { if (it.extraible) "tarjeta" else "memoria" } ?: Grupos.dibujo(ruta, l)
+        return DatosGrupo(ruta, nombreCarpeta(ruta), dibujo, Clase.CARPETA, l.take(tope), l.size)
+    }
+
+    private fun tiradosComoEntradas() = tirados.map { t -> Entrada(t.datos.path, t.datos.isDirectory, if (t.datos.isDirectory) 0 else t.datos.length(), t.fecha) }
+
+    private suspend fun leerCampo() {
+        if (ajustes.exploracion == Exploracion.CLASICA) return
+        val previas = grupos.orEmpty().map { it.clave }
+        val ix = indice
+        val sitios = ubicaciones.take(3)
+        val nuevos = withContext(Dispatchers.IO) {
+            val raices = volumenes.map { it.raiz }
+            val cuentas = ix?.porTipo?.values?.flatten()?.groupingBy { it.ruta.substringBeforeLast('/') }?.eachCount()
+                ?: Grupos.habituales(raices[0]).associateWith { File(it).list()?.size ?: 0 }.filterValues { it > 0 }
+            val siempre = listOf(File(raices[0], "Download").path) + ajustes.carpetasCampo + ajustes.favoritos.filter { File(it).isDirectory && !Boveda.es(File(it)) }
+            val rutas = Grupos.elegir(cuentas, raices.toSet(), siempre.filter { File(it).isDirectory }, previas).filter { File(it).isDirectory }
+            // En el inicio se ven los primeros de cada grupo: el resto llega al entrar.
+            rutas.map { deCarpeta(it, Campo.CAP_INICIO) } + raices.map { deCarpeta(it, Campo.CAP_INICIO) } +
+                sitios.map { DatosGrupo(it.arbol.toString(), it.nombre, "red", Clase.PC, emptyList()) } +
+                tiradosComoEntradas().let { DatosGrupo(GRUPO_PAPELERA, texto(R.string.papelera), "papelera", Clase.PAPELERA, it.take(Campo.CAP_INICIO), it.size) }
+        }
+        grupos = nuevos
+        claveDentro?.let { leerDentro(it) }
+    }
+
+    private suspend fun leerDentro(clave: String) {
+        val d = withContext(Dispatchers.IO) {
+            if (clave == GRUPO_PAPELERA) tiradosComoEntradas().let { DatosGrupo(clave, texto(R.string.papelera), "papelera", Clase.PAPELERA, it) }
+            else deCarpeta(clave, TOPE_CAMPO)
+        }
+        if (claveDentro == clave) dentro = d
+    }
+
+    /** El campo entró en una carpeta, o volvió al inicio con null. */
+    fun mirarDentro(clave: String?) {
+        if (clave == claveDentro) return
+        claveDentro = clave
+        if (clave == null) dentro = null else viewModelScope.launch { leerDentro(clave) }
+    }
+
+    fun releerCampo() { viewModelScope.launch { leerCampo() } }
+
+    /** Mover o copiar soltando un punto. Si ya hay algo con ese nombre, se conservan los dos. */
+    fun pasarA(archivos: List<File>, destino: File, mover: Boolean) = operar(
+        if (mover) R.string.moviendo else R.string.copiando, { archivos.sumOf(Motor::tamano) },
+        { c -> Motor.pasar(archivos, destino, mover, Conflicto.CONSERVAR, papelera, c).also { Abrir.avisarCambios(app, it.cambios) } },
+    ) { r ->
+        val idos = r.pares.mapTo(HashSet()) { it.first.path }
+        if (mover) bolsillo = bolsillo.filter { it.ruta !in idos }
+        alPasar(r, mover)
+    }
+
+    /** De la papelera a una carpeta distinta de la suya. */
+    fun recuperarEn(lista: List<Papelera.Tirado>, destino: File) = operar(R.string.restaurando, { 0L }, { c ->
+        val r = Resultado()
+        for (t in lista) {
+            val x = Motor.pasar(listOf(t.datos), destino, true, Conflicto.CONSERVAR, papelera, c)
+            r.bien += x.bien
+            r.fallos += x.fallos
+            r.pares += x.pares
+            r.cambios += x.pares.map { it.second }
+            if (x.bien > 0) runCatching { Motor.borrar(t.carpeta) }
+        }
+        Abrir.avisarCambios(app, r.cambios)
+        r
+    }) { r ->
+        r.pares.forEach { (a, b) -> mudanzas[a.path] = b.path }
+        resumir(r, R.plurals.restaurados).con(if (r.pares.isEmpty()) null else ({ tirar(r.pares.map { it.second }) }))
+    }
+
+    /** Manda una copia a un PC o NAS. Si en su entrada no se puede escribir, se abre para elegir la carpeta. */
+    fun enviarA(u: Ubicacion, archivos: List<File>) {
+        viewModelScope.launch {
+            val raiz = withContext(Dispatchers.IO) { runCatching { ajenas.raiz(u.arbol) } }.getOrElse {
+                aviso = Aviso(texto(noResponde(u.arbol)))
+                return@launch
+            }
+            if (!raiz.aceptaNuevos) {
+                portapapeles = Portapapeles(archivos, false)
+                return@launch entrarUbicacion(u)
+            }
+            operar(R.string.enviando, { archivos.sumOf(Motor::tamano) }, { c -> ajenas.subir(archivos, raiz, c, null) }) { resumir(it, R.plurals.copiados) }
+        }
+    }
+
+    /** Si pesan lo mismo, se leen los dos enteros antes de decir que son iguales. */
+    fun cotejar(a: Entrada, b: Entrada) = operar(R.string.comparar_en_curso, { if (a.tamano == b.tamano) a.tamano * 2 else 0L }, { c ->
+        Cotejo(a, b, a.tamano == b.tamano && Motor.huella(a.archivo, c).contentEquals(Motor.huella(b.archivo, c)))
+    }) { cotejo = it; null }
+
+    fun fijar(rutas: List<String>) {
+        val antes = ajustes.favoritos
+        val todos = rutas.all { it in antes }
+        alternarFavoritos(rutas)
+        hecho(texto(if (todos) R.string.sin_fijar else R.string.fijado)) { ajustes.cambiarFavoritos(antes) }
+        releerCampo()
+    }
+
+    fun guardarEnBolsillo(l: List<Entrada>) {
+        val antes = bolsillo
+        bolsillo = (antes + l).distinctBy { it.ruta }
+        hecho(cuantos(R.plurals.en_bolsillo, bolsillo.size)) { bolsillo = antes }
+    }
+
+    fun tomarPara(archivos: List<File>, mover: Boolean) { portapapeles = Portapapeles(archivos, mover) }
+
+    /** Todos los archivos, y si se busca por nombre, también las carpetas. */
+    suspend fun todoParaBuscar(conCarpetas: Boolean): List<Entrada> {
+        val ix = indice ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            val raices = volumenes.map { it.raiz }.toSet()
+            ix.porTipo.values.flatten() + if (!conCarpetas) emptyList() else ix.tamanos.keys.filter { it !in raices && "/." !in it && "/Android/" !in it }.map { Entrada(it, true, 0, File(it).lastModified()) }
+        }
+    }
+
+    /** Los repetidos, para el imán: solo los que son idénticos de verdad. */
+    suspend fun repetidos(): List<Entrada> = withContext(Dispatchers.IO) {
+        Indice.duplicados(indice?.porTipo?.values?.flatten().orEmpty()) { _, _ -> ensureActive() }.flatten()
     }
 
     // --- Carpetas cifradas ---
@@ -821,6 +1070,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                     Ubicacion(u, nombre ?: deLaApp.ifEmpty { u.authority.orEmpty() }, deLaApp)
                 }
             }
+            if (grupos != null) leerCampo()
         }
     }
 
@@ -984,5 +1234,6 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
     private companion object {
         const val MINUTO = 60_000L
         const val MAXIMO = 2000
+        const val TOPE_CAMPO = 3000
     }
 }

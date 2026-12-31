@@ -163,7 +163,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
     var eligiendo = false
         private set
     var enBolsillo: List<Entrada> = emptyList()
-        set(v) { field = v; despertar() }
+        set(v) { if (field == v) return; field = v; despertar() }
     /** El día que enseña la marea, de medianoche a medianoche. */
     var dia: LongRange? = null
         set(v) { field = v; despertar() }
@@ -969,17 +969,23 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         }
     }
 
+    /** Lo mismo que tocar ese punto con el dedo. */
+    fun tocar(f: Punto) = if (eligiendo) alternar(f) else abrir(f)
+
+    /** Los puntos que se pueden tocar ahora mismo, para quien usa un lector de pantalla. */
+    fun aLaVista(): List<Punto> = if (archivo != null || lista || llevando || (abierto == null && iman == null)) emptyList()
+    else todos.filter { visible(it) && (iman != null || it.grupo === abierto) && it.sx in 0f..ancho && it.sy in arriba - 10..alto - abajo + 30 }.take(60)
+
     private fun alTocar(x: Float, y: Float) {
         if (archivo != null) {
             if (abs(x - ancho / 2) > lado / 2 || abs(y - centroImagen) > lado / 2) cerrar() else archivo?.let(anfitrion::ver)
             return
         }
-        fun toca(f: Punto) = if (eligiendo) alternar(f) else abrir(f)
         if (iman != null || camZ > 1.7f) {
-            cerca(x, y, 34f)?.let(::toca)
+            cerca(x, y, 34f)?.let(::tocar)
             return
         }
-        todos.firstOrNull { it.fijo != null && visible(it) && hypot(it.sx - x, it.sy - y) < 26 }?.let { return toca(it) }
+        todos.firstOrNull { it.fijo != null && visible(it) && hypot(it.sx - x, it.sy - y) < 26 }?.let { return tocar(it) }
         val c = grupos.minByOrNull { hypot(pantX(it.x) - x, pantY(it.y) - y) } ?: return
         if (hypot(pantX(c.x) - x, pantY(c.y) - y) < c.radio + 34) anfitrionAbre(c)
     }
@@ -1364,7 +1370,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         pintarMuestra()
         pintarPunto(dt, seg, ei, u, h, col)
 
-        val duerme = if (calma) quieto > .5f && dedos.isEmpty()
+        val duerme = if (calma) quieto > .5f && dedos.isEmpty() && trago == null && !arrancando
         else quieto > 12 && dedos.isEmpty() && !(f0 != null && (f0.e.tipo == Tipo.AUDIO || f0.e.tipo == Tipo.VIDEO)) && orbita == null && trago == null && hoyoAbre <= 0 &&
             (paso == 0f || paso == 1f) && cambioT == 0L && lazo == null && aprieta == 0f && !arrancando
         if (duerme) vivo = false

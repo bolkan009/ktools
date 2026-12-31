@@ -85,8 +85,8 @@ private fun OpcionLarga(titulo: Int, texto: Int, alTocar: () -> Unit) =
 @Composable
 fun Hojas(vm: ArchivosViewModel, hoja: Hoja, alCerrar: () -> Unit) {
     when (hoja) {
-        Hoja.Nueva -> DialogoNombre(vm, R.string.nueva_carpeta, "", R.string.crear, alCerrar) { n, fin -> vm.crear(n, true, fin) }
-        Hoja.ArchivoNuevo -> DialogoNombre(vm, R.string.nuevo_archivo, stringResource(R.string.nombre_nuevo), R.string.crear, alCerrar) { n, fin -> vm.crear(n, false, fin) }
+        is Hoja.Nueva -> DialogoNombre(vm, R.string.nueva_carpeta, "", R.string.crear, alCerrar) { n, fin -> vm.crear(n, true, hoja.en, fin) }
+        Hoja.ArchivoNuevo -> DialogoNombre(vm, R.string.nuevo_archivo, stringResource(R.string.nombre_nuevo), R.string.crear, alCerrar) { n, fin -> vm.crear(n, false, null, fin) }
         is Hoja.Renombrar -> {
             val lista = hoja.lista
             if (lista.size == 1) {

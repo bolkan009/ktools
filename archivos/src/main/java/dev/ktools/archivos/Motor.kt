@@ -5,6 +5,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -35,6 +36,9 @@ class Resultado {
     /** Rutas que aparecieron o desaparecieron, para avisar a las demás apps. */
     val cambios = mutableListOf<File>()
     val tirados = mutableListOf<Papelera.Tirado>()
+
+    /** De dónde salió cada cosa y dónde quedó, para poder deshacerlo. */
+    val pares = mutableListOf<Pair<File, File>>()
 }
 
 /**
@@ -102,6 +106,30 @@ object Motor {
     }
 
     /** Borra para siempre, sin seguir enlaces. */
+    /**
+     * Escribe encima de cada archivo antes de borrarlo y le quita el nombre, para que en una tarjeta SD o un USB no se recupere con un programa
+     * corriente. No es una garantía: esas memorias pueden guardar copias por su cuenta. Un enlace no se sigue.
+     */
+    fun machacar(f: File, control: Control? = null) {
+        val ceros = ByteArray(1 shl 16)
+        recorrer(f) { h, a ->
+            if (!a.isRegularFile) return@recorrer
+            RandomAccessFile(h, "rw").use { r ->
+                var queda = r.length()
+                while (queda > 0) {
+                    val n = minOf(queda, ceros.size.toLong()).toInt()
+                    r.write(ceros, 0, n)
+                    queda -= n
+                    control?.avanzar(n.toLong(), h.name)
+                }
+                r.fd.sync()
+                r.setLength(0)
+            }
+        }
+        // De dentro afuera, para que cada ruta siga valiendo al cambiar el nombre.
+        Files.walk(f.toPath()).use { s -> s.map(Path::toFile).filter { it != f }.toArray().map { it as File } }.sortedByDescending { it.path.length }.forEach { h -> runCatching { h.renameTo(File(h.parentFile, UUID.randomUUID().toString().take(12))) } }
+    }
+
     fun borrar(f: File) {
         if (!existe(f)) return
         Files.walkFileTree(
@@ -199,6 +227,7 @@ object Motor {
                 } else {
                     r.bien++
                     r.cambios += destino
+                    r.pares += o to destino
                     if (mover) r.cambios += o
                 }
             } catch (e: CancellationException) {

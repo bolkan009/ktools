@@ -188,7 +188,7 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
         BotonIcono(Icons.Filled.Search, R.string.buscar) { vm.buscarEn(Origen.Busqueda("", ruta)) }
         if (ruta != null) {
             MenuMas(Icons.Filled.Add, R.string.crear) {
-                Opcion(R.string.nueva_carpeta) { alPedir(Hoja.Nueva) }
+                Opcion(R.string.nueva_carpeta) { alPedir(Hoja.Nueva()) }
                 Opcion(R.string.nueva_cifrada) { alPedir(Hoja.NuevaCifrada(File(ruta))) }
                 Opcion(R.string.nuevo_archivo) { alPedir(Hoja.ArchivoNuevo) }
                 if (!dos) Opcion(R.string.nueva_pestana) { vm.nuevaPestana() }

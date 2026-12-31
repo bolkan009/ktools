@@ -69,6 +69,9 @@ data class Volumen(val nombre: String, val raiz: String, val total: Long, val li
 
 enum class Vista { LISTA, COMPACTA, CUADRICULA }
 
+/** Cómo se recorren los archivos: con las dos interfaces y un botón para cambiar, o solo con una. */
+enum class Exploracion { MIXTA, PUNTOS, CLASICA }
+
 /** Preferencias. Se guardan solo en el teléfono. */
 class Ajustes(contexto: Context) {
     private val p: SharedPreferences = contexto.applicationContext.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -93,8 +96,53 @@ class Ajustes(contexto: Context) {
         private set
     var favoritos by mutableStateOf(p.getStringSet("favoritos", null).orEmpty().toSet())
         private set
+    var exploracion by mutableStateOf(Exploracion.entries.firstOrNull { it.name == p.getString("exploracion", null) } ?: Exploracion.MIXTA)
+        private set
+    /** Con la exploración mixta, cuál de las dos se ve ahora. */
+    private var campoAhora by mutableStateOf(p.getBoolean("campo", true))
+    val enCampo get() = exploracion == Exploracion.PUNTOS || (exploracion == Exploracion.MIXTA && campoAhora)
+    /** La papelera del campo: un muro o un agujero. */
+    var agujero by mutableStateOf(p.getBoolean("agujero", false))
+        private set
+    var vibracion by mutableStateOf(p.getBoolean("vibracion", true))
+        private set
+    /** Al borrar para siempre, olvidar también miniaturas, favoritos y copias. */
+    var sinRastro by mutableStateOf(p.getBoolean("sin_rastro", true))
+        private set
+    var ordenCampo by mutableStateOf(Orden.entries.firstOrNull { it.name == p.getString("orden_campo", null) } ?: Orden.FECHA)
+        private set
+    /** Carpetas creadas desde el campo: se ven en él aunque estén vacías. */
+    var carpetasCampo by mutableStateOf(p.getStringSet("carpetas_campo", null).orEmpty().toSet())
+        private set
+    /** El tema de un paquete aparte, si se eligió. null: el de la app. */
+    var temaPaquete by mutableStateOf(p.getString("tema_paquete", null))
+        private set
     private var orden by mutableStateOf(p.getString("orden", null) ?: "NOMBRE")
     private var porCarpeta by mutableStateOf(p.getStringSet("orden_carpetas", null).orEmpty().associate { it.substringAfter('|') to it.substringBefore('|') })
+
+    fun explorar(e: Exploracion) { exploracion = e; p.edit().putString("exploracion", e.name).apply() }
+    fun verCampo(si: Boolean) { campoAhora = si; p.edit().putBoolean("campo", si).apply() }
+    fun usarAgujero(si: Boolean) { agujero = si; p.edit().putBoolean("agujero", si).apply() }
+    fun vibrar(si: Boolean) { vibracion = si; p.edit().putBoolean("vibracion", si).apply() }
+    fun borrarSinRastro(si: Boolean) { sinRastro = si; p.edit().putBoolean("sin_rastro", si).apply() }
+    fun ordenarCampo(o: Orden) { ordenCampo = o; p.edit().putString("orden_campo", o.name).apply() }
+    fun recordarCampo(rutas: Set<String>) { carpetasCampo = rutas; p.edit().putStringSet("carpetas_campo", rutas).apply() }
+    fun usarTemaPaquete(id: String?) { temaPaquete = id; p.edit().putString("tema_paquete", id).apply() }
+
+    /** Cada gesto se enseña dos veces, al usar su botón. true si toca enseñarlo. */
+    fun toca(gesto: String): Boolean {
+        val veces = p.getInt("gesto_$gesto", 0)
+        if (veces < 2) p.edit().putInt("gesto_$gesto", veces + 1).apply()
+        return veces < 2
+    }
+
+    /** Quita de los ajustes cualquier mención a estas rutas. */
+    fun olvidar(rutas: Set<String>) {
+        if (favoritos.any { it in rutas }) cambiarFavoritos(favoritos - rutas)
+        if (cifradas.any { it in rutas }) recordarCifradas(cifradas - rutas)
+        if (carpetasCampo.any { it in rutas }) recordarCampo(carpetasCampo - rutas)
+        if (porCarpeta.keys.any { it in rutas }) guardarCarpetas(porCarpeta - rutas)
+    }
 
     fun usar(v: Vista) { vista = v; p.edit().putString("vista", v.name).apply() }
     fun mostrarOcultos(si: Boolean) { ocultos = si; p.edit().putBoolean("ocultos", si).apply() }
@@ -208,6 +256,7 @@ object Interiores {
     private val memoria = LruCache<String, Interior>(3000)
     private fun clave(e: Entrada) = "${e.fecha}|${e.ruta}"
 
+    fun olvidar(rutas: Set<String>) = memoria.snapshot().keys.filter { it.substringAfter('|') in rutas }.forEach { memoria.remove(it) }
     fun guardado(e: Entrada): Interior? = if (e.esCarpeta) memoria.get(clave(e)) else null
 
     suspend fun leer(e: Entrada): Interior = guardado(e) ?: withContext(Dispatchers.IO) {
@@ -225,6 +274,7 @@ object Miniaturas {
     fun tiene(e: Entrada) = e.tipo == Tipo.IMAGEN || e.tipo == Tipo.VIDEO || (e.tipo == Tipo.APK && extension(e.nombre) == "apk")
     private fun clave(e: Entrada) = "${e.ruta}|${e.fecha}|${e.tamano}"
     fun guardada(e: Entrada): Bitmap? = memoria.get(clave(e))
+    fun olvidar(rutas: Set<String>) = memoria.snapshot().keys.filter { it.substringBeforeLast('|').substringBeforeLast('|') in rutas }.forEach { memoria.remove(it) }
 
     suspend fun cargar(contexto: Context, e: Entrada): Bitmap? = guardada(e) ?: withContext(Dispatchers.IO) {
         turnos.withPermit { crear(contexto, e) }?.also { memoria.put(clave(e), it) }

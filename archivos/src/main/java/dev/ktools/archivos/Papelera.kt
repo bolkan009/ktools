@@ -1,6 +1,7 @@
 package dev.ktools.archivos
 
 import java.io.File
+import java.nio.file.Files
 import java.util.Properties
 import java.util.UUID
 
@@ -9,7 +10,14 @@ import java.util.UUID
  * Cada cosa va en su carpeta: `.AlkobaPapelera/<id>/info` y `.AlkobaPapelera/<id>/datos/<nombre>`.
  */
 class Papelera(private val raices: () -> List<File>, private val ahora: () -> Long = System::currentTimeMillis) {
-    class Tirado(val carpeta: File, val original: File, val fecha: Long, val datos: File)
+    /** [medios] son los números con los que Android conocía lo tirado: con ellos se encuentran sus miniaturas. */
+    class Tirado(val carpeta: File, val original: File, val fecha: Long, val datos: File, val medios: List<Long> = emptyList())
+
+    /** Si al borrar para siempre hay que escribir encima: solo sirve en memorias sin cifrar, como una SD o un USB. */
+    var machacar: (File) -> Boolean = { false }
+
+    /** Se llama con lo que se acaba de borrar para siempre y las rutas que tenía, para olvidar su rastro. */
+    var alBorrar: (Tirado, List<String>) -> Unit = { _, _ -> }
 
     private fun raizDe(f: File): File? = raices().filter { Motor.esDentro(f, it) }.maxByOrNull { it.path.length }
 
@@ -24,7 +32,7 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
         if (vieja.listFiles()?.all { it.name == ".nomedia" } == true) vieja.deleteRecursively()
     }
 
-    fun tirar(f: File): Tirado {
+    fun tirar(f: File, medios: List<Long> = emptyList()): Tirado {
         val raiz = raizDe(f) ?: throw ErrorArchivo(Motivo.OTRO)
         val cesto = File(raiz, NOMBRE)
         // Nunca la memoria entera, ni la propia papelera, ni una carpeta que la contenga.
@@ -41,11 +49,12 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
                     // Relativa: una tarjeta SD puede montarse en otra ruta.
                     setProperty("ruta", f.canonicalFile.relativeTo(raiz.canonicalFile).path)
                     setProperty("fecha", fecha.toString())
+                    if (medios.isNotEmpty()) setProperty("medios", medios.joinToString(","))
                 }.store(w, null)
             }
             val destino = File(datos, f.name)
             Motor.colocar(f, destino)
-            return Tirado(carpeta, f, fecha, destino)
+            return Tirado(carpeta, f, fecha, destino, medios)
         } catch (e: Exception) {
             File(carpeta, INFO).delete()
             datos.delete()
@@ -62,7 +71,7 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
                 val original = File(raiz, p.getProperty("ruta"))
                 // El índice está a la vista de otras apps: no se acepta una ruta fuera de la memoria.
                 require(Motor.esDentro(original, raiz) && !Motor.esDentro(original, File(raiz, NOMBRE)))
-                Tirado(carpeta, original, p.getProperty("fecha").toLong(), datos)
+                Tirado(carpeta, original, p.getProperty("fecha").toLong(), datos, p.getProperty("medios").orEmpty().split(',').mapNotNull { it.toLongOrNull() })
             }.getOrNull()
         }
     }.sortedByDescending { it.fecha }
@@ -77,7 +86,14 @@ class Papelera(private val raices: () -> List<File>, private val ahora: () -> Lo
         return destino
     }
 
-    fun borrar(t: Tirado) = Motor.borrar(t.carpeta)
+    fun borrar(t: Tirado, control: Control? = null) {
+        // Las rutas de antes: dentro de una carpeta tirada también había cosas.
+        val rutas = ArrayList<String>()
+        runCatching { Files.walk(t.datos.toPath()).use { s -> s.limit(3000).forEach { rutas += t.original.path + it.toString().removePrefix(t.datos.path) } } }
+        if (machacar(t.carpeta)) Motor.machacar(t.carpeta, control)
+        Motor.borrar(t.carpeta)
+        alBorrar(t, rutas)
+    }
 
     /** Borra lo que lleva más de [dias] en la papelera. Con 0 no caduca nada. */
     fun caducar(dias: Int): Int {
