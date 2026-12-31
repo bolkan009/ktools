@@ -37,14 +37,15 @@ Un explorador de archivos que no puede enviar nada a ningún lado y que cuida de
   asegurarlo, avisa antes
 - **Otras apps:** abre carpetas de las apps que las ofrecen a Android, como Nextcloud o Termux, y trae archivos sueltos de las demás
 - **`Android/data` y `Android/obb`:** opcional y apagado de serie. Necesita [Shizuku](https://shizuku.rikka.app), porque Android cierra esas carpetas
-- **PC o NAS:** con el complemento Alkoba Red. Archivos sigue sin permiso de internet
+- **PC o NAS:** con la extensión Alkoba Red, que se activa desde la propia app y no añade otro icono. Archivos sigue sin permiso de internet
 - Tarjeta SD y USB en Android 11 o posterior; en versiones anteriores Android puede no dejar escribir en ellas
 
 **Lo que no hace:** no crea RAR ni 7z, no abre los RAR sólidos del formato antiguo (RAR4) y no conecta por sí misma con nubes ni con la red local, porque
 eso exigiría el permiso de internet.
 
 Permisos: acceso a todos los archivos (su función), notificaciones y servicio en primer plano (avance de copias largas),
-huella (bloqueo opcional) e instalar APK (solo abre el instalador de Android, que siempre pregunta).
+huella (bloqueo opcional), vibración (sentir el peso de lo que arrastras) e instalar APK (solo abre el instalador de Android, que
+siempre pregunta; también sirve para activar la extensión Red, que viene dentro).
 
 ## Red 1.0
 

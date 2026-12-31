@@ -464,4 +464,9 @@
         <item quantity="many">%d en el bolsillo</item>
         <item quantity="other">%d en el bolsillo</item>
     </plurals>
+    <plurals name="cuantos_archivos">
+        <item quantity="one">%d archivo</item>
+        <item quantity="many">%d archivos</item>
+        <item quantity="other">%d archivos</item>
+    </plurals>
 </resources>

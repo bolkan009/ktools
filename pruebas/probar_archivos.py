@@ -70,10 +70,13 @@ sh("cmd uimode night yes"); adb("logcat", "-c")
 
 sh(f"am start -W -n {PANTALLA}"); foto("01-permiso", 3)
 if buscar(".*isn.t responding|.*no responde", 1): tocar("Wait|Esperar")  # el escritorio del emulador, no la app
-anotar("explica el permiso antes de pedirlo", bool(buscar("Permitir acceso", 15)))
+anotar("pregunta cómo explorar", bool(buscar("Mixta", 15)) and bool(buscar("Solo puntos", 1)) and bool(buscar("Solo clásica", 1)))
+tocar("Solo clásica"); tocar("Siguiente"); foto("01-estilo"); anotar("pregunta el estilo", bool(buscar("Original", 2)))
+tocar("Siguiente"); foto("01-complementos"); anotar("ofrece los complementos", bool(buscar("Alkoba Red", 2)) and bool(buscar("Bloquear la app", 1)))
+tocar("Siguiente"); foto("01-acceso"); anotar("explica el permiso antes de pedirlo", bool(buscar("Permitir acceso", 5)))
 dar_permiso()
 if API >= 33: sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
-sh(f"am force-stop {APP}; am start -W -n {PANTALLA}")
+sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); anotar("configuración inicial", bienvenida())
 anotar("inicio con recientes", bool(buscar("Recientes", 30))); foto("02-inicio", 2)
 
 anotar("abrir imágenes", tocar("Imágenes") and bool(buscar("foto 1.jpg"))); foto("03-imagenes", 3); atras()
@@ -327,19 +330,20 @@ print("   arranque en frío (ms):", sorted(arranque() for _ in range(5)), flush=
 def guardado(que): return que in sh(f"cat /data/data/{APP}/shared_prefs/apariencia.xml")
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
 for nombre in ("Medianoche", "Océano", "Alto contraste"):
-    for _ in range(5):
+    for _ in range(6):
         if buscar(nombre, 1): break
+        if not buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 1): bajar(); continue
         fila = buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 2)
         if fila: y = centro(fila[-1])[1] - 80; sh(f"input swipe {ancho * 3 // 4} {y} {ancho // 3} {y} 400"); time.sleep(.6)
     tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower().replace(" ", "-").replace("é", "e")}", 1); tocar("Ajustes")
-tocar("Original"); tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
-tocar("Inicio"); tocar("Ajustes"); tocar("Clásico"); foto("50-ajustes-clasico")
+hasta("Original"); hasta("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+tocar("Inicio"); tocar("Ajustes"); hasta("Clásico"); foto("50-ajustes-clasico")
 anotar("elegir el estilo Clásico", esperar(lambda: guardado("CLASICO") and guardado("ROBOTO")) and (API < 31 or guardado("TELEFONO")))
 atras(); foto("51-inicio-clasico-claro"); ir(["Download"]); foto("52-lista-clasico-claro"); mantener(r"Factura luz\.pdf"); foto("53-seleccion-clasico", .8); atras()
 tocar("Espacio", -1); buscar("Liberar espacio", 30); foto("54-espacio-clasico")
 tocar("Inicio"); tocar("Ajustes"); hasta("Oscuro"); hasta("Del sistema"); anotar("elegir la letra del teléfono", esperar(lambda: guardado("SISTEMA")))
 atras(); foto("55-inicio-clasico-oscuro"); ir(["Pictures", "Viaje"]); foto("56-carpeta-clasico-oscuro")
-tocar("Inicio"); tocar("Ajustes"); tocar("Original"); anotar("volver al estilo Original respeta la letra elegida", esperar(lambda: guardado("ORIGINAL") and guardado("SISTEMA") and guardado(">PUNTOS<")))
+tocar("Inicio"); tocar("Ajustes"); hasta("Original"); anotar("volver al estilo Original respeta la letra elegida", esperar(lambda: guardado("ORIGINAL") and guardado("SISTEMA") and guardado(">PUNTOS<")))
 atras(); foto("57-original-letra-sistema")
 
 terminar()

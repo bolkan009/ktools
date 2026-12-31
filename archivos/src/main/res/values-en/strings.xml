@@ -446,4 +446,8 @@
         <item quantity="one">%d in the pocket</item>
         <item quantity="other">%d in the pocket</item>
     </plurals>
+    <plurals name="cuantos_archivos">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
 </resources>

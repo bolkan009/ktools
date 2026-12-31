@@ -40,9 +40,15 @@ def campo(cual, texto):
     if "mInputShown=true" in sh("dumpsys input_method"): atras()
 
 
+inicio(); bienvenida()
 inicio(); hasta("PC o NAS")
-anotar("sin Alkoba Red, explica qué falta", bool(buscar(".*instala también Alkoba Red.*"))); foto("01-falta", 0); tocar("Cerrar")
-anotar("instalar Alkoba Red", "Success" in adb("install", "-r", "apk/alkoba-red.apk"))
+anotar("sin Alkoba Red, explica qué falta", bool(buscar(".*extensión de Alkoba Archivos.*"))); foto("01-falta", 0)
+sh(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow"); tocar("Activar"); foto("01-instalar", 2)
+tocar("(?i)instalar|install", espera=20)
+puesta = lambda: "package:" in sh(f"pm path {RED}")
+anotar("activar Alkoba Red desde la propia app", esperar(puesta, 40)); foto("01-activada", 2)
+if not puesta(): adb("install", "-r", "apk/alkoba-red.apk")
+anotar("Alkoba Red no tiene icono", RED not in sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"))
 if API >= 33: sh(f"cmd locale set-app-locales {RED} --locales es-ES")
 
 

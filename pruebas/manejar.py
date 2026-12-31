@@ -117,6 +117,18 @@ def ir(ruta):
     return bien
 
 
+def bienvenida(modo="Solo clásica"):
+    """Pasa por la configuración inicial, que sale una sola vez, eligiendo cómo explorar."""
+    bien = tocar(modo, espera=20)
+    for _ in range(3): bien = tocar("Siguiente") and bien
+    return tocar("Empezar") and bien
+
+
+def arrastrar(x, y, a, b, ms=700):
+    """Mantiene pulsado y arrastra."""
+    sh(f"input draganddrop {x} {y} {a} {b} {ms}"); time.sleep(1.5)
+
+
 def en_espanol(*apps):
     if API >= 33:
         for a in apps: sh(f"cmd locale set-app-locales {a} --locales es-ES")

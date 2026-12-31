@@ -169,9 +169,9 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         set(v) { field = v; despertar() }
     /** Las rutas fijadas: sus puntos brillan como estrellas. */
     var estrellas: Set<String> = emptySet()
-        set(v) { field = v; despertar() }
+        set(v) { if (field == v) return; field = v; despertar() }
     var agujero = false
-        set(v) { field = v; despertar() }
+        set(v) { if (field == v) return; field = v; despertar() }
     var calma = false
     var lista = false
         private set

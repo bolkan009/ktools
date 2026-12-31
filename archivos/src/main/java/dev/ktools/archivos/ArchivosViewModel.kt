@@ -557,7 +557,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         resumir(r, R.plurals.guardados)
     }
 
-    fun tirar(archivos: List<File>) = operar(R.string.tirando, { 0L }, { c ->
+    fun tirar(archivos: List<File>): Unit = operar(R.string.tirando, { 0L }, { c ->
         val r = Resultado()
         for (f in archivos) {
             c.avanzar(0, f.name)
@@ -578,7 +578,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         resumir(r, R.plurals.tirados).con(if (r.tirados.isEmpty()) null else ({ restaurar(r.tirados) }))
     }
 
-    fun restaurar(lista: List<Papelera.Tirado>) = operar(R.string.restaurando, { 0L }, { c ->
+    fun restaurar(lista: List<Papelera.Tirado>): Unit = operar(R.string.restaurando, { 0L }, { c ->
         val r = Resultado()
         for (t in lista) {
             c.avanzar(0, t.original.name)
@@ -643,7 +643,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun renombrar(archivos: List<File>, nombres: List<String>, alTerminar: (Motivo?) -> Unit) = corto({
+    fun renombrar(archivos: List<File>, nombres: List<String>, alTerminar: (Motivo?) -> Unit): Unit = corto({
         val antes = archivos.filter { !it.isDirectory }
         val despues = if (archivos.size == 1) listOf(Motor.renombrar(archivos[0], nombres[0])) else Motor.renombrarVarios(archivos, nombres)
         // Un favorito sigue siéndolo con su nombre nuevo.

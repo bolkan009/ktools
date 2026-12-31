@@ -18,6 +18,7 @@ on:
       - 'pruebas/manejar.py'
       - 'pruebas/probar_archivos.py'
       - 'pruebas/probar_red.py'
+      - 'pruebas/probar_puntos.py'
       - 'pruebas/servidores.sh'
       - 'pruebas/comprimidos/**'
       - 'nativo/**'
@@ -219,9 +220,43 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: 'archivos-capturas-red-${{ matrix.api }}', path: capturas }
+  probar-puntos:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 29, target: default }
+          - { api: 31, target: default }
+          - { api: 35, target: google_apis }
+          - { api: 36, target: google_apis }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: alkoba-archivos-apk, path: apk }
+      - name: Acelerar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: python3 -m venv venv && venv/bin/pip install -q pillow
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: venv/bin/python pruebas/probar_puntos.py ${{ matrix.api }} capturas/puntos${{ matrix.api }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: 'archivos-capturas-puntos-${{ matrix.api }}', path: capturas }
   guardar:
-    needs: [probar, probar-red]
-    if: always() && needs.probar.result != 'skipped'
+    needs: [probar, probar-red, probar-puntos]
+    if: always() && needs.probar.result != 'skipped' && github.ref_name != 'gratuita'
     runs-on: ubuntu-latest
     permissions:
       contents: write

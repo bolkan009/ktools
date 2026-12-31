@@ -147,7 +147,10 @@ fun PantallaPuntos(
         if (estado.frase.isNotBlank()) delay(280)
         estado.buscar()
     }
-    LaunchedEffect(v) { if (campo.iman == null && estado.frase.isNotEmpty() && !campo.escribiendo && vm.indice != null) { delay(400); if (campo.iman == null && !campo.escribiendo) estado.frase = "" } }
+    // Al salir de una búsqueda desde el propio campo, la frase también se borra.
+    val conIman = campo.iman != null
+    var habiaIman by remember { mutableStateOf(false) }
+    LaunchedEffect(conIman) { if (habiaIman && !conIman && !campo.escribiendo) estado.frase = ""; habiaIman = conIman }
     LaunchedEffect(estado.pista) { if (estado.pista != null) { delay(4500); estado.pista = null } }
     val abierto = campo.archivo
     val contexto = LocalContext.current
@@ -329,7 +332,7 @@ private fun lineaDeEstado(vm: ArchivosViewModel, estado: EstadoCampo): String {
         h != null -> contarElementos(h.size) + " · " + estado.frase
         c != null -> contarElementos(c.total) + " · " + tamanoTexto(contexto, if (c.clase == Clase.PAPELERA) vm.tamanoPapelera else ix?.tamanos?.get(c.clave) ?: c.puntos.sumOf { it.e.tamano })
         ix == null -> stringResource(R.string.revisando, (vm.revisados ?: 0).toString())
-        else -> ix.porTipo.values.let { l -> pluralStringResource(R.plurals.archivos, l.sumOf { it.size }, l.sumOf { it.size }) + " · " + tamanoTexto(contexto, l.sumOf { t -> t.sumOf { it.tamano } }) }
+        else -> ix.porTipo.values.let { l -> pluralStringResource(R.plurals.cuantos_archivos, l.sumOf { it.size }, l.sumOf { it.size }) + " · " + tamanoTexto(contexto, l.sumOf { t -> t.sumOf { it.tamano } }) }
     }
 }
 
@@ -486,7 +489,7 @@ private fun Marea(vm: ArchivosViewModel, estado: EstadoCampo) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val d = dias.getOrNull(cual)
             Text(
-                if (d == null) stringResource(R.string.nada) else fechaTexto(contexto, d.first) + " · " + pluralStringResource(R.plurals.archivos, d.second.size, d.second.size),
+                if (d == null) stringResource(R.string.nada) else fechaTexto(contexto, d.first) + " · " + pluralStringResource(R.plurals.cuantos_archivos, d.second.size, d.second.size),
                 Modifier.weight(1f).padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Color(tema.claro), fontSize = 15.sp, maxLines = 1,
             )
             if (d != null) Boton(R.string.reunir) {
@@ -658,7 +661,7 @@ private fun BoxScope.MenuCampo(
             opcion(R.string.nueva_carpeta) { estado.crearCarpeta(); if (c == null) estado.ensenar("crear", R.string.pista_crear) }
             opcion(R.string.nueva_cifrada) { alPedir(Hoja.NuevaCifrada(java.io.File(estado.carpeta ?: raices[0]))) }
         } else opcion(R.string.elegir_varios) { campo.elegir(emptyList()) }
-        if (quitable && c != null) {
+        if (quitable) {
             opcion(R.string.renombrar_carpeta) { alPedir(Hoja.Renombrar(listOf(Entrada(c.clave, true, 0, 0)))) }
             opcion(R.string.tirar_carpeta) { campo.volver(); vm.tirar(listOf(java.io.File(c.clave))) }
         }
