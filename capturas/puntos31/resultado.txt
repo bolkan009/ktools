@@ -1,0 +1,31 @@
+BIEN  instalar
+BIEN  configuración inicial
+BIEN  los grupos están a la vista
+BIEN  abrir un grupo
+BIEN  abrir un archivo
+BIEN  los nueve botones
+BIEN  lanzar al muro
+BIEN  deshacer
+BIEN  tirar con el botón
+BIEN  lanzar arriba comparte
+BIEN  se abre Compartir mCurrentFocus=Window{9ff15eb u0 android/com.android.internal.app.ChooserActivity}
+BIEN  al bolsillo
+FALLA chocar dos iguales sin choque
+BIEN  cruzar el muro
+BIEN  recuperar
+BIEN  borrar para siempre foto 1.jpg
+BIEN  Android tampoco lo recuerda
+BIEN  el imán atrae lo que se pide
+BIEN  una idea de búsqueda
+BIEN  por día
+BIEN  elegir varios
+BIEN  comprimir gemelo uno.bin gemelo uno.zip nota 1.txt nota 2.txt nota 3.txt nota 4.txt nota 5.txt nota 6.txt nota 7.txt nota 8.txt nota 9.txt
+BIEN  crear carpeta
+BIEN  guía de gestos
+BIEN  a la vista clásica, en la misma carpeta
+BIEN  y de vuelta a los puntos
+BIEN  quieto no gasta batería 0
+BIEN  sin cierres inesperados
+BIEN  sin restos de copias a medias
+
+28 de 29
