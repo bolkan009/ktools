@@ -243,6 +243,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - run: python3 -m venv venv && venv/bin/pip install -q pillow
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          APK: apk/alkoba-archivos.apk
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
