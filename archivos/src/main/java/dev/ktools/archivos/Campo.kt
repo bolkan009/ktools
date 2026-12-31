@@ -771,6 +771,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             val e = hypot(q.x - x, q.y - y) * if (q.destino == null) 1.4f else 1f
             if (e < m) { m = e; s = i }
         }
+        // Justo encima de otro archivo, y con el destino algo apartado, se quiere ese archivo.
+        if (s >= 0 && m > 18 && !o.deFuera && (camZ > 1.7f || iman != null) && hypot(x - (g?.x ?: x), y - (g?.y ?: y)) > 58 && cerca(x, y, 10f, o.fs) != null) s = -1
         val z = if (s < 0) zonaDe(o, x, y) else null
         if (z != o.zona) { o.zona = z; if (z != null) anfitrion.vibrar(.35f) }
         val h = s < 0 && z == null && enHoyo(x, y)
