@@ -706,7 +706,12 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         return m
     }
 
-    fun pulsa(id: Long, x: Float, y: Float) {
+    /** Mientras el campo duerme no pasan cuadros: la hora la trae el propio toque, en el mismo reloj que los cuadros. */
+    private fun ponerEnHora(milis: Long) { if (milis > 0 && origen >= 0) ahora = max(ahora, milis - origen) }
+
+    /** [milis]: cuándo se tocó. 0 si no se sabe. */
+    fun pulsa(id: Long, x: Float, y: Float, milis: Long = 0) {
+        ponerEnHora(milis)
         dedos[id] = Dedo(x, y, x, y, ahora)
         despertar()
         if (dedos.size == 2) { dosDesde = ahora; dosQuietos = ahora - dedos.values.first().t < 220 } else if (dedos.size > 2) dosQuietos = false
@@ -794,7 +799,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         abrir(f)
     }
 
-    fun mueve(id: Long, x: Float, y: Float) {
+    fun mueve(id: Long, x: Float, y: Float, milis: Long = 0) {
+        ponerEnHora(milis)
         val d = dedos[id] ?: return
         d.x = x
         d.y = y
@@ -852,8 +858,9 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         }
     }
 
-    fun levanta(id: Long, x: Float, y: Float, cancelado: Boolean = false) {
-        dedos.remove(id)
+    fun levanta(id: Long, x: Float, y: Float, cancelado: Boolean = false, milis: Long = 0) {
+        ponerEnHora(milis)
+        val dedo = dedos.remove(id)
         carga = 0
         despertar()
         val s = g ?: return
@@ -871,7 +878,17 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         }
         when (s.que) {
             Que.NADA -> { if (!dedosQuedan) g = null; return }
-            Que.ORBITA -> if (s.id != id) { s.sep = -1f; separa = 0f; return }
+            Que.ORBITA -> {
+                if (s.id != id) { s.sep = -1f; separa = 0f; return }
+                // Con el teléfono atascado, un toque corto puede parecer largo. El propio toque sabe cuánto duró.
+                if (!cancelado && milis > 0 && dedo != null && milis - origen - dedo.t < 380 && hypot(x - dedo.x0, y - dedo.y0) < 14 && orbita?.conBoton == false && s.t > dedo.t) {
+                    g = null
+                    soltar()
+                    return alTocar(x, y)
+                }
+                // El dedo puede haber avanzado desde el último movimiento que llegó.
+                if (!cancelado) arrastrar(x, y)
+            }
             Que.PELLIZCO -> { g = if (dedosQuedan) Gesto(Que.NADA, x, y, ahora, -1) else null; asentar(); return }
             Que.DOS -> { g = if (dedosQuedan) Gesto(Que.NADA, x, y, ahora, -1) else null; return }
             Que.JUNTA -> {
@@ -1146,7 +1163,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
     fun cuadro(lienzo: Lienzo, milis: Long): Boolean {
         l = lienzo
         if (origen < 0) { origen = milis - 1000 }
-        ahora = milis - origen
+        ahora = max(ahora, milis - origen)
         if (ultimo == 0L) { ultimo = ahora - 16; if (actividad == 0L || !vivo) actividad = ahora }
         val dt = cl((ahora - ultimo) / 1000f, 0f, 1 / 30f)
         ultimo = ahora

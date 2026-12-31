@@ -330,7 +330,7 @@ print("   arranque en frío (ms):", sorted(arranque() for _ in range(5)), flush=
 def guardado(que): return que in sh(f"cat /data/data/{APP}/shared_prefs/apariencia.xml")
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Ajustes"); foto("23-ajustes")
 for nombre in ("Medianoche", "Océano", "Alto contraste"):
-    for _ in range(6):
+    for _ in range(10):
         if buscar(nombre, 1): break
         if not buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 1): bajar(); continue
         fila = buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 2)

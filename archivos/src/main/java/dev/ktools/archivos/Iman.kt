@@ -26,7 +26,7 @@ class Iman private constructor(
             "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(' '),
             "january february march april may june july august september october november december".split(' '),
         )
-        private val NADA = ("de del la las los el lo mis mi en con que mas y a un una unos unas por para mes archivo archivos busca buscar encuentra muestra " +
+        private val NADA = ("esta este estas estos lo this these de del la las los el lo mis mi en con que mas y a un una unos unas por para mes archivo archivos busca buscar encuentra muestra " +
             "the of my from in on and for with most file files find show month").split(' ').toSet()
 
         private class Tema(patron: String, val clave: String, val vale: (Entrada, Long, Long) -> Boolean) { val patron = Regex(patron) }

@@ -58,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
@@ -265,10 +264,10 @@ private fun Lamina(estado: EstadoCampo) {
                         val x = c.position.x / d
                         val y = c.position.y / d
                         when {
-                            c.changedToDownIgnoreConsumed() -> campo.pulsa(c.id.value, x, y)
+                            c.changedToDownIgnoreConsumed() -> campo.pulsa(c.id.value, x, y, c.uptimeMillis)
                             // Android se quedó el gesto, por ejemplo para volver atrás: no es un toque.
-                            c.changedToUpIgnoreConsumed() -> campo.levanta(c.id.value, x, y, cancelado = c.isConsumed)
-                            c.positionChangedIgnoreConsumed() -> campo.mueve(c.id.value, x, y)
+                            c.changedToUpIgnoreConsumed() -> campo.levanta(c.id.value, x, y, c.isConsumed, c.uptimeMillis)
+                            c.positionChangedIgnoreConsumed() -> campo.mueve(c.id.value, x, y, c.uptimeMillis)
                         }
                     }
                 }
@@ -378,11 +377,11 @@ fun BotonTexto(texto: String, modifier: Modifier = Modifier, fuerte: Boolean = f
     val fondo = if (aMano) tema.fondo else if (fuerte) tema.tinta else tema.pieza
     Box(
         modifier.heightIn(min = alto).clip(RoundedCornerShape(if (aMano) 8.dp else alto / 2)).background(Color(fondo)).marco("boton", alto / 2)
-            .clickable(enabled = activo, role = Role.Button, onClick = alTocar).alpha(if (activo) 1f else .4f).padding(horizontal = 14.dp),
+            .clickable(enabled = activo, role = Role.Button, onClick = alTocar).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            texto, color = Color(if (fuerte && !aMano) tema.sobreTinta else tema.tinta), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            texto, color = Color(if (fuerte && !aMano) tema.sobreTinta else tema.tinta).copy(alpha = if (activo) 1f else .4f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
 }

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -278,5 +279,50 @@ class CampoTest {
         assertFalse(campo.vivo)
         campo.despertar()
         assertTrue(campo.vivo)
+    }
+
+    /** Al rato de no tocar nada no pasan cuadros: el primer toque no puede parecer una pulsación larga. */
+    @Test fun trasDormirUnToqueEsUnToque() {
+        montar()
+        campo.abrir(grupo("Fotos"))
+        pasa(2500)
+        val f = punto("f3.jpg")
+        reloj += 60_000
+        campo.pulsa(1, f.sx, f.sy, reloj)
+        pasa(60)
+        campo.levanta(1, f.sx, f.sy, milis = reloj)
+        pasa(600)
+        assertSame(f, campo.archivo)
+    }
+
+    /** Un toque corto en un teléfono atascado tampoco. */
+    @Test fun unCuadroLentoNoAlargaElToque() {
+        montar()
+        campo.abrir(grupo("Fotos"))
+        pasa(2500)
+        val f = punto("f3.jpg")
+        val x = f.sx
+        val y = f.sy
+        val t = reloj
+        campo.pulsa(1, x, y, t)
+        reloj += 700
+        campo.cuadro(nada, reloj)
+        campo.levanta(1, x, y, milis = t + 80)
+        pasa(600)
+        assertSame(f, campo.archivo)
+    }
+
+    /** Se suelta más lejos que el último movimiento que llegó. */
+    @Test fun soltarCuentaDondeSeSuelta() {
+        montar()
+        campo.abrir(grupo("Fotos"))
+        pasa(2500)
+        val f = punto("f3.jpg")
+        campo.pulsa(1, f.sx, f.sy, reloj)
+        pasa(600)
+        campo.mueve(1, 200f, 130f, reloj)
+        pasa(200)
+        campo.levanta(1, 200f, 26f, milis = reloj)
+        assertEquals("compartir f3.jpg", hechos.last())
     }
 }

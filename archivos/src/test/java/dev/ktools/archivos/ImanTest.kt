@@ -27,5 +27,12 @@ class ImanTest {
     @Test fun nadaQueBuscar() { assertNull(Iman.entender("  de la ", ahora)); assertNull(Iman.entender("", ahora)) }
     @Test fun ordenes() { assertTrue(Iman.entender("repetidos", ahora)!!.repetidos); assertTrue(Iman.entender("papelera", ahora)!!.papelera) }
     @Test fun enIngles() = assertEquals(listOf("IMG_2.jpg"), pide("photos from january"))
+    /** Las ideas que ofrece la app se tienen que entender a sí mismas. */
+    @Test fun lasIdeasDeLaApp() {
+        for (f in listOf("Esta semana", "This week")) assertEquals(f, listOf("semana"), Iman.entender(f, ahora)!!.ideas.map { (it as Iman.Idea.Conocida).clave })
+        for (f in listOf("Lo más pesado", "Largest")) assertTrue(f, Iman.entender(f, ahora)!!.let { it.pesado && it.ideas.size == 1 })
+        for (f in listOf("Repetidos", "Duplicates")) assertTrue(f, Iman.entender(f, ahora)!!.let { it.repetidos && it.ideas.size == 1 })
+        for (f in listOf("Fotos de enero", "Photos from January")) assertEquals(f, 2, Iman.entender(f, ahora)!!.ideas.count { it !is Iman.Idea.Palabra })
+    }
     @Test fun parecidos() = assertEquals("Factura agua.pdf", Iman.parecidos(todos[0], todos)[1].nombre)
 }
