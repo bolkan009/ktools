@@ -126,7 +126,11 @@ def bienvenida(modo="Solo clásica"):
 
 def arrastrar(x, y, a, b, ms=700):
     """Mantiene pulsado y arrastra."""
-    sh(f"input draganddrop {x} {y} {a} {b} {ms}"); time.sleep(1.5)
+    if API < 30: sh(f"input draganddrop {x} {y} {a} {b} {ms}")
+    else:  # desde Android 12, draganddrop empieza a mover antes de que acabe la pulsación larga
+        pasos = "; ".join(f"input motionevent MOVE {x + (a - x) * i // 5} {y + (b - y) * i // 5}" for i in range(1, 6))
+        sh(f"input motionevent DOWN {x} {y}; sleep .8; {pasos}; sleep .3; input motionevent UP {a} {b}")
+    time.sleep(1.5)
 
 
 def en_espanol(*apps):
