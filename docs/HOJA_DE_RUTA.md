@@ -15,6 +15,8 @@
 - [x] 0.12 Buscar por descripción ("perro en la playa") con un paquete opcional que se descarga aparte
 - [x] 0.13 Seguridad reforzada y fotos que cargan a la medida de la pantalla
 - [ ] 1.0 Nombre definitivo (Alkoba Galería), firma propia y ficha para F-Droid
+- [ ] 1.1 El campo de puntos de Alkoba Archivos en la Galería: zoom del tiempo, imán, lanzamientos, muro y bolsillo.
+  La app lleva el tema oscuro y el claro; los demás llegan con la Edición K
 - [ ] Después: compilaciones reproducibles, collage, texto sobre fotos y accesibilidad
 
 ## La serie Alkoba

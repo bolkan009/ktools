@@ -8,6 +8,6 @@ Alkoba Galería muestra y organiza las fotos y videos de tu teléfono sin poder 
 * Limpieza rápida, álbumes, etiquetas, favoritos y copias repetidas
 * Prestar teléfono: enseña solo las fotos que elijas
 * Bloqueo con huella, rostro o PIN
-* Estilo original de puntos o clásico, con varios temas
+* Campo de puntos que se maneja con gestos, o estilo clásico. Tema oscuro y claro
 
 Funciona sin servicios de Google. En Android 10 y anteriores no hay papelera: el borrado es definitivo y la app lo avisa.

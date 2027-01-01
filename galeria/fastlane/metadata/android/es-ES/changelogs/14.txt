@@ -1,0 +1,11 @@
+La galería es ahora un campo de puntos, como Alkoba Archivos: cada punto es una foto.
+
+- Zoom del tiempo: pellizca de álbumes a años, meses, días y foto
+- Mantén una foto y lánzala: a un álbum, a Compartir, a Favoritos o al muro
+- Muro: nada se borra hasta que lo revisas
+- Imán: junta las fotos del mismo momento
+- Bolsillo: lleva fotos de un álbum a otro
+- Dos dedos: deshacer
+- Temas oscuro y claro. Los demás llegan con la Edición K
+
+¿Prefieres la lista? Más, Ver como lista.

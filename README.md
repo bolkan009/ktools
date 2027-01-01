@@ -13,8 +13,13 @@ abierto. La primera es la **Galería**.
 
 **[Descargar Alkoba Galería](../../releases)** (sin cuenta de GitHub)
 
-## Alkoba Galería 1.0
+## Alkoba Galería 1.1
 
+- **Campo de puntos:** cada punto es una foto. Pellizca para ir de los álbumes a los años, los meses, los días y la foto
+- **Gestos:** mantén una foto y lánzala a un álbum, a Compartir, a Favoritos, al bolsillo o al muro. Cada gesto tiene su botón
+- **Muro:** las fotos esperan ahí y nada se borra hasta que lo revisas. Un toque con dos dedos deshace lo último
+- **Imán:** mantén una foto hasta cerrar el círculo y se acercan las del mismo momento, para moverlas o compartirlas juntas
+- **Como lista:** la vista de siempre, con selección de varias fotos y orden por nombre o tamaño, sigue en *Más → Ver como lista*
 - **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
   del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto
 - **Buscar por lo que se ve:** escribe `perro en la playa` y salen las fotos parecidas. Necesita un
@@ -39,8 +44,7 @@ abierto. La primera es la **Galería**.
 - Leer códigos QR de una foto, presentación y fondo de pantalla
 - Otras apps pueden abrir fotos con la Galería o pedirle una, que se entrega sin ubicación ni datos ocultos
 - Bloqueo con huella, rostro o PIN, que también la oculta en las apps recientes
-- **Temas:** Puntos, Medianoche, Bosque, Arena, Lila, Cerezo, Clásico o los colores de tu teléfono (Android 12+), en claro u
-  oscuro, con negro puro opcional
+- **Temas:** oscuro, claro o automático. *Alkoba, edición K*, la misma app de temas de Alkoba Archivos, añade los demás
 - Favoritos, con su propio álbum. En Ajustes puedes guardar un archivo con favoritos, etiquetas y tema para
   recuperarlos si reinstalas
 - Gestos: pellizca para cambiar cuántas fotos caben por fila, desliza hacia abajo para cerrar una foto y arrastra el

@@ -1,0 +1,11 @@
+The gallery is now a field of dots, like Alkoba Archivos: each dot is a photo.
+
+- Time zoom: pinch from albums to years, months, days and photo
+- Hold a photo and throw it: to an album, Share, Favorites or the wall
+- Wall: nothing is deleted until you review it
+- Magnet: gathers photos from the same moment
+- Pocket: carry photos between albums
+- Two fingers undo
+- Dark and light themes. The rest come with Edición K
+
+Prefer the list? It is under More, View as list.

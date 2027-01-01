@@ -8,6 +8,6 @@ Alkoba Gallery shows and organizes the photos and videos on your phone and canno
 * Quick cleanup, albums, tags, favorites and duplicate copies
 * Lend your phone: show only the photos you choose
 * Lock with fingerprint, face or PIN
-* Original dotted style or a classic one, with several themes
+* A field of dots you handle with gestures, or a classic style. Dark and light themes
 
 Works without Google services. On Android 10 and earlier there is no trash: deleting is permanent, and the app warns you.
