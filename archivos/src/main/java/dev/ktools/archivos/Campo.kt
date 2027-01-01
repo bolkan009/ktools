@@ -89,7 +89,7 @@ class Punto(var e: Entrada) {
     var miniDesde = 0L
     var visto = 0L
     var pedida = false
-    var nombres: Array<Rotulo?> = arrayOfNulls(2)
+    var nombres: Array<Rotulo?> = arrayOfNulls(3)
     val id = siguiente++
     val rigidez = 70 + azar(id.toFloat(), 3f) * 50
     var junto = -1 // su sitio entre los que se llevan a la vez
@@ -725,6 +725,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         for (f in todos) {
             if (!visible(f) || f in salvo) continue
             if (h == null && camZ > 1.7f && abierto != null && f.grupo !== abierto && f.fijo == null) continue
+            if (f.cara > .5f && despejado(f) < .3f) continue
             val dx = f.sx - x
             val q = if (h != null && h.size < 8 && x > f.sx) abs(f.sy - y) else hypot(dx, f.sy - y)
             if (q < d) { d = q; m = f }
@@ -1025,7 +1026,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
 
     /** Los puntos que se pueden tocar ahora mismo, para quien usa un lector de pantalla. */
     fun aLaVista(): List<Punto> = if (archivo != null || lista || llevando || (abierto == null && iman == null)) emptyList()
-    else todos.filter { visible(it) && (iman != null || it.grupo === abierto) && it.sx in 0f..ancho && it.sy in arriba - 10..alto - abajo + 30 }.take(60)
+    else todos.filter { visible(it) && (iman != null || it.grupo === abierto) && it.sx in 0f..ancho && it.sy in arriba - 10..alto - abajo + 30 && (it.cara < .5f || despejado(it) > .5f) }.take(60)
 
     private fun alTocar(x: Float, y: Float) {
         if (archivo != null) {
@@ -1183,6 +1184,9 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             bola(px, py, r, if (o.third) q.vivo(fluido) else q.ico(px, py, fluido), al)
         }
     }
+
+    /** Las miniaturas se apagan antes de meterse debajo del título o de la búsqueda, para que los dos se lean. */
+    private fun despejado(f: Punto) = min(cl((f.sy - f.r - (arriba - 42)) / 26), cl((alto - abajo + 32 - f.sy - f.r) / 26))
 
     /** Un archivo: un punto de lejos, y de cerca su miniatura o su icono. */
     private fun pintarCara(f: Punto, q: TemaCampo, color: Int, al: Float, dx: Float = 0f, dy: Float = 0f) {
@@ -1361,7 +1365,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             if (mio || traga >= 0) { llevados += f; continue }
             val q = te(f.sx, f.sy)
             val el = eligiendo && f in elegidos
-            val al = f.a * apaga * (if (f === sale && k > 0) 0f else 1f) * if (eligiendo && elegidos.isNotEmpty() && !el) .5f else 1f
+            val al = f.a * apaga * (if (f === sale && k > 0) 0f else 1f) * (1 - f.cara * (1 - despejado(f))) * if (eligiendo && elegidos.isNotEmpty() && !el) .5f else 1f
             if (al > .01f) {
                 val color = if (marea != null && f.e.fecha in marea && !f.esCarpeta) q.canal("marea", f.sx, f.sy, fluido) else q.archivo(f.tipo, f.i, c?.puntos?.size ?: 1, f.sx, f.sy, fluido)
                 if (q.roto) {
@@ -1617,10 +1621,10 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 l.texto(detalle(f), f.sx + 38, f.sy + 12, 13f, conAlfa(t.suave, f.letra * apaga), false, false)
                 continue
             }
-            // Entero en dos líneas; si pisa a otro, más estrecho; y si ni así, sin nombre hasta acercarse.
+            // Entero en dos líneas; si pisa a otro, más estrecho, y luego en una; y si ni así, sin nombre hasta acercarse.
             val arribaDe = f.sy + f.r + 4
             var cabido: Rotulo? = null
-            for (i in 0..1) {
+            for (i in 0..2) {
                 val n = rotulo(f, i, if (i == 0) cl(f.r * 3.5f, 64f, 150f) else 58f)
                 val x = cl(f.sx, n.medio + 5, ancho - n.medio - 5)
                 val y1 = arribaDe + if (n.b == null) 15 else 30
@@ -1629,10 +1633,10 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 if (si) { cabido = n; cajas += floatArrayOf(x - n.medio, arribaDe, x + n.medio, y1); break }
             }
             f.letra = mix(f.letra, if (cabido != null) 1f else 0f, if (calma) 1f else .16f)
-            val n = cabido ?: f.nombres[1]
+            val n = cabido ?: f.nombres[2]
             if (f.letra > .02f && n != null) {
                 val x = cl(f.sx, n.medio + 5, max(n.medio + 5, ancho - n.medio - 5))
-                val color = conAlfa(t.claro, f.letra * apaga * if (h != null || fuera) 1f else cl((z - 1.6f) * 2))
+                val color = conAlfa(t.claro, f.letra * apaga * despejado(f) * if (h != null || fuera) 1f else cl((z - 1.6f) * 2))
                 l.texto(n.a, x, arribaDe + 8, 13f, color, false, true)
                 if (n.b != null) l.texto(n.b, x, arribaDe + 23, 13f, color, false, true)
             }
@@ -1648,7 +1652,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         val largo = s.take(80)
         var a = largo
         var b: String? = null
-        if (mide(largo) > cabe) {
+        if (mide(largo) > cabe && i == 2) a = largo.take(hasta(largo, cabe - mide("…" + largo.takeLast(3)))).trimEnd() + "…" + largo.takeLast(3)
+        else if (mide(largo) > cabe) {
             val n = hasta(largo, cabe)
             // Mejor partir por un espacio o un guion, si con eso cabe entero o si al menos no se queda corta.
             fun parte(i: Int) = i < largo.length && (largo[i] == ' ' || largo[i - 1] in " -_.")

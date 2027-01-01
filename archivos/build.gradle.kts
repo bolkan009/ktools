@@ -26,7 +26,7 @@ android {
         applicationId = "io.github.bolkan009.alkoba.archivos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "2.1"
         // La de :red, para saber si la extensión que viene dentro es más nueva que la instalada.
         buildConfigField("long", "VERSION_RED", "3L")

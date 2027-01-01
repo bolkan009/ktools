@@ -330,7 +330,7 @@ class CampoTest {
     @Test fun dentroDeUnaCarpetaSeVenLasCaras() {
         for (n in listOf(3, 12, 40, 3000)) {
             montar(fotos(n)); campo.alInicio(); pasa(600); campo.abrir(grupo("Fotos")); pasa(3000)
-            val a = grupo("Fotos").puntos.filter { it.sx in 30f..370f && it.sy in 150f..680f }
+            val a = grupo("Fotos").puntos.filter { it.sx in 30f..370f && it.sy in 160f..650f }
             assertTrue("$n: ninguna a la vista", a.isNotEmpty())
             assertTrue("$n: " + a.minOf { it.r }, a.all { it.cara > .95f && it.r > 18 })
             for (x in a) for (y in a) if (x !== y) assertTrue("$n: se pisan", maxOf(kotlin.math.abs(x.sx - y.sx), kotlin.math.abs(x.sy - y.sy)) > x.r + y.r - 1)
