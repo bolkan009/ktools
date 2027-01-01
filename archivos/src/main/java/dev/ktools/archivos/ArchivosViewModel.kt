@@ -471,6 +471,9 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         if (panel.carpeta == null) irASeccion(CARPETAS)
     }
 
+    /** Lo que se acaba de pegar. Si mientras tanto llegó otra cosa, por ejemplo de otra app, esa se queda. */
+    private fun soltar(p: Portapapeles) { if (portapapeles === p) portapapeles = null }
+
     fun recibir(uris: List<Uri>) {
         portapapeles = Portapapeles(emptyList(), false, uris)
         irASeccion(CARPETAS)
@@ -498,8 +501,8 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             null -> {}
         }
         val destino = File(aqui ?: return)
-        if (p.ajenos.isNotEmpty()) return bajarA(destino, p.ajenos)
-        if (p.recibidos.isNotEmpty()) return guardarRecibidos(p.recibidos, destino)
+        if (p.ajenos.isNotEmpty()) return bajarA(destino, p)
+        if (p.recibidos.isNotEmpty()) return guardarRecibidos(p, destino)
         if (respuesta == null) {
             val repetidos = p.archivos.count { it.parentFile != destino && Motor.existe(File(destino, it.name)) }
             if (repetidos > 0) {
@@ -513,7 +516,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
             { p.archivos.sumOf(Motor::tamano) },
             { c -> Motor.pasar(p.archivos, destino, p.mover, respuesta ?: Conflicto.CONSERVAR, papelera, c).also { Abrir.avisarCambios(app, it.cambios) } },
         ) { r ->
-            portapapeles = null
+            soltar(p)
             alPasar(r, p.mover)
         }
     }
@@ -530,9 +533,9 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         return autoridad.startsWith(app.packageName) || app.packageManager.resolveContentProvider(autoridad, 0)?.packageName == app.packageName
     }
 
-    private fun guardarRecibidos(uris: List<Uri>, destino: File) = operar(R.string.guardando, { 0L }, { c ->
+    private fun guardarRecibidos(p: Portapapeles, destino: File) = operar(R.string.guardando, { 0L }, { c ->
         val r = Resultado()
-        for (u in uris) {
+        for (u in p.recibidos) {
             var nombre = "archivo"
             try {
                 // Solo contenido compartido por otra app, nunca una ruta de archivos privados de esta.
@@ -553,7 +556,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         Abrir.avisarCambios(app, r.cambios)
         r
     }) { r ->
-        portapapeles = null
+        soltar(p)
         resumir(r, R.plurals.guardados)
     }
 
@@ -1018,7 +1021,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
                 b.cerrar()
             }
         }) { r ->
-            portapapeles = null
+            soltar(p)
             resumir(r, if (p.mover) R.plurals.movidos_cifrados else R.plurals.copiados_cifrados)
         }
     }
@@ -1159,10 +1162,10 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         irASeccion(CARPETAS)
     }
 
-    private fun bajarA(destino: File, docs: List<Documento>) = operar(
-        R.string.copiando, { docs.sumOf(ajenas::tamano) }, { c -> ajenas.bajar(docs, destino, c).also { Abrir.avisarCambios(app, it.cambios) } },
+    private fun bajarA(destino: File, p: Portapapeles) = operar(
+        R.string.copiando, { p.ajenos.sumOf(ajenas::tamano) }, { c -> ajenas.bajar(p.ajenos, destino, c).also { Abrir.avisarCambios(app, it.cambios) } },
     ) { r ->
-        portapapeles = null
+        soltar(p)
         resumir(r, R.plurals.copiados)
     }
 
@@ -1171,7 +1174,7 @@ class ArchivosViewModel(private val app: Application) : AndroidViewModel(app) {
         operar(if (p.mover) R.string.moviendo else R.string.copiando, { p.archivos.sumOf(Motor::tamano) }, { c ->
             ajenas.subir(p.archivos, destino, c, papelera.takeIf { p.mover }).also { Abrir.avisarCambios(app, it.cambios) }
         }) { r ->
-            portapapeles = null
+            soltar(p)
             resumir(r, if (p.mover) R.plurals.movidos else R.plurals.copiados)
         }
     }

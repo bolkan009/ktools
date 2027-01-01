@@ -19,7 +19,7 @@ crear("Download/Factura luz.pdf", os.urandom(240_000)); crear("Download/Curso.mp
 crear("Download/gemelo uno.bin", b"x" * 50_000); crear("Download/gemelo dos.bin", b"x" * 50_000); crear("Music/cancion.mp3", os.urandom(4_000_000))
 def subir():
     for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
-    return hay("Music/cancion.mp3") and hay("Download/Curso.mp4")
+    return all(hay(f) for f in ("Music/cancion.mp3", "Download/Curso.mp4", "Documents/nota 9.txt", "DCIM/Camera/foto 40.jpg", "Pictures/Screenshots/captura 14.png"))
 esperar(subir, 90)
 sh("settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 82")
 anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
