@@ -134,6 +134,42 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { indice.guardarEtiqueta(lista, etiqueta, poner) }
     }
 
+    /** Lanzadas al muro: esperan ahí hasta que se confirme. Si la app se cierra, vuelven a su sitio sin que se haya borrado nada. */
+    var muro by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    /** Las que viajan de un álbum a otro. */
+    var bolsillo by mutableStateOf<Set<Long>>(emptySet())
+        private set
+
+    fun alMuro(ids: List<Long>, poner: Boolean) {
+        muro = if (poner) muro + ids else muro - ids.toSet()
+        if (poner) bolsillo = bolsillo - ids.toSet()
+    }
+
+    fun alBolsillo(ids: List<Long>, poner: Boolean) { bolsillo = if (poner) bolsillo + ids else bolsillo - ids.toSet() }
+
+    /** Los temas que trae la Edición K, o null si no está instalada. */
+    var edicion by mutableStateOf<EdicionK?>(null)
+        private set
+    var temaEdicion by mutableStateOf(Ajustes.temaEdicion(app))
+        private set
+
+    fun elegirTemaEdicion(id: String?) {
+        temaEdicion = id
+        Ajustes.guardarTemaEdicion(getApplication(), id)
+    }
+
+    fun buscarEdicion() { viewModelScope.launch { edicion = withContext(Dispatchers.IO) { EdicionK.buscar(getApplication()) } } }
+
+    /** Las fotos como una lista en lugar de como campo de puntos. */
+    var enLista by mutableStateOf(Ajustes.enLista(app))
+        private set
+
+    fun verEnLista(si: Boolean) {
+        enLista = si
+        Ajustes.guardarEnLista(getApplication(), si)
+    }
+
     /** Copias exactas que sobran, o null si no se han buscado. */
     var duplicados by mutableStateOf<List<Medio>?>(null)
         private set
@@ -156,9 +192,9 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun mover(lista: List<Medio>, destino: String, alTerminar: (Int) -> Unit) {
+    fun mover(cambios: List<Pair<List<Medio>, String>>, alTerminar: (Int) -> Unit) {
         viewModelScope.launch {
-            val bien = withContext(Dispatchers.IO) { lista.count { Organizar.mover(getApplication(), it, destino) } }
+            val bien = withContext(Dispatchers.IO) { cambios.sumOf { (lista, destino) -> lista.count { Organizar.mover(getApplication(), it, destino) } } }
             alTerminar(bien)
             recargar(espera = 500)
         }
@@ -239,6 +275,11 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
         favoritos = favoritas
         etiquetas = conEtiqueta
         todos = lista
+        if (muro.isNotEmpty() || bolsillo.isNotEmpty()) {
+            val hay = lista.mapTo(HashSet()) { it.id }
+            muro = muro.filterTo(HashSet()) { it in hay }
+            bolsillo = bolsillo.filterTo(HashSet()) { it in hay }
+        }
         cargando = false
         papelera = withContext(Dispatchers.IO) { leerMedios(app, fechas, enPapelera = true) }
         if (avance == null) revisiones = withContext(Dispatchers.IO) { indice.revisiones() }
@@ -321,6 +362,12 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
                 b.fotos.parecidas(b.frases.leer(consulta.trim()), desde = PARECIDO).take(200)
             }.getOrDefault(emptyList())
         }
+    }
+
+    /** Las que más se parecen a una foto por lo que muestran. Vacío sin el paquete, o si esa foto aún no se ha leído. */
+    suspend fun parecidasA(id: Long): List<Long> {
+        if (!paqueteListo) return emptyList()
+        return withContext(cola) { runCatching { (buscador?.fotos ?: indice.resumenes()).comoEsta(id, 18) }.getOrDefault(emptyList()) }
     }
 
     /** Suelta la memoria del modelo al dejar de buscar. */

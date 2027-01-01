@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -106,18 +107,28 @@ fun PantallaAjustes(vm: GaleriaViewModel, apariencia: Apariencia, alCerrar: () -
                     apariencia.elegir(Estilo.entries[it])
                 }
                 Etiqueta(R.string.tema)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Tema.disponibles.forEach { tema ->
-                        TarjetaTema(tema, oscura, apariencia.negroPuro, apariencia.tema == tema) { apariencia.elegir(tema) }
+                // La app trae oscuro y claro; los demás temas llegan con la Edición K.
+                vm.edicion?.let { edicion ->
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        edicion.temas.forEach { t ->
+                            TarjetaTema(t.nombre, Color(t.fondo), Color(t.tinta), Color(t.pieza), Color(t.muestra[2]), vm.temaEdicion == t.id) { vm.elegirTemaEdicion(t.id) }
+                        }
+                        Tema.disponibles.forEach { tema ->
+                            val c = remember(tema, oscura, apariencia.negroPuro) { colores(contexto, tema, oscura, apariencia.negroPuro) }
+                            TarjetaTema(stringResource(tema.nombre), c.background, c.onBackground, c.surfaceVariant, c.secondary, vm.temaEdicion == null && apariencia.tema == tema) {
+                                vm.elegirTemaEdicion(null)
+                                apariencia.elegir(tema)
+                            }
+                        }
                     }
                 }
                 Opciones(Modo.entries.map { stringResource(it.nombre) }, apariencia.modo.ordinal) {
                     apariencia.elegir(Modo.entries[it])
                 }
-                Interruptor(R.string.negro_puro, R.string.negro_puro_texto, apariencia.negroPuro, apariencia::usarNegroPuro)
+                if (vm.edicion != null) Interruptor(R.string.negro_puro, R.string.negro_puro_texto, apariencia.negroPuro, apariencia::usarNegroPuro)
                 Etiqueta(R.string.letra)
                 Opciones(Letra.entries.map { stringResource(it.nombre) }, apariencia.letra.ordinal) {
                     apariencia.elegir(Letra.entries[it])
@@ -179,9 +190,7 @@ internal fun Etiqueta(texto: Int) {
 
 /** Una galería en miniatura con los colores del tema. */
 @Composable
-private fun TarjetaTema(tema: Tema, oscura: Boolean, negroPuro: Boolean, elegida: Boolean, alElegir: () -> Unit) {
-    val contexto = LocalContext.current
-    val c = remember(tema, oscura, negroPuro) { colores(contexto, tema, oscura, negroPuro) }
+private fun TarjetaTema(nombre: String, fondo: Color, tinta: Color, pieza: Color, acento: Color, elegida: Boolean, alElegir: () -> Unit) {
     val borde by animateColorAsState(
         if (elegida) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant, label = "borde",
     )
@@ -191,26 +200,26 @@ private fun TarjetaTema(tema: Tema, oscura: Boolean, negroPuro: Boolean, elegida
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(
-            Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(20.dp)).background(c.background)
+            Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(20.dp)).background(fondo)
                 .border(if (elegida) 3.dp else 1.dp, borde, RoundedCornerShape(20.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Box(Modifier.size(34.dp, 7.dp).clip(CircleShape).background(c.onBackground))
+            Box(Modifier.size(34.dp, 7.dp).clip(CircleShape).background(tinta))
             repeat(2) { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(3) { i ->
-                        val color = if (fila == 0 && i == 1) c.secondary else c.surfaceVariant
+                        val color = if (fila == 0 && i == 1) acento else pieza
                         Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(5.dp)).background(color))
                     }
                 }
             }
             Box(
-                Modifier.padding(top = 5.dp).fillMaxWidth().height(14.dp).clip(CircleShape).background(c.surfaceVariant),
+                Modifier.padding(top = 5.dp).fillMaxWidth().height(14.dp).clip(CircleShape).background(pieza),
                 contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(5.dp).clip(CircleShape).background(c.secondary)) }
+            ) { Box(Modifier.size(5.dp).clip(CircleShape).background(acento)) }
         }
         Text(
-            stringResource(tema.nombre),
+            nombre,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             color = if (elegida) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

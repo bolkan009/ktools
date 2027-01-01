@@ -1,0 +1,193 @@
+"""Maneja el campo de puntos de la Galería en un Android virtual con sus animaciones, y comprueba el disco después de cada gesto."""
+import datetime, io, os, re, tempfile, time
+from PIL import Image, ImageDraw
+import manejar
+from manejar import *
+
+APP = manejar.APP = "io.github.bolkan009.alkoba.galeria"
+PANTALLA = f"{APP}/dev.ktools.galeria.MainActivity"
+t = tempfile.mkdtemp(); hoy = datetime.datetime.now()
+
+
+def dibujo(i, w=1000, h=750):
+    im = Image.new("RGB", (w, h), [(235, 120, 90), (110, 190, 120), (90, 140, 230), (240, 200, 90), (190, 110, 210)][i % 5]); d = ImageDraw.Draw(im)
+    d.ellipse([760 - i * 9 % 600, 90, 900 - i * 9 % 600, 230], fill=(255, 243, 214))
+    d.polygon([(0, 480), (220, 330), (460, 520), (700, 300), (w, 470), (w, h), (0, h)], fill=(50, 60 + i * 7 % 60, 70))
+    b = io.BytesIO(); im.save(b, "JPEG", quality=88); return b.getvalue()
+
+
+# Las fechas van en el nombre, como las pone WhatsApp: así no dependen de cómo copie los archivos el emulador.
+def crear(carpeta, n, cada, prefijo):
+    os.makedirs(f"{t}/{carpeta}", exist_ok=True)
+    for i in range(n):
+        f = (hoy - datetime.timedelta(days=i // 3 * cada + 1)).strftime("%Y%m%d")
+        open(f"{t}/{carpeta}/IMG_{f}_1201{i % 3}0_{prefijo}{i:02}.jpg", "wb").write(dibujo(i + len(prefijo)))
+crear("DCIM/Camera", 36, 2, "c"); crear("Pictures/Playa", 15, 30, "pl"); crear("Pictures/Familia", 9, 90, "fam"); crear("Pictures/Recibos", 6, 200, "reci")
+for d in ("DCIM", "Pictures"): adb("push", f"{t}/{d}", f"{SD}/")
+for f in sh(f"find {SD}/DCIM {SD}/Pictures -name 'IMG_*'").split(): sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{f}")
+sh("settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; svc power stayon true; input keyevent 82; cmd uimode night yes")
+ancho, alto = map(int, re.findall(r"\d+", sh("wm size"))[-2:])
+dp = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
+def donde(nombre): return sh(f"find {SD}/DCIM {SD}/Pictures -name '*_{nombre}.jpg'").split()
+def permisos():
+    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"): sh(f"pm grant {APP} android.permission.{p}")
+def abrir(): sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(4)
+FOTO = r"(Photo|Foto), .*"
+LISTO = "Undo|Deshacer"
+def fotos(): return buscar(FOTO, 12)
+def volver_arriba():
+    for _ in range(2): sh(f"input swipe {ancho//2} {int(alto*.35)} {ancho//2} {int(alto*.7)} 120"); time.sleep(.4)
+    time.sleep(2)
+def nombre_de(n):  # la foto que hay bajo un nodo, por el día que dice: cada día hay tres, así que se compara el total
+    return n.get("content-desc")
+def total(carpeta): return len(sh(f"find {SD}/{carpeta} -name 'IMG_*'").split())
+def borde():  # barra de estado y de navegación, en píxeles
+    v = [n for n in nodos() if (n.get("content-desc") or "") in ("Ask for what you want", "Pide lo que buscas")]
+    return alto - int(re.findall(r"\d+", v[0].get("bounds"))[3]) - 12 * dp if v else 24 * dp
+
+
+def llevar(n, x, y, que):
+    """Levanta la foto de un nodo y la suelta ahí."""
+    a, b = centro(n); arrastrar(a, b, int(x), int(y)); foto(que, .1); time.sleep(1)
+
+
+PANEL = None
+def panel():
+    """El aparato táctil del emulador y sus medidas, para usar dos dedos: «input» solo tiene uno."""
+    global PANEL
+    if PANEL is None:
+        PANEL = ()
+        adb("root"); time.sleep(4); adb("wait-for-device")
+        for bloque in re.split(r"(?=add device)", sh("getevent -lp")):
+            if "ABS_MT_SLOT" in bloque and "ABS_MT_POSITION_X" in bloque:
+                x = re.search(r"ABS_MT_POSITION_X.*?max (\d+)", bloque); y = re.search(r"ABS_MT_POSITION_Y.*?max (\d+)", bloque)
+                PANEL = (re.search(r"/dev/input/\S+", bloque)[0], int(x[1]) + 1, int(y[1]) + 1); break
+    return PANEL
+
+
+def dos_dedos(de, a, y=None, pasos=14):
+    """Pone dos dedos a [de] píxeles y los lleva hasta [a]. Con la misma medida, es un toque de dos dedos."""
+    if not panel(): return False
+    ap, mx, my = PANEL; y = y or alto // 2; o = []
+    def e(*q): o.append(f"sendevent {ap} " + " ".join(map(str, q)))
+    def poner(d, estreno=False):
+        for k, lado in enumerate((-1, 1)):
+            e(3, 47, k)
+            if estreno: e(3, 57, 70 + k); e(3, 58, 400); e(3, 48, 5)
+            e(3, 53, int((ancho // 2 + lado * d / 2) * mx / ancho)); e(3, 54, int((y + lado * d / 8) * my / alto))
+        if estreno: e(1, 330, 1)
+        e(0, 0, 0)
+    poner(de, True)
+    for i in range(1, pasos + 1) if a != de else (): poner(de + (a - de) * i / pasos)
+    for k in (0, 1): e(3, 47, k); e(3, 57, 4294967295)
+    e(1, 330, 0); e(0, 0, 0)
+    sh("; ".join(o)); time.sleep(2.5); return True
+
+
+anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
+if API >= 33: sh(f"cmd locale set-app-locales {APP} --locales es-MX")
+permisos(); adb("logcat", "-c"); abrir(); foto("00-bienvenida", 0)
+anotar("bienvenida", tocar("Continue|Continuar", espera=20)); foto("01-llegada", .1); foto("02-albumes", 5)
+nubes = buscar(r"(Camera|Playa|Familia|Recibos), \d+ .*", 15)
+anotar("cada álbum es una nube", len(nubes) == 4, str([n.get("content-desc") for n in nubes]))
+por = borde()
+anotar("tocar una nube abre el álbum", tocar(r"Playa, 15 .*") and len(fotos()) > 5); foto("03-playa", 2)
+atras(); time.sleep(2); anotar("atrás vuelve a las nubes", len(buscar(r"(Camera|Familia), \d+ .*")) == 2)
+anotar("años", tocar("Years|Años") and bool(buscar(r"20\d\d, \d+ .*"))); foto("04-anios", 1.5)
+anotar("meses", tocar("Months|Meses") and len(buscar(r".* 20\d\d, \d+ .*")) >= 1); foto("05-meses", 3)
+anotar("días", tocar("Days|Días") and len(fotos()) > 5); foto("06-dias", 3)
+anotar("dicen el día", bool(buscar(r"(Yesterday|Ayer), \d+ .*", 3)))
+
+# Dos dedos
+if dos_dedos(700, 220):
+    foto("07-pellizco", 0); anotar("juntar los dedos aleja a meses", not buscar(FOTO, 1) and bool(buscar(r".* 20\d\d, \d+ .*", 4)))
+    dos_dedos(220, 620, int(alto * .4)); anotar("separarlos acerca a días", len(fotos()) > 5)
+else: anotar("encontrar el panel táctil", False)
+
+# Muro
+volver_arriba(); antes = total("DCIM/Camera") + total("Pictures"); fondo = alto - por
+llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro")
+anotar("lanzar al muro no borra", bool(buscar(r"(Wall|Muro): 1 .*")) and total("DCIM/Camera") + total("Pictures") == antes); foto("09-en-el-muro", 0)
+anotar("deshacer con el botón", tocar(LISTO, espera=3) and not buscar(r"(Wall|Muro): .*", 1)) if buscar(LISTO, 1) else print("   el aviso ya se había ido")
+llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro-2")
+if panel():
+    dos_dedos(300, 300); anotar("deshacer con dos dedos", not buscar(r"(Wall|Muro): .*", 1)); llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro-3")
+anotar("revisar el muro", tocar(r"(Wall|Muro): \d+ .*")); foto("10-hoja-muro", 1)
+tocar(r"(Delete|Borrar) 1"); foto("11-confirmar", 1.5); tocar("Allow|Permitir" if API >= 30 else "Delete|Borrar"); time.sleep(3)
+anotar("al confirmar sí se borra", esperar(lambda: total("DCIM/Camera") + total("Pictures") == antes - 1) and not buscar(r"(Wall|Muro): .*", 1))
+
+# Arriba: compartir y favoritos
+llevar(fotos()[2], ancho / 2, 70 * dp if API >= 35 else 50 * dp, "12-compartir"); time.sleep(3); foto("13-hoja-compartir", 0)
+encima = sh("dumpsys window | grep mCurrentFocus"); anotar("lanzar arriba comparte", "galeria.MainActivity" not in encima, encima.strip()); atras()
+if not buscar("Days|Días", 3): atras()
+llevar(fotos()[2], 36 * dp, 70 * dp, "14-favorita"); anotar("la esquina la hace favorita", bool(buscar("Favorites|Favoritos", 5))); foto("15-favorita", 0)
+
+# Bolsillo y mover
+camara = total("DCIM/Camera"); familia = total("Pictures/Familia")
+atras(); time.sleep(1.5); tocar(r"Camera, .*"); volver_arriba()
+llevar(fotos()[4], 48 * dp, fondo - 70 * dp, "16-al-bolsillo"); anotar("al bolsillo", bool(buscar(r"(Pocket|Bolsillo): 1")))
+atras(); time.sleep(1.5); tocar(r"Familia, .*"); time.sleep(2); tocar(r"(Pocket|Bolsillo): 1"); foto("17-hoja-bolsillo", 1)
+tocar("(Leave in|Dejar en) Familia")
+if API >= 30: foto("18-permiso", 1); tocar("Allow|Permitir")
+anotar("dejar en otro álbum la mueve", esperar(lambda: total("Pictures/Familia") == familia + 1 and total("DCIM/Camera") == camara - 1)); foto("19-movida", 1)
+if buscar(LISTO, 1):
+    tocar(LISTO)
+    if API >= 30 and buscar("Allow|Permitir", 2): tocar("Allow|Permitir")
+    anotar("deshacer la devuelve", esperar(lambda: total("Pictures/Familia") == familia and total("DCIM/Camera") == camara))
+else: print("   el aviso ya se había ido")
+
+# Lanzar a un álbum: en la mitad de arriba aparecen los de abajo. Desde un álbum quedan tres destinos, repartidos a lo ancho.
+time.sleep(2); atras(); time.sleep(1.5); tocar(r"Familia, .*"); volver_arriba()
+antes_f, antes_c = total("Pictures/Familia"), total("DCIM/Camera")
+llevar(fotos()[0], ancho / 6, fondo - 292 * dp, "20-a-un-album")
+if API >= 30 and buscar("Allow|Permitir", 3): tocar("Allow|Permitir")
+anotar("lanzar a un álbum la mueve", esperar(lambda: total("DCIM/Camera") == antes_c + 1 and total("Pictures/Familia") == antes_f - 1)); foto("21-en-camara", 1)
+
+# Imán
+time.sleep(5); atras(); time.sleep(1.5); tocar("Days|Días"); volver_arriba(); x, y = centro(fotos()[3])
+sh(f"input swipe {x} {y} {x} {y} 700 & sleep .6; screencap -p /data/local/tmp/c.png"); open(f"{SALIDA}/22-circulo.png", "wb").write(adb("exec-out", "cat", "/data/local/tmp/c.png", binario=True)); time.sleep(1.5)
+sh(f"input swipe {x} {y} {x} {y} 1500"); anotar("mantener y soltar abre el imán", bool(buscar("Same moment|Mismo momento"))); foto("23-iman", 1.5)
+anotar("trae las del mismo momento", bool(buscar(r"\d+ .*(same moment|mismo momento).*", 3)) and len(buscar(FOTO)) >= 3)
+tocar("Look alike|Se parecen"); foto("24-parecen", 1.5); atras(); time.sleep(1.5)
+
+# La foto abierta
+anotar("tocar abre la foto", tocar(FOTO) and bool(buscar("Magnet|Imán"))); foto("25-visor", 2)
+anotar("los seis botones", all(buscar(b, 2) for b in ("Share|Compartir", "(Add to|Remove from) favorites|(Agregar a|Quitar de) favoritos", "Move to another album|Mover a otro álbum", "Pocket|Bolsillo", "Delete|Borrar")))
+tocar("Delete|Borrar"); anotar("borrar desde la foto también va al muro", bool(buscar(LISTO, 3))); foto("26-visor-muro", 0); tocar(LISTO)
+if panel(): dos_dedos(700, 200); anotar("juntar los dedos cierra la foto", bool(buscar("Days|Días", 4)))
+if not buscar("Days|Días", 1): atras()
+
+# Pedir
+p = centro(buscar("Ask for what you want|Pide lo que buscas")[0]); sh(f"input tap {p[0]} {p[1]}"); time.sleep(1); sh("input text recibos"); time.sleep(3); sh("input keyevent 111")
+anotar("pedir enseña solo esas", len(buscar(FOTO, 8)) == 6, str(len(buscar(FOTO)))); foto("27-pedir", 1.5)
+tocar("Close|Cerrar"); time.sleep(1.5)
+for que in ("Gestures|Gestos", "Trash|Papelera", "Privacy|Privacidad"):
+    if que.startswith("Trash") and API < 30: continue
+    tocar("More|Más"); anotar(f"menú: {que.split('|')[1]}", tocar(que)); foto("28-" + que.split("|")[1].lower(), 1.5); atras()
+    anotar("  y vuelve", bool(buscar("Years|Años", 4)))
+
+# Los dos temas y la Edición K
+sh("cmd uimode night no"); time.sleep(3); foto("30-claro-albumes", 3); tocar("Days|Días"); foto("31-claro-dias", 3); x, y = centro(fotos()[3])
+if API >= 30: sh(f"input motionevent DOWN {x} {y}"); time.sleep(.6); sh(f"input motionevent MOVE {x + 90} {y + 200}; input motionevent MOVE {x + 120} {y + 260}"); foto("32-claro-destinos", .8); sh("input motionevent CANCEL 0 0")
+sh("cmd uimode night yes"); time.sleep(2)
+tocar("Settings|Ajustes"); foto("33-ajustes-normal", 1); anotar("normal: solo oscuro y claro", bool(buscar("Dark|Oscuro")) and not buscar("Forest|Bosque", 1)); atras()
+anotar("instalar la edición de prueba", "Success" in adb("install", "-r", os.environ["EDICION"])); abrir(); tocar("Settings|Ajustes")
+anotar("con Edición K salen los demás temas", bool(buscar("Test mint|Menta de prueba", 6)) and bool(buscar("Midnight|Medianoche|Classic|Clásico", 2))); foto("34-ajustes-edicion", 0)
+tocar("Test mint|Menta de prueba"); atras(); foto("35-tema-de-edicion", 3)
+color = Image.open(f"{SALIDA}/35-tema-de-edicion.jpg").getpixel((ancho // 2, int(alto * .965))); anotar("se pinta con el tema", color[1] > color[0] + 6, str(color))
+adb("uninstall", "io.github.bolkan009.alkoba.edicionk"); abrir(); foto("36-sin-edicion", 3)
+color = Image.open(f"{SALIDA}/36-sin-edicion.jpg").getpixel((ancho // 2, int(alto * .965))); anotar("al quitarla vuelve el oscuro", max(color) < 12, str(color))
+
+# De lado, y la versión que recibe la gente
+sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(4); foto("37-de-lado", 1); tocar("Days|Días"); foto("38-de-lado-dias", 2)
+sh("settings put system user_rotation 0"); time.sleep(3)
+errores = adb("logcat", "-d", "-b", "crash")
+adb("uninstall", APP); anotar("instalar versión final", "Success" in adb("install", os.environ["APK_FINAL"])); permisos(); abrir()
+tocar("Continue|Continuar", espera=20); time.sleep(4); tocar("Days|Días"); time.sleep(3)
+llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "40-final-muro"); anotar("la versión final maneja los gestos", bool(buscar(r"(Wall|Muro): 1 .*")))
+errores += adb("logcat", "-d", "-b", "crash")
+anotar("sin cierres inesperados", APP not in errores, errores[:3000] if APP in errores else "")
+adb("uninstall", APP); sh(f"rm -rf {SD}/DCIM/Camera/IMG_* {SD}/Pictures/Playa {SD}/Pictures/Familia {SD}/Pictures/Recibos; settings put global animator_duration_scale 0")
+sh(f"find {SD} -name '.trashed*' -delete 2>/dev/null; content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(3)
+open(f"{SALIDA}/resultado.txt", "w").write(f"Android API {API}\n" + "\n".join(notas) + f"\n\n{len(notas) - manejar.fallos} de {len(notas)}\n")
+sys.exit(1 if manejar.fallos else 0)

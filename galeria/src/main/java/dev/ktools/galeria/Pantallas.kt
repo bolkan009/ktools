@@ -158,6 +158,8 @@ fun PantallaPrincipal(
     alFiltrarFavoritos: (Boolean) -> Unit,
     ultimaVista: Long?,
     lugares: Lugares,
+    /** Vuelve al campo de puntos. Null si aquí no lo hay. */
+    alCampo: (() -> Unit)? = null,
 ) {
     val enPapelera = seccion == 2
     // En la lista de álbumes no hay fotos sueltas que filtrar.
@@ -217,6 +219,7 @@ fun PantallaPrincipal(
                 if (soloFavoritos && filtrable) {
                     BotonIcono(Icons.Filled.Favorite, R.string.quitar_filtro, MaterialTheme.colorScheme.tertiary) { alFiltrarFavoritos(false) }
                 }
+                if (alCampo != null) BotonPuntos("campo", R.string.ver_campo, alCampo)
                 if (!eligiendo) {
                     BotonIcono(Icons.Filled.Settings, R.string.ajustes, alTocar = alAbrirAjustes)
                     MenuMas {

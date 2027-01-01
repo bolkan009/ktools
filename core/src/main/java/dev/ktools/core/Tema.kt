@@ -1,6 +1,10 @@
 package dev.ktools.core
 
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.runtime.remember
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -98,6 +102,24 @@ enum class Tema(val nombre: Int, val claro: Tonos?, val oscuro: Tonos?) {
         Tonos(0xFF170C10, 0xFF2A181F, 0xFFFBE8ED, 0xFFC9A5B0, 0xFFFF8FB0, 0xFF170C10, 0xFFFF9DBA, 0xFFFF8FB0, 0xFF170C10),
     ),
 
+    OCEANO(
+        R.string.tema_oceano,
+        Tonos(0xFFF3FAFB, 0xFFDDEEF1, 0xFF0C2227, 0xFF47626A, 0xFF00697A, 0xFFFFFFFF, 0xFF005F6E, 0xFF00697A, 0xFFFFFFFF),
+        Tonos(0xFF071316, 0xFF13262B, 0xFFE1F3F6, 0xFF9DB9BF, 0xFF5CD0E3, 0xFF071316, 0xFF74D8E8, 0xFF5CD0E3, 0xFF071316),
+    ),
+    /** Solo grises, sin color de acento. */
+    GRAFITO(
+        R.string.tema_grafito,
+        Tonos(0xFFF7F7F8, 0xFFE6E7EA, 0xFF17181A, 0xFF54575D, 0xFF3A3D42, 0xFFFFFFFF, 0xFF3A3D42, 0xFF26282C, 0xFFFFFFFF),
+        Tonos(0xFF121315, 0xFF232528, 0xFFECEDEF, 0xFFAEB1B7, 0xFFD5D8DD, 0xFF17181A, 0xFFD5D8DD, 0xFFECEDEF, 0xFF17181A),
+    ),
+    /** Para leer mejor: textos por encima de 9:1 (WCAG AAA). */
+    CONTRASTE(
+        R.string.tema_contraste,
+        Tonos(0xFFFFFFFF, 0xFFEDEDED, 0xFF000000, 0xFF262626, 0xFF0033A0, 0xFFFFFFFF, 0xFF0033A0, 0xFF000000, 0xFFFFFFFF),
+        Tonos(0xFF000000, 0xFF1F1F1F, 0xFFFFFFFF, 0xFFE6E6E6, 0xFFFFE14D, 0xFF000000, 0xFFFFE14D, 0xFFFFE14D, 0xFF000000),
+    ),
+
     /** Colores del fondo de pantalla. Android 12 o posterior. */
     TELEFONO(R.string.tema_telefono, null, null);
 
@@ -184,6 +206,19 @@ class Apariencia(contexto: Context) {
         prefs.edit().putBoolean("negro", si).apply()
     }
 
+    /** Para que otra app de Alkoba se abra con el mismo aspecto. */
+    fun ponerEn(i: Intent): Intent = i.putExtra("tema", tema.name).putExtra("modo", modo.name).putExtra("estilo", estilo.name)
+        .putExtra("letra", letra.name).putExtra("negro", negroPuro)
+
+    /** Solo con un intent de otra app de Alkoba. Lo que no se reconoce se deja como estaba. */
+    fun tomarDe(i: Intent) {
+        Estilo.entries.firstOrNull { it.name == i.getStringExtra("estilo") }?.let(::elegir)
+        Tema.disponibles.firstOrNull { it.name == i.getStringExtra("tema") }?.let(::elegir)
+        Letra.entries.firstOrNull { it.name == i.getStringExtra("letra") }?.let(::elegir)
+        Modo.entries.firstOrNull { it.name == i.getStringExtra("modo") }?.let(::elegir)
+        usarNegroPuro(i.getBooleanExtra("negro", negroPuro))
+    }
+
     @Composable
     fun esOscura(): Boolean = when (modo) {
         Modo.AUTOMATICO -> isSystemInDarkTheme()
@@ -199,13 +234,14 @@ fun colores(contexto: Context, tema: Tema, oscuro: Boolean, negroPuro: Boolean):
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> esquema((if (oscuro) Tema.PUNTOS.oscuro else Tema.PUNTOS.claro)!!, oscuro)
         else -> {
             val d = if (oscuro) dynamicDarkColorScheme(contexto) else dynamicLightColorScheme(contexto)
-            d.copy(secondary = d.primary, onSecondary = d.onPrimary, tertiary = d.primary, onTertiary = d.onPrimary)
+            d.copy(secondary = d.primary, onSecondary = d.onPrimary, tertiary = d.primary, onTertiary = d.onPrimary, surfaceVariant = d.surfaceContainerHigh)
         }
     }
     return if (oscuro && negroPuro) base.copy(background = Color.Black, surface = Color.Black) else base
 }
 
-private fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
+/** Los colores de las pantallas a partir de los de un tema. */
+fun esquema(t: Tonos, oscuro: Boolean): ColorScheme {
     val borde = lerp(t.fondo, t.suave, 0.7f)
     return (if (oscuro) darkColorScheme() else lightColorScheme()).copy(
         primary = t.boton,
@@ -259,18 +295,42 @@ fun Letra.familia(): FontFamily = when (this) {
     Letra.ROBOTO -> FuenteRoboto
 }
 
+/** El color de la franja en [t], de 0 a 1. */
+fun colorDeFranja(franja: IntArray, t: Float): Int {
+    val p = t.coerceIn(0f, 1f) * (franja.size - 1)
+    val i = p.toInt().coerceAtMost(franja.size - 2)
+    fun c(d: Int): Int { val a = franja[i] shr d and 255; return (a + ((franja[i + 1] shr d and 255) - a) * (p - i) + .5f).toInt() }
+    return (0xFF shl 24) or (c(16) shl 16) or (c(8) shl 8) or c(0)
+}
+
+/**
+ * El texto con la franja de un tema, un color liso por letra. Con menos de dos colores queda como estaba.
+ * Con un degradado de verdad sobre el texto, el emulador de Android 15 se caía a veces (causa sin confirmar).
+ */
+fun enFranja(texto: String, franja: IntArray) = buildAnnotatedString {
+    append(texto)
+    if (franja.size < 2) return@buildAnnotatedString
+    val total = texto.codePointCount(0, texto.length)
+    var i = 0
+    repeat(total) { n ->
+        val fin = texto.offsetByCodePoints(i, 1)
+        addStyle(SpanStyle(color = Color(colorDeFranja(franja, (n + .5f) / total))), i, fin)
+        i = fin
+    }
+}
+
 /** Título con la letra elegida. Solo para encabezados. */
 @Composable
-fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
-    TituloCon(texto, LocalLetra.current, LocalEstilo.current, modifier, tamano)
+fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp, franja: IntArray = SIN_FRANJA) {
+    TituloCon(texto, LocalLetra.current, LocalEstilo.current, modifier, tamano, franja)
 }
 
 @Composable
-fun TituloCon(texto: String, letra: Letra, estilo: Estilo, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
+fun TituloCon(texto: String, letra: Letra, estilo: Estilo, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp, franja: IntArray = SIN_FRANJA) {
     val puntos = letra == Letra.PUNTOS
     val medida = if (estilo == Estilo.CLASICO && !puntos) tamano * 0.8f else tamano
     Text(
-        text = texto,
+        text = remember(texto, franja) { enFranja(texto, franja) },
         modifier = modifier,
         fontFamily = letra.familia(),
         fontWeight = if (puntos) FontWeight.Black else if (estilo == Estilo.CLASICO) FontWeight.Medium else FontWeight.SemiBold,

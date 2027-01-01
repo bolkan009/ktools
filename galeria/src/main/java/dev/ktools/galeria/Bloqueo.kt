@@ -50,6 +50,10 @@ object Ajustes {
     fun guardarFallosBorrados(contexto: Context, cuando: Long) = prefs(contexto).edit().putLong("fallos_borrados", cuando).apply()
     fun leerTexto(contexto: Context) = prefs(contexto).getBoolean("leer_texto", false)
     fun guardarLeerTexto(contexto: Context, si: Boolean) = prefs(contexto).edit().putBoolean("leer_texto", si).apply()
+    fun enLista(contexto: Context) = prefs(contexto).getBoolean("en_lista", false)
+    fun guardarEnLista(contexto: Context, si: Boolean) = prefs(contexto).edit().putBoolean("en_lista", si).apply()
+    fun temaEdicion(contexto: Context) = prefs(contexto).getString("tema_edicion", null)
+    fun guardarTemaEdicion(contexto: Context, id: String?) = prefs(contexto).edit().putString("tema_edicion", id).apply()
     fun guardarBloqueo(contexto: Context, activo: Boolean) =
         prefs(contexto).edit().putBoolean("bloqueo", activo).apply()
 }
