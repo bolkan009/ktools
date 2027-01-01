@@ -33,6 +33,12 @@ interface Lienzo {
 
     /** Un dibujo hecho a mano, si lo hay. Si no, devuelve false y se usa el trazo provisional. */
     fun pieza(cual: String, x: Float, y: Float, lado: Float, version: Int, color: Int): Boolean = false
+
+    /** Un cuadro redondeado de centro a borde [medio]: relleno, o solo su filo si [grosor] no es 0. */
+    fun ficha(x: Float, y: Float, medio: Float, color: Int, grosor: Float = 0f) {}
+
+    /** La cara de un archivo: su miniatura, o su icono y su extensión mientras no la tenga. */
+    fun cara(p: Punto, x: Float, y: Float, medio: Float, alfa: Float, tinta: Int, vivo: Int, fondo: Int) {}
 }
 
 /** Lo que el campo pide a la app. El campo solo dibuja y entiende gestos: nunca toca un archivo. */
@@ -59,7 +65,7 @@ interface Anfitrion {
 }
 
 /** Las palabras que dibuja el campo. */
-class Palabras(val compartir: String, val bolsillo: String, val fijar: String, val otra: String, val copiar: String, val devolver: String, val fecha: (Long) -> String)
+class Palabras(val compartir: String, val bolsillo: String, val fijar: String, val otra: String, val copiar: String, val devolver: String)
 
 /** Adónde se manda algo: a una carpeta, o a un PC o NAS. */
 class Destino(val ruta: String, val nombre: String, val esPc: Boolean)
@@ -76,6 +82,14 @@ class Punto(var e: Entrada) {
     var px = 0f; var py = 0f // dedo
     var sx = 0f; var sy = 0f // en pantalla
     var letra = 0f
+    /** De 0, un punto, a 1, una ficha con su miniatura. */
+    var cara = 0f
+    /** La miniatura ya preparada para pintar. La pone quien dibuja. */
+    var mini: Any? = null
+    var miniDesde = 0L
+    var visto = 0L
+    var pedida = false
+    var nombres: Array<Rotulo?> = arrayOfNulls(2)
     val id = siguiente++
     val rigidez = 70 + azar(id.toFloat(), 3f) * 50
     var junto = -1 // su sitio entre los que se llevan a la vez
@@ -95,6 +109,9 @@ class Punto(var e: Entrada) {
 
     private companion object { var siguiente = 0 }
 }
+
+/** Un nombre partido en una o dos líneas para que quepa en [cabe]. */
+class Rotulo(val de: String, val cabe: Float, val a: String, val b: String?, val medio: Float)
 
 class Grupo(val clave: String, var nombre: String, var dibujo: String, val clase: Clase, orden: Int) {
     var puntos: List<Punto> = emptyList()
@@ -190,6 +207,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
     private var abajo = 150f
     private var cx = 0f; private var cy = 0f
     private var camX = 0f; private var camY = 0f; private var camZ = 1f
+    /** Hacia dónde se ha corrido el resultado de una búsqueda que no cabe entero. */
+    private var imX = 0f; private var imY = 0f
     private var irX = 0f; private var irY = 0f; private var irZ = 1f
     private var libre = false
     var casaX = 39f; var casaY = 0f
@@ -381,14 +400,20 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
 
     private fun radioDe(g: Grupo) = g.paso * sqrt(g.puntos.size + 1f)
 
-    /** Cabe entera si se puede; si son muchos, con los puntos lo bastante separados para tocarlos. */
+    /** Cabe entera si se puede; si son muchos, con sitio para ver cada miniatura y leer su nombre. */
     private fun fino(g: Grupo): Float {
         val r = radioDe(g)
         val cabe = min(min((ancho / 2 - 34) / r, (alto - arriba - abajo) / 2 / r), 7f)
-        return max(cabe, min(24 / g.paso, 12f).takeIf { g.puntos.size > 60 } ?: 0f)
+        return if (cabe * g.paso >= JUNTOS) cabe else SEPARADOS / g.paso
     }
 
     private fun cabe(g: Grupo) = radioDe(g) * camZ < ancho / 2 + 24
+
+    /** La distancia entre los resultados de una búsqueda: todos a la vista si caben con su miniatura. */
+    private fun separacion(n: Int) = ((ancho / 2 - 40) / sqrt(n + 1f)).let { if (it >= JUNTOS) min(it, 66f) else SEPARADOS }
+
+    /** Cuánto se puede correr el resultado de una búsqueda. 0 si cabe entero. */
+    private fun correIman(h: List<Punto>) = if (h.size < 8) 0f else max(0f, separacion(h.size) * sqrt(h.size + 1f) - ancho * .5f + 20)
 
     private fun enfocar(g: Grupo) { irX = g.x; irY = g.y; irZ = max(fino(g), 1.75f); libre = false }
     private fun inicio() { irX = cx; irY = cy; irZ = 1f; libre = false }
@@ -484,6 +509,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
     // --- Imán ---
     fun atraer(l: List<Entrada>) {
         val nuevo = iman == null
+        imX = 0f; imY = 0f
         todos.forEach { it.iman = -1 }
         piensa = ahora
         iman = l.mapIndexed { i, e ->
@@ -738,7 +764,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         } else if (dedos.size == 2) {
             carga = 0
             lazo = null
-            if (elegidos.size > 1 && camZ < max(4f, irZ * 1.1f)) g = Gesto(Que.JUNTA, x, y, ahora, id).also { it.d0 = distancia() }
+            if (elegidos.size > 1 && camZ < max(4f, max(irZ, SEPARADOS / (abierto?.paso ?: 99f)) * 1.1f)) g = Gesto(Que.JUNTA, x, y, ahora, id).also { it.d0 = distancia() }
             else if (iman == null) {
                 val l = dedos.values.toList()
                 g = Gesto(Que.PELLIZCO, x, y, ahora, id).also {
@@ -842,7 +868,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             }
             Que.PELLIZCO -> if (dedos.size > 1 && !dosQuietos) {
                 val l = dedos.values.toList()
-                camZ = cl(s.z0 * distancia() / s.d0, .75f, 14f)
+                camZ = cl(s.z0 * distancia() / s.d0, .75f, max(14f, abierto?.let { fino(it) * 1.9f } ?: 0f))
                 camX = s.mx - ((l[0].x + l[1].x) / 2 - cx) / camZ
                 camY = s.my - ((l[0].y + l[1].y) / 2 - cy) / camZ
             }
@@ -850,12 +876,18 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 carga = 0
                 if (s.alFondo) { s.que = Que.NADA; return }
                 val c = abierto
-                val conLazo = s.x > 14 && s.x < ancho - 14 && (eligiendo || c == null || iman != null || (cabe(c) && camZ < max(fino(c), 1.75f) * 1.08f))
+                // Si no cabe todo, el dedo lo recorre; al alejarse hasta que quepa, vuelve a rodear.
+                val cabeTodo = iman?.let { correIman(it) <= 0 } ?: (c == null || (cabe(c) && camZ < max(fino(c), 1.75f) * 1.08f))
+                val conLazo = s.x > 14 && s.x < ancho - 14 && cabeTodo
                 s.que = if (conLazo) Que.LAZO else Que.MUEVE
-                if (conLazo) lazo = arrayListOf(floatArrayOf(s.x, s.y), floatArrayOf(x, y)) else libre = true
+                if (iman != null) { s.cx = imX; s.cy = imY }
+                if (conLazo) lazo = arrayListOf(floatArrayOf(s.x, s.y), floatArrayOf(x, y)) else if (iman == null) libre = true
             }
             Que.LAZO -> lazo?.add(floatArrayOf(x, y))
-            Que.MUEVE -> { camX = s.cx - (x - s.x) / camZ; camY = s.cy - (y - s.y) / camZ }
+            Que.MUEVE -> iman?.let { h ->
+                val m = correIman(h)
+                imX = cl(s.cx + x - s.x, -m, m); imY = cl(s.cy + y - s.y, -m, m)
+            } ?: run { camX = s.cx - (x - s.x) / camZ; camY = s.cy - (y - s.y) / camZ }
             Que.NADA -> {}
         }
     }
@@ -911,7 +943,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             Que.ORBITA -> alSoltar(s, x, y)
             Que.BOLSILLO -> anfitrion.tocarBolsillo()
             Que.LAZO -> acabarLazo()
-            Que.MUEVE -> {
+            Que.MUEVE -> if (iman != null) { if (ahora - s.ut < 60) correIman(iman!!).let { m -> imX = cl(imX + s.vx * 130, -m, m); imY = cl(imY + s.vy * 130, -m, m) } } else {
                 if (ahora - s.ut < 60) { camX -= s.vx * 90 / camZ; camY -= s.vy * 90 / camZ }
                 asentar()
             }
@@ -1046,7 +1078,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         val c = if (camino.size > 1) camino.last() else grupos.filter { it.clase != Clase.PC }.minByOrNull { hypot(it.x - camX, it.y - camY) - if (it === abierto) radioDe(it) else 0f } ?: return
         if (c !== abierto) { anfitrionAbre(c); return }
         val r = radioDe(c)
-        irZ = cl(camZ, 1.8f, 12f)
+        irZ = cl(camZ, 1.8f, max(12f, fino(c) * 1.6f))
         val ex = max(0f, r - ancho * .4f / irZ)
         val ey = max(0f, r - (alto - arriba - abajo) * .4f / irZ)
         irX = cl(camX, c.x - ex, c.x + ex)
@@ -1152,6 +1184,16 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         }
     }
 
+    /** Un archivo: un punto de lejos, y de cerca su miniatura o su icono. */
+    private fun pintarCara(f: Punto, q: TemaCampo, color: Int, al: Float, dx: Float = 0f, dy: Float = 0f) {
+        val x = f.sx + dx
+        val y = f.sy + dy
+        bola(x, y, f.r, color, al * (1 - f.cara))
+        if (f.cara < .02f || f.r < 1) return
+        if (f.esCarpeta) { l.ficha(x, y, f.r, conAlfa(q.pieza, al)); icono("carpeta", x, y, f.r * .13f, f.r * .055f, al) }
+        else l.cara(f, x, y, f.r, al * f.cara, color, q.vivo(fluido), q.pieza)
+    }
+
     private fun circuloA(x: Float, y: Float, r: Float, a: Float) {
         val c = t.ac(fluido)
         if (l.pieza("circulo", x, y, r * 2, version, conAlfa(c, a))) return
@@ -1199,7 +1241,7 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         val zr = z.pow(.72f)
         val h = iman
         val col = h != null && h.size < 8
-        val sh = if (h != null && !col) min((ancho / 2 - 40) / sqrt(h.size + 1f), 46f) else 0f
+        val sh = if (h != null && !col) separacion(h.size) else 0f
         val gx = if (abierto != null || h != null) camX else cx
         val gy = if (abierto != null || h != null) camY else cy
         if (g?.que != Que.DOS && g?.que != Que.NADA) { gira = mix(gira, 0f, .16f); escala = mix(escala, 1f, .16f) }
@@ -1211,6 +1253,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         val apaga = (1 - k * .9f) * if (orbita != null) .22f else if (trago != null) .5f else 1f
         val solo = abierto?.takeIf { it.puntos.size > 60 || camino.size > 1 }
         val lejania = cl((z - 1.2f) / .8f)
+        // Con los puntos lo bastante separados, cada uno enseña su cara.
+        val entre = (abierto?.paso ?: 0f) * z
         val letreros = ArrayList<Punto>()
         val u = (ancho - 40) / 48
         val marea = dia
@@ -1229,6 +1273,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             val rec = exp(-max(0f, (System.currentTimeMillis() - f.e.fecha) / 86_400_000f) / 70)
             val base = if (f.esCarpeta) min((c?.paso ?: 6f) * .72f, 7f) else cl(f.tamano, 1.5f, max((c?.paso ?: 9f) * .86f, 1.6f))
             r = base * zr
+            val plena = 21 + f.tamano * .6f // lo que pesa más también se ve algo mayor
+            var cara = 0f
             if (c != null) {
                 val pap = c.clase == Clase.PAPELERA
                 a = if (pap) mix(.22f, .5f + .5f * rec, cl(paso * 2 - 1)) else if (f.esCarpeta) 1f else .34f + .66f * rec
@@ -1241,23 +1287,31 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 if (c !== abierto && c in camino && c !== camino[0]) a = 0f
                 if (f.i >= CAP_INICIO && c !== abierto) a = 0f
                 if (f.i >= CAP_INICIO && camino.isNotEmpty()) a *= lejania
+                if (c === abierto && h == null) {
+                    cara = cl((entre - 17) / 9) * cl((z - 1.45f) / .5f)
+                    r = mix(r, min(entre * .47f, plena), cara)
+                    if (!pap) a = mix(a, 1f, cara) else a = mix(a, max(a, .75f), cara)
+                }
             } else { x = f.x; y = f.y; a = if (h != null || mio) 1f else 0f }
             if (arrancando) {
                 val p = LETRERO[(f.id * 37) % LETRERO.size]
-                x = cx + p[0] * u; y = cy + p[1] * u; r = u * .4f; a = cl(ei * 1.6f - p[0] / 60); enPantalla = true
+                cara = 0f; x = cx + p[0] * u; y = cy + p[1] * u; r = u * .4f; a = cl(ei * 1.6f - p[0] / 60); enPantalla = true
             } else if (lista) {
                 a = 0f
+                cara = 0f
                 if (!f.lx.isNaN()) { x = f.lx; y = f.ly; enPantalla = true; r = 1.3f; a = if (ahora - listaDesde < 560) 1f else 0f }
             } else if (h != null) {
+                cara = 0f
                 if (f.iman >= 0) {
                     a = 1f
                     if (ahora > f.vuela) {
                         enPantalla = true
-                        if (col) { x = 48f; y = cy + (f.iman - (h.size - 1) / 2f) * min(62f, (alto - arriba - abajo) / h.size); r = 6 + base * .9f }
+                        cara = 1f
+                        if (col) { x = 48f; y = cy + (f.iman - (h.size - 1) / 2f) * min(66f, (alto - arriba - abajo) / h.size); r = min(plena, (alto - arriba - abajo) / h.size * .44f) }
                         else {
                             val q = f.iman + 1.3f
-                            val an = f.iman * ORO + seg * .04f
-                            x = cx + cos(an) * sh * sqrt(q); y = cy + sin(an) * sh * sqrt(q); r = cl(3 + f.tamano * 1.1f, min(4f, sh * .36f), sh * .36f)
+                            val an = f.iman * ORO
+                            x = cx + imX + cos(an) * sh * sqrt(q); y = cy + imY + sin(an) * sh * sqrt(q); r = min(plena, sh * .47f)
                         }
                     } else r = base * 1.5f
                 } else { a *= .16f; x += (x - cx) * .14f; y += (y - cy) * .1f }
@@ -1266,11 +1320,11 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 val p = f.yendoPunto
                 if (ahora > f.yendoHasta) { f.yendo = null; f.yendoPunto = null }
                 else if (d != null) { x = d.x; y = d.y } else if (p != null) { x = p.x; y = p.y; r *= .4f }
-            } else f.fijo?.let { if (c === abierto || camino.isEmpty()) { x = it[0]; y = it[1]; r *= 1.3f; a = max(a, .999f) } }
+            } else f.fijo?.let { if (c === abierto || camino.isEmpty()) { x = it[0]; y = it[1]; a = max(a, .999f); if (camino.isEmpty()) { r = plena * .8f; cara = 1f } } }
             if (marea != null && !mio && f.iman < 0 && !f.esCarpeta && !lista && !arrancando) {
-                if (f.e.fecha in marea) { a = 1f; r *= 1.45f + .15f * sin(seg * 4 + f.id) } else a *= .16f
+                if (f.e.fecha in marea) { a = 1f; r *= mix(1.45f + .15f * sin(seg * 4 + f.id), 1.06f, cara) } else a *= .16f
             }
-            if (f.enPapelera && paso > .5f && !enPantalla && !calma) { val v = azar(f.id.toFloat(), (fluido * 1.5f).toInt().toFloat()); if (v > .8f) x += (v - .9f) * 110 / z }
+            if (f.enPapelera && paso > .5f && !enPantalla && !calma) { val v = azar(f.id.toFloat(), (fluido * 1.5f).toInt().toFloat()); if (v > .8f) x += (v - .9f) * mix(110f, 16f, cara) / z }
             if (enPantalla) { x = mundX(x); y = mundY(y) }
             if (aprieta > 0 && f in elegidos) { val q = aprieta * aprieta; x = mix(x, gx, q); y = mix(y, gy, q); r = mix(r, 7f, q) }
             if (mio) {
@@ -1278,15 +1332,15 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 val n = o.fs.size
                 val q = min(10f, 62 / sqrt(n.toFloat())) * sqrt(f.junto.toFloat())
                 val an = f.junto * ORO + seg * .8f
-                x = mundX(o.f.px + cos(an) * q); y = mundY(o.f.py + sin(an) * q); r = if (n > 1) 7f else 11 + peso * 5 + separa * 46; a = 1f
+                x = mundX(o.f.px + cos(an) * q); y = mundY(o.f.py + sin(an) * q); r = if (n > 1) 14f else 21 + peso * 5 + separa * 46; a = 1f; cara = 1f
             }
             if (traga >= 0) {
                 val e = if (calma) 1f else traga * traga * traga
                 val an = tr!!.a + e * 7
                 val d = tr.d * (1 - e)
-                f.x = mundX(hoyoX + cos(an) * d); f.y = mundY(hoyoY + sin(an) * d); f.vx = 0f; f.vy = 0f; f.r = 11 * (1 - e); f.a = 1f
+                f.x = mundX(hoyoX + cos(an) * d); f.y = mundY(hoyoY + sin(an) * d); f.vx = 0f; f.vy = 0f; f.r = 21 * (1 - e); f.a = 1f
             } else if (calma) {
-                f.x = x; f.y = y; f.r = r; f.a = a
+                f.x = x; f.y = y; f.r = r; f.a = a; f.cara = cara
             } else {
                 // Lo pesado va más despacio detrás del dedo y tarda más en frenar.
                 val ri = if (mio) mix(420f, 75f, peso) else if (arrancando) 60 + f.rigidez * .5f else f.rigidez
@@ -1298,11 +1352,12 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 val q = 1 - exp(-dt * 9)
                 f.r = mix(f.r, r, q)
                 f.a = mix(f.a, a, q)
+                f.cara = mix(f.cara, cara, q)
             }
             if (f.llega in 1..ahora) { f.llega = 0; f.yendo?.let { if (!lista) onda(pantX(it.x), pantY(it.y), 1.2f) } }
             f.sx = pantX(f.x)
             f.sy = pantY(f.y)
-            if (f.sx < -20 || f.sx > ancho + 20 || f.sy < -20 || f.sy > alto + 20) continue
+            if (f.sx < -36 || f.sx > ancho + 36 || f.sy < -36 || f.sy > alto + 36) continue
             if (mio || traga >= 0) { llevados += f; continue }
             val q = te(f.sx, f.sy)
             val el = eligiendo && f in elegidos
@@ -1311,22 +1366,33 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
                 val color = if (marea != null && f.e.fecha in marea && !f.esCarpeta) q.canal("marea", f.sx, f.sy, fluido) else q.archivo(f.tipo, f.i, c?.puntos?.size ?: 1, f.sx, f.sy, fluido)
                 if (q.roto) {
                     val v = cl(hypot(f.vx, f.vy) * z / 90, .9f, 9f)
-                    bola(f.sx + v, f.sy, f.r, q.sombraA, al * .6f)
-                    bola(f.sx - v, f.sy, f.r, q.sombraB, al * .6f)
+                    if (f.cara > .5f && !f.esCarpeta) {
+                        l.ficha(f.sx + v, f.sy, f.r, conAlfa(q.sombraA, al * .6f))
+                        l.ficha(f.sx - v, f.sy, f.r, conAlfa(q.sombraB, al * .6f))
+                    } else {
+                        bola(f.sx + v, f.sy, f.r, q.sombraA, al * .6f)
+                        bola(f.sx - v, f.sy, f.r, q.sombraB, al * .6f)
+                    }
                 }
                 if (f.esCarpeta) {
                     // Una carpeta es un punto con otros alrededor.
-                    bola(f.sx, f.sy, f.r * .5f, color, al)
-                    val n = 9
-                    for (i in 0 until n) { val an = i * TAU / n + (if (calma) 0f else fluido * .5f) + f.id; bola(f.sx + cos(an) * f.r, f.sy + sin(an) * f.r, max(f.r * .13f, .8f), color, al * .9f) }
-                } else bola(f.sx, f.sy, f.r, color, if (el) apaga else al)
+                    bola(f.sx, f.sy, f.r * .5f, color, al * (1 - f.cara))
+                    if (f.cara > .02f) icono("carpeta", f.sx, f.sy, f.r * .13f, f.r * .055f, al * f.cara)
+                    val n = 9 + (f.cara * 11).toInt()
+                    for (i in 0 until n) { val an = i * TAU / n + (if (calma) 0f else fluido * .5f) + f.id; bola(f.sx + cos(an) * f.r, f.sy + sin(an) * f.r, max(f.r * mix(.13f, .05f, f.cara), .8f), color, al * .9f) }
+                } else pintarCara(f, q, color, if (el) apaga else al)
                 if (f.e.ruta in estrellas) {
                     val e2 = q.canal("estrella", f.sx, f.sy, fluido)
-                    for (i in 0 until 5) for (j in 1..2) { val an = i * TAU / 5 - TAU / 4; val d = f.r + 1.5f + j * max(f.r * .32f, 2f); bola(f.sx + cos(an) * d, f.sy + sin(an) * d, max(f.r * .2f, 1f) / j, e2, al) }
+                    if (f.cara > .5f) {
+                        val ex = f.sx + f.r - 2
+                        val ey = f.sy - f.r + 2
+                        bola(ex, ey, 9.5f, q.fondo, al)
+                        for (o in trazo("estrella").puntos) bola(ex + o.first * 1.6f, ey + o.second * 1.6f, .85f, e2, al)
+                    } else for (i in 0 until 5) for (j in 1..2) { val an = i * TAU / 5 - TAU / 4; val d = f.r + 1.5f + j * max(f.r * .32f, 2f); bola(f.sx + cos(an) * d, f.sy + sin(an) * d, max(f.r * .2f, 1f) / j, e2, al) }
                 }
-                if (el) l.anillo(f.sx, f.sy, f.r + 3.2f, 1.6f, conAlfa(q.ac(fluido), 1f))
+                if (el) { if (f.cara > .5f && !f.esCarpeta) l.ficha(f.sx, f.sy, f.r + 3.4f, conAlfa(q.ac(fluido), 1f), 2.4f) else l.anillo(f.sx, f.sy, f.r + 3.2f, 1.6f, conAlfa(q.ac(fluido), 1f)) }
             }
-            if (!lista && ((c != null && c === abierto && h == null) || (f.iman >= 0 && h != null && ahora > f.vuela + 250))) letreros += f else f.letra = 0f
+            if (!lista && ((c != null && c === abierto && h == null) || (f.iman >= 0 && h != null && ahora > f.vuela + 250) || (h == null && f.fijo != null && camino.isEmpty() && f.cara > .5f))) letreros += f else f.letra = 0f
         }
 
         // Hueco, y encima lo que se lleva el dedo.
@@ -1341,12 +1407,13 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         }
         for (f in llevados) {
             val q = te(f.sx, f.sy)
-            if (q.roto) { bola(f.sx + 3, f.sy, f.r, q.sombraA, .7f); bola(f.sx - 3, f.sy, f.r, q.sombraB, .7f) }
+            if (q.roto) { l.ficha(f.sx + 3, f.sy, f.r, conAlfa(q.sombraA, .7f)); l.ficha(f.sx - 3, f.sy, f.r, conAlfa(q.sombraB, .7f)) }
             val sobreMuro = !agujero && hoyoAbre > .5f && f.sy > alto - alturaMuro && f.sx > ANCHO_BOLSILLO
             val color = q.archivo(f.tipo, f.i, 9, f.sx, f.sy, fluido).let { if (sobreMuro) sobreNegro(it) else it }
-            bola(f.sx, f.sy, f.r, color, 1f)
+            // Una copia va detrás, asomando.
+            if (o != null && o.copia) { val c2 = if (o.fija) 1f else cl((ahora - o.desde - 800) / 200f); pintarCara(f, q, color, .6f, 14 * c2, -12 * c2) }
+            pintarCara(f, q, color, 1f)
             if (o != null) {
-                if (o.copia) { val c2 = if (o.fija) 1f else cl((ahora - o.desde - 800) / 200f); bola(f.sx + 20 * c2, f.sy - 14 * c2, f.r * .9f, color, .75f) }
                 if (separa > .02f) for (i in 0 until 30) { val an = i * TAU / 30 + fluido; bola(f.sx + cos(an) * (f.r + 8), f.sy + sin(an) * (f.r + 8), 1.8f, color, separa) }
             }
         }
@@ -1536,7 +1603,9 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
             val y = pantY(c.y + c.radio + 15)
             l.texto(corto(c.nombre, (ancho / (if (grupos.size > 10) 3 else 2) / 10.5f).toInt()), gx, y, 17f, conAlfa(te(gx, y).titulo(gx, y, fluido), lz), true, true)
         }
-        if (z <= 1.6f && h == null) return
+        // En el inicio solo llevan nombre los que se han dejado fuera de su carpeta.
+        val fuera = camino.isEmpty() && h == null
+        if (z <= 1.6f && h == null && !fuera) return
         // Las carpetas primero, y lo que no quepa sin pisar a otro se queda sin nombre.
         et.sortBy { if (h != null) it.iman else it.i }
         val cajas = ArrayList<FloatArray>()
@@ -1544,20 +1613,56 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         for (f in visibles) {
             if (col) {
                 f.letra = mix(f.letra, 1f, .14f)
-                l.texto(corto(f.e.nombre, ((ancho - 100) / 8.4f).toInt()), f.sx + 32, f.sy - 9, 16f, conAlfa(t.claro, f.letra * apaga), false, false)
-                l.texto(detalle(f), f.sx + 32, f.sy + 12, 13f, conAlfa(t.suave, f.letra * apaga), false, false)
+                l.texto(corto(f.e.nombre, ((ancho - 112) / 8.4f).toInt()), f.sx + 38, f.sy - 9, 16f, conAlfa(t.claro, f.letra * apaga), false, false)
+                l.texto(detalle(f), f.sx + 38, f.sy + 12, 13f, conAlfa(t.suave, f.letra * apaga), false, false)
                 continue
             }
-            val s = if (!f.esCarpeta && z < 5 && DE_CAMARA.containsMatchIn(f.e.nombre)) palabras.fecha(f.e.fecha) else corto(f.e.sinExtension, if (z > 5) 26 else 13)
-            val w = l.ancho(s, 13f, false) / 2 + 4
-            val x = f.sx
-            val y = f.sy + f.r + 11
-            val si = x - w > 2 && x + w < ancho - 2 && y > arriba && y < alto - abajo + 16 && cajas.none { x - w < it[2] && x + w > it[0] && y - 8 < it[3] && y + 8 > it[1] } &&
-                visibles.none { it !== f && it.sx + it.r > x - w && it.sx - it.r < x + w && it.sy + it.r > y - 6 && it.sy - it.r < y + 6 }
-            if (si) cajas += floatArrayOf(x - w, y - 8, x + w, y + 8)
-            f.letra = mix(f.letra, if (si) 1f else 0f, if (calma) 1f else .16f)
-            if (f.letra > .02f) l.texto(s, x, y, 13f, conAlfa(t.claro, f.letra * apaga * if (h != null) 1f else cl((z - 1.6f) * 2)), false, true)
+            // Entero en dos líneas; si pisa a otro, más estrecho; y si ni así, sin nombre hasta acercarse.
+            val arribaDe = f.sy + f.r + 4
+            var cabido: Rotulo? = null
+            for (i in 0..1) {
+                val n = rotulo(f, i, if (i == 0) cl(f.r * 3.5f, 64f, 150f) else 58f)
+                val x = cl(f.sx, n.medio + 5, ancho - n.medio - 5)
+                val y1 = arribaDe + if (n.b == null) 15 else 30
+                val si = f.r > 14 && abs(x - f.sx) < f.r + 8 && arribaDe > arriba - 8 && y1 < alto - abajo + 24 && cajas.none { x - n.medio < it[2] && x + n.medio > it[0] && arribaDe < it[3] && y1 > it[1] } &&
+                    visibles.none { it !== f && it.sx + it.r > x - n.medio && it.sx - it.r < x + n.medio && it.sy + it.r > arribaDe && it.sy - it.r < y1 }
+                if (si) { cabido = n; cajas += floatArrayOf(x - n.medio, arribaDe, x + n.medio, y1); break }
+            }
+            f.letra = mix(f.letra, if (cabido != null) 1f else 0f, if (calma) 1f else .16f)
+            val n = cabido ?: f.nombres[1]
+            if (f.letra > .02f && n != null) {
+                val x = cl(f.sx, n.medio + 5, max(n.medio + 5, ancho - n.medio - 5))
+                val color = conAlfa(t.claro, f.letra * apaga * if (h != null || fuera) 1f else cl((z - 1.6f) * 2))
+                l.texto(n.a, x, arribaDe + 8, 13f, color, false, true)
+                if (n.b != null) l.texto(n.b, x, arribaDe + 23, 13f, color, false, true)
+            }
         }
+    }
+
+    /** Parte el nombre una sola vez: medir texto en cada cuadro sale caro. */
+    private fun rotulo(f: Punto, i: Int, cabe: Float): Rotulo {
+        val s = f.e.sinExtension
+        f.nombres[i]?.let { if (it.de == s && abs(it.cabe - cabe) < 6) return it }
+        fun mide(t: String) = l.ancho(t, 13f, false)
+        fun hasta(t: String, an: Float): Int { var n = 1; while (n < t.length && mide(t.take(n + 1)) <= an) n++; return n.coerceAtMost(t.length) }
+        val largo = s.take(80)
+        var a = largo
+        var b: String? = null
+        if (mide(largo) > cabe) {
+            val n = hasta(largo, cabe)
+            // Mejor partir por un espacio o un guion, si con eso cabe entero o si al menos no se queda corta.
+            fun parte(i: Int) = i < largo.length && (largo[i] == ' ' || largo[i - 1] in " -_.")
+            val corte = (n downTo 2).firstOrNull { parte(it) && mide(largo.drop(it).trim()) <= cabe } ?: n.takeIf { mide(largo.drop(it).trim()) <= cabe }
+                ?: (n downTo max(n * 2 / 3, 1)).firstOrNull(::parte) ?: n
+            a = largo.take(corte).trim()
+            val resto = largo.drop(corte).trim()
+            // Del final de un nombre largo suele depender cuál es: se quita de en medio.
+            b = if (mide(resto) <= cabe) resto else {
+                val fin = resto.takeLast(4)
+                resto.take(hasta(resto, cabe - mide("…$fin"))).trimEnd() + "…" + fin
+            }
+        }
+        return Rotulo(s, cabe, a, b?.ifEmpty { null }, max(mide(a), b?.let(::mide) ?: 0f) / 2 + 3).also { f.nombres[i] = it }
     }
 
     /** Dónde está, cuánto pesa y de cuándo es. Lo escribe la app. */
@@ -1718,8 +1823,8 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
         else if (h != null) {
             if (pe < .8f && !calma) { val q = 40 * (1 - pe / .8f) + 6; x = cx + cos(pe * 16) * q; y = cy + sin(pe * 16) * q; r = 8f }
             else if (h.isEmpty()) { x = cx + if (calma) 0f else sin(pe * 30) * 26 * exp(-(pe - .8f) * 3.5f); y = cy; r = 9f }
-            else if (col) { x = 20f; y = cy - (h.size - 1) / 2f * min(62f, (alto - arriba - abajo) / h.size); r = 4f }
-            else { x = cx; y = cy; r = 8 + sin(seg * 3) }
+            else if (col) { x = 12f; y = cy - (h.size - 1) / 2f * min(66f, (alto - arriba - abajo) / h.size); r = 4f }
+            else { x = cx + imX; y = cy + imY; r = 8 + sin(seg * 3) }
         } else if (escribiendo) r = 6 + sin(seg * 6) * 1.6f
         if (calma) { pX = x; pY = y } else {
             val k = if (arrancando) 400f else 130f
@@ -1745,12 +1850,14 @@ class Campo(private val anfitrion: Anfitrion, tema: TemaCampo, private val palab
     companion object {
         const val N = 33
         const val CAP_INICIO = 60
+        /** Lo que hay de un archivo a otro en una carpeta abierta: lo justo si así caben todos, y si no, holgados. */
+        private const val JUNTOS = 45f
+        private const val SEPARADOS = 57f
         const val ANCHO_BOLSILLO = 104f
         private const val PASO_MALLA = 15f
         private const val P = 11f
         private const val COS32 = .94924f
         private const val SEN32 = .31457f
-        private val DE_CAMARA = Regex("^(IMG|VID|PXL|Screenshot|Captura|Video |Nota|\\d{8}[_-])", RegexOption.IGNORE_CASE)
 
         /** «Archivos» en 5 × 7. */
         private val LETRAS = mapOf(

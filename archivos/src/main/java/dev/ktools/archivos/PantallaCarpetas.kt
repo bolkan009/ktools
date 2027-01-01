@@ -460,7 +460,7 @@ fun Imagen(e: Entrada, modifier: Modifier, redondeo: Dp) {
     Box(modifier.clip(if (clasico && mapa == null && redondeo < 20.dp) CircleShape else RoundedCornerShape(redondeo)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val m = mapa
         if (m != null) Image(m.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (e.tipo == Tipo.APK) ContentScale.Fit else ContentScale.Crop)
-        else DibujoPuntos(if (cifrada) "cifrado" else dibujo(e.tipo), Modifier.fillMaxSize(.52f))
+        else DibujoPuntos(if (cifrada) "cifrado" else dibujoDe(e), Modifier.fillMaxSize(.52f))
     }
 }
 

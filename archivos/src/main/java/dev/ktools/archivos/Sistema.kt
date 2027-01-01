@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -271,19 +272,26 @@ object Miniaturas {
     private val turnos = Semaphore(4)
     private const val LADO = 256
 
-    fun tiene(e: Entrada) = e.tipo == Tipo.IMAGEN || e.tipo == Tipo.VIDEO || (e.tipo == Tipo.APK && extension(e.nombre) == "apk")
+    fun tiene(e: Entrada) = e.tipo == Tipo.IMAGEN || e.tipo == Tipo.VIDEO || (e.tipo == Tipo.APK && extension(e.nombre) == "apk") ||
+        (e.tipo == Tipo.AUDIO && Build.VERSION.SDK_INT >= 29)
     private fun clave(e: Entrada) = "${e.ruta}|${e.fecha}|${e.tamano}"
     fun guardada(e: Entrada): Bitmap? = memoria.get(clave(e))
     fun olvidar(rutas: Set<String>) = memoria.snapshot().keys.filter { it.substringBeforeLast('|').substringBeforeLast('|') in rutas }.forEach { memoria.remove(it) }
 
-    suspend fun cargar(contexto: Context, e: Entrada): Bitmap? = guardada(e) ?: withContext(Dispatchers.IO) {
-        turnos.withPermit { crear(contexto, e) }?.also { memoria.put(clave(e), it) }
+    /** Las canciones sin carátula y lo que no se pudo leer: no se vuelve a intentar. */
+    private val sin = Collections.synchronizedSet(HashSet<String>())
+
+    suspend fun cargar(contexto: Context, e: Entrada): Bitmap? = guardada(e) ?: if (clave(e) in sin) null else withContext(Dispatchers.IO) {
+        turnos.withPermit { crear(contexto, e) }.also { b ->
+            if (b != null) memoria.put(clave(e), b) else { if (sin.size > 5000) sin.clear(); sin += clave(e) }
+        }
     }
 
     private fun crear(contexto: Context, e: Entrada): Bitmap? = try {
         when (e.tipo) {
             Tipo.IMAGEN -> imagen(e.archivo)
             Tipo.VIDEO -> video(e.archivo)
+            Tipo.AUDIO -> if (Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createAudioThumbnail(e.archivo, Size(LADO, LADO), null) else null
             else -> icono(contexto, e.ruta)
         }
     } catch (x: Exception) {

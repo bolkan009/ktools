@@ -17,6 +17,7 @@ for i in range(14): crear(f"Pictures/Screenshots/captura {i + 1}.png", dibujo(i,
 for i in range(9): crear(f"Documents/nota {i + 1}.txt", f"nota {i}")
 crear("Download/Factura luz.pdf", os.urandom(240_000)); crear("Download/Curso.mp4", os.urandom(40_000_000)); crear("Download/lista.txt", "pan")
 crear("Download/gemelo uno.bin", b"x" * 50_000); crear("Download/gemelo dos.bin", b"x" * 50_000); crear("Music/cancion.mp3", os.urandom(4_000_000))
+for n in ("cuentas.xlsx", "juego.apk", "cosas.zip", "Presupuesto de la casa 2026.pdf"): crear(f"Documents/{n}", os.urandom(3000))
 def subir():
     for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
     return all(hay(f) for f in ("Music/cancion.mp3", "Download/Curso.mp4", "Documents/nota 9.txt", "DCIM/Camera/foto 40.jpg", "Pictures/Screenshots/captura 14.png"))
@@ -42,7 +43,12 @@ def lanzar(patron, x, y, ms=600):
 abrir(); foto("00-bienvenida", 0); anotar("configuración inicial", bienvenida("Mixta")); foto("01-arranque", .3); foto("02-inicio", 4)
 anotar("los grupos están a la vista", bool(grupo("Cámara")) and bool(grupo("Descargas")) and bool(grupo("Papelera") or buscar(r"Papelera, .*", 1)))
 
-anotar("abrir un grupo", entrar("Cámara") and len(buscar(r"foto \d+\.jpg", 10)) > 5); foto("03-camara", 0)
+anotar("abrir un grupo", entrar("Cámara") and len(buscar(r"foto \d+\.jpg", 10)) > 5); foto("03-camara", 2)
+def colores():
+    """Parte de la pantalla con color de verdad: los puntos son blancos, las miniaturas no."""
+    im = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", binario=True))).convert("RGB").resize((108, 240)); px = list(im.getdata())
+    return sum(max(p) - min(p) > 40 and max(p) > 90 for p in px) / len(px)
+anotar("se ven las miniaturas", esperar(lambda: colores() > .05, 20), f"{colores():.3f}")
 anotar("abrir un archivo", tocar(r"foto \d+\.jpg") and bool(buscar("Al bolsillo"))); foto("04-imagen", 2)
 anotar("los nueve botones", all(buscar(b, 2) for b in ("Abrir", "Mover", "Copiar", "Compartir", "Cifrar", "Parecidos", "Fijar", "Tirar")))
 tocar("Cerrar archivo"); time.sleep(1); atras(); time.sleep(2)
@@ -79,7 +85,7 @@ if c: x, y = centro(c[0]); sh(f"input tap {x} {y}"); time.sleep(1.5); sh("input 
 anotar("el imán atrae lo que se pide", bool(buscar(r"cancion\.mp3", 6))); foto("16-iman", 0)
 abrir(); tocar("Esta semana"); time.sleep(3); foto("17-semana", 0); anotar("una idea de búsqueda", len(buscar(r"foto \d+\.jpg|nota \d\.txt|captura \d+\.png", 6)) > 3); atras()
 abrir(); anotar("por día", tocar("Por día") and bool(buscar("Reunir"))); foto("18-marea"); atras()
-entrar("Documentos"); anotar("elegir varios", tocar("Más opciones") and tocar("Elegir varios") and tocar("Todo")); foto("19-elegidos"); tocar("Comprimir"); time.sleep(2); foto("20-comprimir", 0)
+entrar("Documentos"); foto("31-extensiones", 1); anotar("elegir varios", tocar("Más opciones") and tocar("Elegir varios") and tocar("Todo")); foto("19-elegidos"); tocar("Comprimir"); time.sleep(2); foto("20-comprimir", 0)
 tocar("Comprimir", -1); anotar("comprimir", esperar(lambda: ".zip" in sh(f"ls {SD}/Documents")), sh(f"ls {SD}/Documents").replace("\n", " "))
 abrir(); entrar("Documentos"); tocar(r"nota 1\.txt"); time.sleep(2); tocar("Mover"); time.sleep(2); foto("21-llevar", 0); atras(); atras()
 

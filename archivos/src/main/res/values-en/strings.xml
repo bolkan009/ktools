@@ -366,7 +366,7 @@
     <string name="gesto_copiar">Hold it still over the folder until it splits</string>
     <string name="gesto_crear">Draw a circle in an empty spot on the home screen</string>
     <string name="gesto_deshacer">Tap with two fingers at once</string>
-    <string name="gesto_elegir">Inside a folder, circle several dots with your finger</string>
+    <string name="gesto_elegir">Circle several with your finger. If they don\'t all fit, pinch out first</string>
     <string name="gesto_extraer">With the archive open, spread two fingers</string>
     <string name="gesto_fijar">Throw it to a top corner. It stays as a star</string>
     <string name="gesto_marea">Tap \"By day\" and slide along the dates</string>

@@ -383,7 +383,7 @@
     <string name="gesto_copiar">Mantenlo quieto sobre la carpeta hasta que se divida</string>
     <string name="gesto_crear">Dibuja un círculo en un hueco del inicio</string>
     <string name="gesto_deshacer">Toca con dos dedos a la vez</string>
-    <string name="gesto_elegir">Dentro de una carpeta, rodea varios puntos con el dedo</string>
+    <string name="gesto_elegir">Rodea varios con el dedo. Si no caben todos, aléjate antes con dos dedos</string>
     <string name="gesto_extraer">Con el comprimido abierto, separa dos dedos</string>
     <string name="gesto_fijar">Lánzalo a una esquina de arriba. Queda como una estrella</string>
     <string name="gesto_marea">Toca «Por día» y desliza el dedo por las fechas</string>

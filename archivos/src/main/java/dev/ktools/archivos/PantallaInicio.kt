@@ -106,7 +106,7 @@ fun PantallaInicio(vm: ArchivosViewModel, alAjustes: () -> Unit, alPedir: (Hoja)
             if (favoritos.isNotEmpty()) {
                 item { Etiqueta(R.string.favoritos, Modifier.padding(top = 10.dp)) }
                 items(favoritos, key = { "f" + it.ruta }) { e ->
-                    Fila(dibujo(e.tipo), e.nombre, File(e.ruta).parent.orEmpty().removePrefix(vm.volumenes[0].raiz).ifEmpty { "/" }) { alAbrir(e) }
+                    Fila(dibujoDe(e), e.nombre, File(e.ruta).parent.orEmpty().removePrefix(vm.volumenes[0].raiz).ifEmpty { "/" }) { alAbrir(e) }
                 }
             }
             val ix = vm.indice

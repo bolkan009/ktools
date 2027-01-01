@@ -32,7 +32,7 @@ class CampoTest {
         override fun deshacer() { hechos += "deshacer" }
     }
     private val tema = TemaPropio("p", "Puntos", 0xFF shl 24, -1, 0xFF shl 24, 0x1B1B1D, 0xB4B4B4, 0xFF2B2B, 0xFF6B66)
-    private val campo = Campo(anfitrion, tema, Palabras("Compartir", "Bolsillo", "Fijar", "Otra", "copia", "devolver") { "hoy" })
+    private val campo = Campo(anfitrion, tema, Palabras("Compartir", "Bolsillo", "Fijar", "Otra", "copia", "devolver"))
     private val nada = object : Lienzo {
         override fun circulo(x: Float, y: Float, r: Float, color: Int) = Unit
         override fun anillo(x: Float, y: Float, r: Float, grosor: Float, color: Int) = Unit
@@ -324,5 +324,48 @@ class CampoTest {
         pasa(200)
         campo.levanta(1, 200f, 26f, milis = reloj)
         assertEquals("compartir f3.jpg", hechos.last())
+    }
+
+    /** Al abrir una carpeta, cada archivo es una ficha de tamaño de sobra para reconocerla, y los nombres salen. */
+    @Test fun dentroDeUnaCarpetaSeVenLasCaras() {
+        for (n in listOf(3, 12, 40, 3000)) {
+            montar(fotos(n)); campo.alInicio(); pasa(600); campo.abrir(grupo("Fotos")); pasa(3000)
+            val a = grupo("Fotos").puntos.filter { it.sx in 30f..370f && it.sy in 150f..680f }
+            assertTrue("$n: ninguna a la vista", a.isNotEmpty())
+            assertTrue("$n: " + a.minOf { it.r }, a.all { it.cara > .95f && it.r > 18 })
+            for (x in a) for (y in a) if (x !== y) assertTrue("$n: se pisan", maxOf(kotlin.math.abs(x.sx - y.sx), kotlin.math.abs(x.sy - y.sy)) > x.r + y.r - 1)
+            assertTrue("$n: nombres " + a.count { it.letra > .9f }, a.count { it.letra > .9f } >= a.size * 2 / 3)
+        }
+    }
+
+    /** Si no caben todos, un dedo los recorre; al alejarse, los rodea. */
+    @Test fun unaCarpetaGrandeSeRecorreYAlAlejarseSeRodea() {
+        montar(fotos(40)); abrir("Fotos"); pasa(2000)
+        val f = punto("f0.jpg"); val antes = f.sy
+        campo.pulsa(1, 385f, 300f); desliza(1, 385f, 300f, 385f, 420f, 300); pasa(100); campo.levanta(1, 385f, 420f); pasa(900)
+        assertTrue(f.sy > antes + 80)
+        assertTrue(campo.elegidos.isEmpty())
+        campo.pulsa(1, 60f, 420f); campo.pulsa(2, 340f, 420f)
+        for (i in 1..20) { pasa(1); campo.mueve(1, 60f + i * 4, 420f); campo.mueve(2, 340f - i * 4, 420f) }
+        campo.levanta(1, 140f, 420f); campo.levanta(2, 260f, 420f); pasa(1200)
+        assertNotNull(campo.abierto)
+        circulo(f.sx, f.sy, 90f)
+        assertTrue(campo.elegidos.size > 3)
+    }
+
+    /** Muchos resultados también se ven bien y se recorren. */
+    @Test fun unaBusquedaGrandeSeRecorre() {
+        montar(fotos(60)); campo.atraer(fotos(60)); pasa(3500)
+        val f = campo.iman!![0]; val antes = f.sy
+        assertTrue(f.cara > .95f && f.r > 18)
+        campo.pulsa(1, 385f, 300f); desliza(1, 385f, 300f, 385f, 400f, 300); pasa(100); campo.levanta(1, 385f, 400f); pasa(900)
+        assertTrue(f.sy > antes + 60)
+    }
+
+    @Test fun cadaArchivoDiceQueEs() {
+        fun d(n: String) = e("/m/$n").let { dibujoDe(it) + " " + siglas(it) }
+        assertEquals("apk APK", d("juego.apk")); assertEquals("comprimido ZIP", d("cosas.zip")); assertEquals("pdf PDF", d("Factura luz.PDF"))
+        assertEquals("hoja XLSX", d("cuentas.xlsx")); assertEquals("disco ISO", d("linux.iso")); assertEquals("otro ", d("LEEME")); assertEquals("otro ", d("raro.extensionlarga"))
+        assertEquals("", siglas(e("/m/Viaje.zip", carpeta = true)))
     }
 }

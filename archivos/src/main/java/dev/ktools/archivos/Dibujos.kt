@@ -33,5 +33,41 @@ val DIBUJOS = mapOf(
     "atras" to ".........|...#.....|..#......|.#.......|#########|.#.......|..#......|...#.....|.........",
     "equis" to ".........|.#.....#.|..#...#..|...#.#...|....#....|...#.#...|..#...#..|.#.....#.|.........",
     "marea" to ".........|..#......|.#.#...#.|#...#.#.#|.....#...|..#......|.#.#...#.|#...#.#.o|.....#...",
+    "pdf" to ".#####...|.#...##..|.#....##.|.#.....#.|.#ooooo#.|.#.....#.|.#.###.#.|.#######.|.........",
+    "texto" to ".........|#########|.........|#######..|.........|########.|.........|####o....|.........",
+    "hoja" to "#########|#..#..#.#|#########|#..#..#.#|#########|#..#..#o#|#########|.........|.........",
+    "presentacion" to "#########|#.......#|#.....o.#|#...#.#.#|#.#.#.#.#|#.......#|#########|....#....|..#####..",
+    "libro" to ".........|###...###|#..#.#..#|#...#...#|#...#...#|#...#...#|###.#.###|...#o#...|.........",
+    "codigo" to ".........|..#...#..|.#.....#.|#...o...#|#...o...#|#...o...#|.#.....#.|..#...#..|.........",
+    "datos" to "..#####..|.#.....#.|.#######.|.#.....#.|.#######.|.#.....#.|.#...o.#.|..#####..|.........",
+    "disco" to "..#####..|.#.....#.|#..###..#|#.#...#.#|#.#.o.#.#|#.#...#.#|#..###..#|.#.....#.|..#####..",
+    "fuente" to "....#....|...#.#...|...#.#...|..#...#..|..#####..|.#.....#.|.#.....#.|.........|.#######o",
+    "contacto" to "...###...|..#####..|..#####..|...###...|.........|..#####..|.#######.|.######o.|.........",
+    "calendario" to "..#...#..|#########|#.......#|#.#.#.#.#|#.......#|#.#.o.#.#|#.......#|#########|.........",
+    "llave" to "..###....|.#...#...|.#...#...|.#...#...|..###....|...#.....|...###...|...#.....|...##o...",
     "abrir" to "..#......|..##.....|..###....|..####...|..####o..|..####...|..###....|..##.....|..#......",
 )
+
+private val POR_EXTENSION = mapOf(
+    "pdf" to "pdf",
+    "texto" to "txt md rtf log tex srt sub vtt doc docx odt pages",
+    "hoja" to "xls xlsx xlsm ods csv tsv numbers",
+    "presentacion" to "ppt pptx odp key",
+    "libro" to "epub mobi azw azw3 fb2 cbz cbr",
+    "codigo" to "json xml yaml yml html htm css js ts kt java py c cpp h sh bat php rb go rs sql ini conf cfg toml gradle",
+    "datos" to "db sqlite sqlite3 mdb dat bin bak",
+    "disco" to "iso img dmg vhd vmdk",
+    "fuente" to "ttf otf woff woff2",
+    "contacto" to "vcf",
+    "calendario" to "ics",
+    "llave" to "pem crt cer p12 pfx jks asc gpg kdbx",
+).flatMap { (dibujo, l) -> l.split(' ').map { it to dibujo } }.toMap()
+
+/** El dibujo que mejor dice qué es: por su extensión, y si no se conoce, por su tipo. */
+fun dibujoDe(e: Entrada): String {
+    val t = e.tipo
+    return (if (t == Tipo.DOCUMENTO || t == Tipo.OTRO || t == Tipo.COMPRIMIDO) POR_EXTENSION[extension(e.nombre)] else null) ?: t.name.lowercase()
+}
+
+/** «APK», «ZIP»… Vacía si no tiene o si no lo parece. */
+fun siglas(e: Entrada): String = if (e.esCarpeta) "" else extension(e.nombre).takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) }?.uppercase().orEmpty()

@@ -6,9 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -20,9 +22,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
+import androidx.lifecycle.viewModelScope
 import dev.ktools.core.Letra
 import dev.ktools.core.TemaCampo
 import java.io.File
+import java.lang.ref.WeakReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /** Los colores del campo para el tema elegido en la app. El de Puntos en oscuro lleva los del prototipo. */
 fun temaDelCampo(id: String, c: ColorScheme): TemaCampo = when {
@@ -84,6 +93,98 @@ class PintorAndroid(contexto: Context) : Lienzo {
         canvas.drawBitmap(l[version % l.size], null, hueco, mapa)
         return true
     }
+
+    /** Pide la miniatura de un punto que se está viendo. */
+    var pedir: (Punto) -> Unit = {}
+    private val dePapel = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val moldes = HashMap<String, Pair<Bitmap, Bitmap>>()
+
+    override fun ficha(x: Float, y: Float, medio: Float, color: Int, grosor: Float) {
+        val p = if (grosor > 0) trazo.also { it.strokeWidth = grosor } else relleno
+        p.color = color
+        hueco.set(x - medio, y - medio, x + medio, y + medio)
+        canvas.drawRoundRect(hueco, medio * CURVA, medio * CURVA, p)
+    }
+
+    override fun cara(p: Punto, x: Float, y: Float, medio: Float, alfa: Float, tinta: Int, vivo: Int, fondo: Int) {
+        val hora = SystemClock.uptimeMillis()
+        p.visto = hora
+        if (p.mini == null && !p.pedida && medio > 11 && Miniaturas.tiene(p.e)) pedir(p)
+        val m = p.mini as? Bitmap
+        val sale = if (m == null) 0f else ((hora - p.miniDesde) / 220f).coerceIn(0f, 1f)
+        if (sale < 1) {
+            ficha(x, y, medio, conAlfa(fondo, alfa), 0f)
+            val siglas = siglas(p.e)
+            val cual = dibujoDe(p.e)
+            val (claro, acento) = moldes.getOrPut("$cual|$siglas") { molde(cual, siglas) }
+            dePapel.color = conAlfa(tinta, alfa)
+            canvas.drawBitmap(claro, null, hueco, dePapel)
+            dePapel.color = conAlfa(vivo, alfa)
+            canvas.drawBitmap(acento, null, hueco, dePapel)
+        }
+        hueco.set(x - medio, y - medio, x + medio, y + medio)
+        if (m != null) {
+            dePapel.color = conAlfa(0, alfa * sale)
+            canvas.drawBitmap(m, null, hueco, dePapel)
+            if (p.e.tipo == Tipo.VIDEO && medio > 14) {
+                relleno.color = conAlfa(0, .62f * alfa * sale)
+                canvas.drawCircle(x, y, medio * .4f, relleno)
+                relleno.color = conAlfa(0xFFFFFF, alfa * sale)
+                val g = medio * .075f
+                for (i in 0..2) for (j in -(2 - i)..(2 - i)) canvas.drawCircle(x + (i - .7f) * g * 2.1f, y + j * g * 2.1f, g, relleno)
+            }
+        }
+        // Un filo del color del archivo: separa del fondo las fotos oscuras, y lleva el tema.
+        ficha(x, y, medio - .5f, conAlfa(tinta, alfa * .38f), 1f)
+    }
+
+    /** El icono de puntos con la extensión debajo, como máscaras que luego se tiñen: una para la tinta y otra para el acento. */
+    private fun molde(cual: String, siglas: String): Pair<Bitmap, Bitmap> {
+        val n = LADO_CARA.toFloat()
+        val paso = n * if (siglas.isEmpty()) .066f else .054f
+        val alto = n * if (siglas.isEmpty()) .5f else .37f
+        val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun hoja(acento: Boolean) = Bitmap.createBitmap(LADO_CARA, LADO_CARA, Bitmap.Config.ALPHA_8).also { b ->
+            val c = Canvas(b)
+            for (o in dev.ktools.archivos.trazo(cual).puntos) if (o.third == acento) c.drawCircle(n / 2 + o.first * paso, alto + o.second * paso, paso * .43f, pincel)
+            if (!acento && siglas.isNotEmpty()) {
+                pincel.typeface = Typeface.DEFAULT_BOLD
+                pincel.textAlign = Paint.Align.CENTER
+                pincel.textSize = n * .25f
+                val cabe = n * .84f
+                val mide = pincel.measureText(siglas)
+                if (mide > cabe) pincel.textSize *= cabe / mide
+                c.drawText(siglas, n / 2, n * .79f - (pincel.ascent() + pincel.descent()) / 2, pincel)
+            }
+        }
+        return hoja(false) to hoja(true)
+    }
+
+    companion object {
+        const val LADO_CARA = 160
+        private const val CURVA = .36f
+
+        /** Recorta la miniatura en un cuadro redondeado, ya del tamaño en que se va a ver. */
+        fun preparar(b: Bitmap, entero: Boolean): Bitmap {
+            val s = if (Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+            val n = LADO_CARA.toFloat()
+            val sale = Bitmap.createBitmap(LADO_CARA, LADO_CARA, Bitmap.Config.ARGB_8888)
+            val c = Canvas(sale)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val todo = RectF(0f, 0f, n, n)
+            val curva = n / 2 * CURVA
+            p.color = if (entero) 0xFF1B1B1D.toInt() else -1
+            c.drawRoundRect(todo, curva, curva, p)
+            p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+            p.color = -1
+            // Una foto llena el cuadro; el icono de una app se ve entero.
+            val k = if (entero) n * .74f / maxOf(s.width, s.height) else n / minOf(s.width, s.height)
+            val w = s.width * k / 2
+            val h = s.height * k / 2
+            c.drawBitmap(s, null, RectF(n / 2 - w, n / 2 - h, n / 2 + w, n / 2 + h), p)
+            return sale
+        }
+    }
 }
 
 /** Une el campo, que no sabe de archivos, con el resto de la app. Vive mientras la app está abierta: al volver, todo sigue donde estaba. */
@@ -106,12 +207,45 @@ class EstadoCampo(contexto: Context, private val vm: ArchivosViewModel, tema: Te
         Palabras(
             contexto.getString(R.string.compartir), contexto.getString(R.string.bolsillo), contexto.getString(R.string.fijar),
             contexto.getString(R.string.al_bolsillo), contexto.getString(R.string.copia), contexto.getString(R.string.devolver),
-        ) { fechaTexto(contexto, it) },
+        ),
     ).also { c ->
         c.calma = Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         c.detalle = { p -> (if (p.esCarpeta) p.e.ruta.substringBeforeLast('/').substringAfterLast('/') else tamanoTexto(app, p.e.tamano)) + " · " + fechaTexto(app, p.e.fecha) }
         c.alTocarGrupo = { g -> if (g.clase == Clase.PC) vm.ubicaciones.firstOrNull { it.arbol.toString() == g.clave }?.let(vm::entrarUbicacion) else c.abrir(g) }
     }
+
+    // --- Miniaturas: solo las de lo que se ve, y al cabo de un rato se sueltan las que ya no.
+    private val turnos = Semaphore(4)
+    private val cargadas = ArrayDeque<WeakReference<Punto>>()
+
+    init {
+        pintor.pedir = { p ->
+            p.pedida = true
+            vm.viewModelScope.launch {
+                turnos.withPermit {
+                    // Pasó de largo mientras esperaba su turno.
+                    if (campo.vivo && SystemClock.uptimeMillis() - p.visto > 700) { p.pedida = false; return@withPermit }
+                    val b = Miniaturas.cargar(app, p.e) ?: return@withPermit
+                    val lista = withContext(Dispatchers.Default) { runCatching { PintorAndroid.preparar(b, p.e.tipo == Tipo.APK) }.getOrNull() } ?: return@withPermit
+                    p.mini = lista
+                    p.miniDesde = SystemClock.uptimeMillis()
+                    cargadas += WeakReference(p)
+                    aligerar()
+                    campo.despertar()
+                }
+            }
+        }
+    }
+
+    private fun aligerar() {
+        repeat((cargadas.size - MINIATURAS).coerceAtLeast(0)) {
+            val r = cargadas.removeFirst()
+            val p = r.get() ?: return@repeat
+            if (SystemClock.uptimeMillis() - p.visto < 1500) cargadas += r else { p.mini = null; p.pedida = false }
+        }
+    }
+
+    private companion object { const val MINIATURAS = 260 }
 
     private val motor: Vibrator? = if (Build.VERSION.SDK_INT >= 31) contexto.getSystemService(VibratorManager::class.java)?.defaultVibrator
     else @Suppress("DEPRECATION") (contexto.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)

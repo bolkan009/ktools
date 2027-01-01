@@ -30,6 +30,7 @@ Galería → Notas → Archivos → Calculadora y grabadora → Cámara. Todas c
 - [x] 0.4 RAR y 7z con contraseña; `Android/data` y `Android/obb` con Shizuku, opcional y desactivado por defecto
 - [x] 1.0 Estilo Clásico, letra del sistema, más temas, animaciones, Android 16 y revisión de seguridad
 - [ ] 2.0 Interfaz de puntos con dieciséis gestos, papelera que se explora, borrado sin rastro, configuración inicial y Alkoba Red como extensión
+- [ ] 2.1 Miniaturas dentro de los puntos, icono y extensión en los que no tienen, y nombres en dos líneas
 - [ ] RAR antiguos (RAR4) sólidos: libarchive no los admite
 
 ## Red

@@ -162,7 +162,7 @@ fun PantallaPuntos(
     val contexto = LocalContext.current
     LaunchedEffect(abierto) {
         val e = abierto?.e ?: return@LaunchedEffect
-        if (!Miniaturas.tiene(e)) return@LaunchedEffect
+        if (!Miniaturas.tiene(e) || e.tipo == Tipo.AUDIO) return@LaunchedEffect
         val b = Miniaturas.cargar(contexto, e)?.copy(Bitmap.Config.ARGB_8888, false) ?: return@LaunchedEffect
         val px = IntArray(b.width * b.height)
         b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)

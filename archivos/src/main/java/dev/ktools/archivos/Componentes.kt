@@ -28,12 +28,18 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ContactPage
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Delete
@@ -43,13 +49,19 @@ import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.SdCard
+import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -128,6 +140,18 @@ private val ICONOS = mapOf(
     "agregar" to Icons.Outlined.Add,
     "mapa" to Icons.Outlined.Dashboard,
     "vacia" to Icons.Outlined.FolderOpen,
+    "pdf" to Icons.Outlined.PictureAsPdf,
+    "texto" to Icons.AutoMirrored.Outlined.Article,
+    "hoja" to Icons.Outlined.TableChart,
+    "presentacion" to Icons.Outlined.Slideshow,
+    "libro" to Icons.AutoMirrored.Outlined.MenuBook,
+    "codigo" to Icons.Outlined.Code,
+    "datos" to Icons.Outlined.Storage,
+    "disco" to Icons.Outlined.Album,
+    "fuente" to Icons.Outlined.TextFields,
+    "contacto" to Icons.Outlined.ContactPage,
+    "calendario" to Icons.Outlined.CalendarMonth,
+    "llave" to Icons.Outlined.Key,
 )
 
 fun dibujo(t: Tipo) = t.name.lowercase()

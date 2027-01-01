@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.bolkan009.alkoba.archivos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.0"
+        versionCode = 8
+        versionName = "2.1"
         // La de :red, para saber si la extensión que viene dentro es más nueva que la instalada.
         buildConfigField("long", "VERSION_RED", "3L")
         // Los teléfonos de hoy (64 y 32 bits) y los Android virtuales. Cada uno añade más de 1 MB.
