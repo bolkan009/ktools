@@ -1,5 +1,6 @@
 package dev.ktools.galeria
 
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -47,6 +48,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +77,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -135,6 +138,14 @@ fun PantallaPuntos(
         val p = estado.pintor
         if (p.tema !== tema || p.favoritas !== vm.favoritos || p.letra != letra || p.conMandos != dejar) campo.despertar()
         p.tema = tema; p.favoritas = vm.favoritos; p.letra = letra; p.textos = textos; p.conMandos = dejar
+    }
+    // La barra sube sola con el teclado: sin esto, Android además empujaría la pantalla entera.
+    val ventana = (LocalContext.current as? android.app.Activity)?.window
+    DisposableEffect(ventana) {
+        val antes = ventana?.attributes?.softInputMode ?: 0
+        @Suppress("DEPRECATION") // «adjustResize» es lo único que da el alto del teclado antes de Android 11.
+        ventana?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { ventana?.setSoftInputMode(antes) }
     }
     LaunchedEffect(tema) { campo.onda(campo.w / 2, campo.h * .45f, 1.6f) }
     LaunchedEffect(estado.pista) { if (estado.pista != null) { delay(5000); estado.pista = null } }

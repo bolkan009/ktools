@@ -571,7 +571,7 @@ private fun Galeria(
             }
         }
         if (enCampo) aviso?.let { a ->
-            BarraAviso(a, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp).then(if (visorAbierto != null) Modifier.navigationBarsPadding().padding(bottom = 96.dp) else Modifier.padding(bottom = campo.altoMandos.dp))) { if (aviso === a) aviso = null }
+            BarraAviso(a, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp).then(if (visorAbierto != null) Modifier.navigationBarsPadding().padding(bottom = 96.dp) else Modifier.padding(bottom = (campo.altoMandos + 8).dp))) { if (aviso === a) aviso = null }
         }
     }
 
