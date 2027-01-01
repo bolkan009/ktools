@@ -1,5 +1,5 @@
 """Maneja el campo de puntos de la Galería en un Android virtual con sus animaciones, y comprueba el disco después de cada gesto."""
-import datetime, io, os, re, struct, tempfile, time
+import datetime, io, os, re, struct, sys, tempfile, time
 from PIL import Image, ImageDraw
 import manejar
 from manejar import *
@@ -23,14 +23,18 @@ def crear(carpeta, n, cada, prefijo):
         f = (hoy - datetime.timedelta(days=i // 3 * cada + 1)).strftime("%Y%m%d")
         open(f"{t}/{carpeta}/IMG_{f}_1201{i % 3}0_{prefijo}{i:02}.jpg", "wb").write(dibujo(i + len(prefijo)))
 crear("DCIM/Camera", 36, 2, "c"); crear("Pictures/Playa", 15, 30, "pl"); crear("Pictures/Familia", 9, 90, "fam"); crear("Pictures/Recibos", 6, 200, "reci")
-for d in ("DCIM", "Pictures"): adb("push", f"{t}/{d}", f"{SD}/")
-for f in sh(f"find {SD}/DCIM {SD}/Pictures -name 'IMG_*'").split(): sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{f}")
-sh("settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; settings put secure stylus_handwriting_enabled 0; svc power stayon true; input keyevent 82; cmd uimode night yes")
-# Android puede tardar en enterarse de las fotos recién copiadas: se espera a que estén todas.
 def indexadas(): return sh("content query --uri content://media/external/images/media --projection _display_name").count("_display_name=IMG_")
-if not esperar(lambda: indexadas() >= 66, 30):
-    sh("content call --uri content://media --method scan_volume --arg external_primary"); esperar(lambda: indexadas() >= 66, 90)
+# Un emulador recién encendido puede no tener listo el almacenamiento: se espera, y si Android no llega a conocer las fotos, se copian otra vez.
+esperar(lambda: "external_primary" in sh("content query --uri content://media/external/file --projection volume_name --where '_id<200'") or "emulated;0 mounted" in sh("sm list-volumes"), 90)
+for vez in range(4):
+    for d in ("DCIM", "Pictures"): print("  ", adb("push", f"{t}/{d}", f"{SD}/").strip()[-160:], flush=True)
+    for f in sh(f"find {SD}/DCIM {SD}/Pictures -name 'IMG_*'").split(): sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{f}")
+    sh("content call --uri content://media --method scan_volume --arg external_primary")
+    if esperar(lambda: indexadas() >= 66, 60): break
+    print("   Android conoce", indexadas(), "fotos:", sh("sm list-volumes; df /sdcard; content query --uri content://media/external/images/media --projection _display_name")[:600], flush=True)
 print("   fotos que conoce Android:", indexadas(), flush=True)
+if indexadas() < 66: sys.exit("El emulador no llegó a conocer las fotos: no se puede probar nada.")
+sh("settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; settings put secure stylus_handwriting_enabled 0; svc power stayon true; input keyevent 82; cmd uimode night yes")
 ancho, alto = map(int, re.findall(r"\d+", sh("wm size"))[-2:])
 dp = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160
 def donde(nombre): return sh(f"find {SD}/DCIM {SD}/Pictures -name '*_{nombre}.jpg'").split()

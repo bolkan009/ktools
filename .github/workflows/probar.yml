@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       solo: { default: '', description: 'visor: solo abrir una foto y ampliarla. puntos: solo el campo de puntos' }
+      api: { default: '', description: 'Solo esta versión de Android: 29, 31 o 35' }
   push:
     branches: [main]
     paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
@@ -42,10 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 29, target: default }
-          - { api: 31, target: default }
-          - { api: 35, target: google_apis }
+        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || '[29, 31, 35]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -66,7 +64,7 @@ jobs:
           SOLO: ${{ inputs.solo }}
         with:
           api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
+          target: ${{ matrix.api == 35 && 'google_apis' || 'default' }}
           arch: x86_64
           profile: pixel_6
           disable-animations: true
