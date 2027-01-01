@@ -99,6 +99,11 @@ def atras(): sh("input keyevent 4"); time.sleep(1)
 def bajar(): sh("input swipe 500 1700 500 500 300"); time.sleep(1)
 
 
+def poco():
+    """Baja un poco y sin inercia, para no pasarse de largo."""
+    sh("input swipe 500 1500 500 1000 900"); time.sleep(1)
+
+
 def hasta(patron, veces=5):
     """Baja por la pantalla hasta ver algo y lo toca."""
     for _ in range(veces):

@@ -65,8 +65,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -344,23 +346,19 @@ private fun lineaDeEstado(vm: ArchivosViewModel, estado: EstadoCampo): String {
 
 @Composable
 fun TituloCampo(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 30.sp) =
-    ConFranja { CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color(LocalCampo.current.titulo(0f, 0f, 0f))) { TituloPuntos(texto, modifier.sombras(), tamano) } }
+    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color(LocalCampo.current.titulo(0f, 0f, 0f))) { TituloPuntos(texto, modifier.adorno(), tamano) }
 
 /** La franja del tema, de lado a lado, o nada si sus títulos van lisos. Con [aclarar] se acerca al blanco, para escribir encima. */
 fun TemaCampo.fundido(aclarar: Float = 0f): Brush? =
     if (franja.size < 2) null else Brush.horizontalGradient(franja.map { Color(TemaPropio.mezclar(it, 0xFFFFFFFF.toInt(), aclarar)) })
 
-/** Los títulos de dentro llevan la franja del tema, si la tiene. */
+/** Lo que el tema pone en los títulos: su franja de lado a lado, o las dos sombras de los temas con fallos de imagen. */
 @Composable
-fun ConFranja(contenido: @Composable () -> Unit) {
-    val f = LocalCampo.current.fundido() ?: return contenido()
-    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(brush = f)), content = contenido)
-}
-
-/** Las dos sombras de los temas con fallos de imagen. */
-@Composable
-fun Modifier.sombras(): Modifier {
+fun Modifier.adorno(): Modifier {
     val tema = LocalCampo.current
+    // Se pinta sobre las letras ya dibujadas. Como color del propio texto, el emulador de Android 15 se caía (causa sin confirmar).
+    val franja = remember(tema) { tema.fundido() }
+    if (franja != null) return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent { drawContent(); drawRect(franja, blendMode = BlendMode.SrcIn) }
     if (!tema.roto) return this
     val capas = listOf(tema.sombraA to 2, tema.sombraB to -2).map { (c, x) -> Triple(rememberGraphicsLayer(), c, x) }
     return drawWithContent {
@@ -633,8 +631,7 @@ private fun Ficha(vm: ArchivosViewModel, estado: EstadoCampo, p: Punto, alAbrir:
                 val paso = 5.dp.toPx()
                 var x = 0f
                 while (x < size.width) { drawCircle(Color(tema.linea), 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, size.height)); x += paso }
-            }.padding(vertical = 4.dp).sombras(),
-            style = tema.fundido()?.let { LocalTextStyle.current.merge(TextStyle(brush = it)) } ?: LocalTextStyle.current,
+            }.padding(vertical = 4.dp).adorno(),
             color = Color(tema.titulo(0f, 0f, 0f)), fontSize = 21.sp, lineHeight = 24.sp, fontFamily = estado.pintor.letra.familia(), fontWeight = if (estado.pintor.letra == Letra.PUNTOS) FontWeight.Black else FontWeight.SemiBold,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )

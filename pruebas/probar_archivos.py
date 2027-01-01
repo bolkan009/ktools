@@ -332,15 +332,19 @@ sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Aju
 for nombre in ("Medianoche", "Océano", "Alto contraste"):
     for _ in range(10):
         if buscar(nombre, 1): break
-        if not buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 1): bajar(); continue
+        if not buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 1): poco(); continue
         fila = buscar("Medianoche|Bosque|Arena|Lila|Cerezo|Grafito", 2)
         if fila: y = centro(fila[-1])[1] - 80; sh(f"input swipe {ancho * 3 // 4} {y} {ancho // 3} {y} 400"); time.sleep(.6)
     tocar(nombre); atras(); foto(f"24-inicio-{nombre.lower().replace(" ", "-").replace("é", "e")}", 1); tocar("Ajustes")
 hasta("Original")
 for _ in range(5):  # «Puntos» es un tema y también una letra: el tema es el de la fila de «Medianoche»
     if buscar("Medianoche", 1): break
-    bajar()
-tocar("Puntos"); hasta("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
+    poco()
+tocar("Puntos")
+for _ in range(5):
+    if buscar("Claro", 1): break
+    poco()
+tocar("Claro"); atras(); foto("25-inicio-claro"); ir(["Download"]); foto("26-descargas-claro")
 tocar("Inicio"); tocar("Ajustes"); hasta("Clásico"); foto("50-ajustes-clasico")
 anotar("elegir el estilo Clásico", esperar(lambda: guardado("CLASICO") and guardado("ROBOTO")) and (API < 31 or guardado("TELEFONO")))
 atras(); foto("51-inicio-clasico-claro"); ir(["Download"]); foto("52-lista-clasico-claro"); mantener(r"Factura luz\.pdf"); foto("53-seleccion-clasico", .8); atras()
