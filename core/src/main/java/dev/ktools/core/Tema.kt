@@ -1,5 +1,8 @@
 package dev.ktools.core
 
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.runtime.remember
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -292,18 +295,42 @@ fun Letra.familia(): FontFamily = when (this) {
     Letra.ROBOTO -> FuenteRoboto
 }
 
+/** El color de la franja en [t], de 0 a 1. */
+fun colorDeFranja(franja: IntArray, t: Float): Int {
+    val p = t.coerceIn(0f, 1f) * (franja.size - 1)
+    val i = p.toInt().coerceAtMost(franja.size - 2)
+    fun c(d: Int): Int { val a = franja[i] shr d and 255; return (a + ((franja[i + 1] shr d and 255) - a) * (p - i) + .5f).toInt() }
+    return (0xFF shl 24) or (c(16) shl 16) or (c(8) shl 8) or c(0)
+}
+
+/**
+ * El texto con la franja de un tema, un color liso por letra. Con menos de dos colores queda como estaba.
+ * Con un degradado de verdad sobre el texto, el emulador de Android 15 se caía a veces (causa sin confirmar).
+ */
+fun enFranja(texto: String, franja: IntArray) = buildAnnotatedString {
+    append(texto)
+    if (franja.size < 2) return@buildAnnotatedString
+    val total = texto.codePointCount(0, texto.length)
+    var i = 0
+    repeat(total) { n ->
+        val fin = texto.offsetByCodePoints(i, 1)
+        addStyle(SpanStyle(color = Color(colorDeFranja(franja, (n + .5f) / total))), i, fin)
+        i = fin
+    }
+}
+
 /** Título con la letra elegida. Solo para encabezados. */
 @Composable
-fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
-    TituloCon(texto, LocalLetra.current, LocalEstilo.current, modifier, tamano)
+fun TituloPuntos(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp, franja: IntArray = SIN_FRANJA) {
+    TituloCon(texto, LocalLetra.current, LocalEstilo.current, modifier, tamano, franja)
 }
 
 @Composable
-fun TituloCon(texto: String, letra: Letra, estilo: Estilo, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp) {
+fun TituloCon(texto: String, letra: Letra, estilo: Estilo, modifier: Modifier = Modifier, tamano: TextUnit = 28.sp, franja: IntArray = SIN_FRANJA) {
     val puntos = letra == Letra.PUNTOS
     val medida = if (estilo == Estilo.CLASICO && !puntos) tamano * 0.8f else tamano
     Text(
-        text = texto,
+        text = remember(texto, franja) { enFranja(texto, franja) },
         modifier = modifier,
         fontFamily = letra.familia(),
         fontWeight = if (puntos) FontWeight.Black else if (estilo == Estilo.CLASICO) FontWeight.Medium else FontWeight.SemiBold,

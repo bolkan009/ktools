@@ -162,7 +162,7 @@ interface TemaCampo {
     val tonos: Tonos? get() = null
 }
 
-private val SIN_FRANJA = IntArray(0)
+internal val SIN_FRANJA = IntArray(0)
 
 private class TemaPaquete(
     override val id: String, override val nombre: String, private val fijos: Map<String, Int>, override val base: Float,

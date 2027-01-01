@@ -329,7 +329,7 @@ fun Cabecera(titulo: String, izquierda: @Composable () -> Unit = {}, derecha: @C
     verticalAlignment = Alignment.CenterVertically,
 ) {
     izquierda()
-    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { TituloPuntos(titulo, Modifier.adorno()) }
+    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { TituloPuntos(titulo, Modifier.sombras(), franja = LocalCampo.current.franja) }
     derecha()
 }
 
