@@ -71,6 +71,13 @@ class CampoTest {
         assertEquals(0f, campo.rueda[3], 0f)
     }
 
+    @Test fun unBotonNuevoAbajoNoMueveLasFotos() {
+        llenar(); campo.ir(3); pasar(1500); campo.rueda[3] = 200f; pasar(100)
+        campo.ponerMuro(setOf(0L, 1L)); pasar(48)
+        campo.medir(390f, 780f, 166f, 204f, 24f, 16f, 3); pasar(1500)
+        assertEquals(200f, campo.rueda[3], 0f)
+    }
+
     @Test fun abrirUnAlbumPellizcandoOTocando() {
         llenar(); pasar(1500)
         val a = campo.plano(0).tramos[0]

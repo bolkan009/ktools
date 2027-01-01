@@ -183,7 +183,9 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         bordeArriba = arriba
         bordeAbajo = abajo
         if (m.w == ancho && m.h == alto && m.arriba == mandosArriba && m.abajo == mandosAbajo && m.columnas == columnas) return
-        val p = if (w > 0 && z > .5f) masCerca(w / 2, h * .4f) else null
+        // Que aparezca o se vaya un botón de abajo no mueve las fotos.
+        val igual = m.w == ancho && m.h == alto && m.arriba == mandosArriba && m.columnas == columnas
+        val p = if (w > 0 && z > .5f && !igual) masCerca(w / 2, h * .4f) else null
         val y = p?.y ?: 0f
         w = ancho; h = alto
         muroX = w / 2
@@ -473,7 +475,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
             if (dedos.size < 2 && q != null) {
                 pinza = null
                 gesto = Gesto.NADA
-                if (!anulado && t - q.t < 260 && abs(q.v) < .08f) {
+                if (!anulado && t - q.t < 300 && abs(q.v) < .08f) {
                     meta = z.coerceIn(0f, 3f).roundToInt().toFloat()
                     anfitrion.alDeshacer()
                 } else soltarPinza(q)
