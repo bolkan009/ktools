@@ -212,7 +212,9 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
 
     /** Va a un nivel. Con [onda], el gesto se hizo con un botón y el campo lo acusa. */
     fun ir(n: Int, onda: Boolean = false, ancla: Boolean = false) {
-        if (ancla && z > .5f && z < 3.5f) masCerca(w / 2, h * .4f)?.let { anclar(it, it.y.coerceIn(medidas.arriba, h * .6f), z.roundToInt()) }
+        // Arriba del todo se sigue arriba, con lo más nuevo. En otro sitio se conserva la foto del centro.
+        if (ancla && rueda[z.roundToInt().coerceIn(0, 3)] < 1f) { for (k in 1..3) rueda[k] = 0f }
+        else if (ancla && z > .5f && z < 3.5f) masCerca(w / 2, h * .4f)?.let { anclar(it, it.y.coerceIn(medidas.arriba, h * .6f), z.roundToInt()) }
         meta = n.toFloat()
         if (calma) z = meta
         if (onda) onda(w / 2, h * .45f, 1f)

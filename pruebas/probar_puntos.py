@@ -58,10 +58,12 @@ def panel():
     if PANEL is None:
         PANEL = ()
         adb("root"); time.sleep(4); adb("wait-for-device")
-        for bloque in re.split(r"(?=add device)", sh("getevent -lp")):
-            if "ABS_MT_SLOT" in bloque and "ABS_MT_POSITION_X" in bloque:
-                x = re.search(r"ABS_MT_POSITION_X.*?max (\d+)", bloque); y = re.search(r"ABS_MT_POSITION_Y.*?max (\d+)", bloque)
-                PANEL = (re.search(r"/dev/input/\S+", bloque)[0], int(x[1]) + 1, int(y[1]) + 1); break
+        # El emulador tiene un aparato táctil por cada pantalla posible: el de la primera acaba en _1.
+        bloques = [b for b in re.split(r"(?=add device)", sh("getevent -lp")) if "ABS_MT_SLOT" in b and "ABS_MT_POSITION_X" in b]
+        for bloque in sorted(bloques, key=lambda b: 'multi_touch_1"' not in b)[:1]:
+            x = re.search(r"ABS_MT_POSITION_X.*?max (\d+)", bloque); y = re.search(r"ABS_MT_POSITION_Y.*?max (\d+)", bloque)
+            PANEL = (re.search(r"/dev/input/\S+", bloque)[0], int(x[1]) + 1, int(y[1]) + 1)
+        print("   panel táctil:", PANEL, "de", len(bloques), flush=True)
     return PANEL
 
 
@@ -108,13 +110,13 @@ else: anotar("encontrar el panel táctil", False)
 volver_arriba(); antes = total("DCIM/Camera") + total("Pictures"); fondo = alto - por
 llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro")
 anotar("lanzar al muro no borra", bool(buscar(r"(Wall|Muro): 1 .*")) and total("DCIM/Camera") + total("Pictures") == antes); foto("09-en-el-muro", 0)
-anotar("deshacer con el botón", tocar(LISTO, espera=3) and not buscar(r"(Wall|Muro): .*", 1)) if buscar(LISTO, 1) else print("   el aviso ya se había ido")
+anotar("deshacer con el botón", tocar(LISTO, espera=3) and not buscar(r"(Wall|Muro): .*", 1))
 llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro-2")
 if panel():
     dos_dedos(300, 300); anotar("deshacer con dos dedos", not buscar(r"(Wall|Muro): .*", 1)); llevar(fotos()[3], ancho * .6, fondo - 30 * dp, "08-al-muro-3")
 anotar("revisar el muro", tocar(r"(Wall|Muro): \d+ .*")); foto("10-hoja-muro", 1)
-tocar(r"(Delete|Borrar) 1"); foto("11-confirmar", 1.5); tocar("Allow|Permitir" if API >= 30 else "Delete|Borrar"); time.sleep(3)
-anotar("al confirmar sí se borra", esperar(lambda: total("DCIM/Camera") + total("Pictures") == antes - 1) and not buscar(r"(Wall|Muro): .*", 1))
+cuantas = int(re.findall(r"\d+", (buscar(r"(Delete|Borrar) \d+.*") or [{"text": "0"}])[0].get("text"))[0]); tocar(r"(Delete|Borrar) \d+.*"); foto("11-confirmar", 1.5); tocar("Allow|Permitir" if API >= 30 else "Delete|Borrar"); time.sleep(3)
+anotar("al confirmar sí se borra", esperar(lambda: total("DCIM/Camera") + total("Pictures") == antes - cuantas) and cuantas > 0 and not buscar(r"(Wall|Muro): .*", 1))
 
 # Arriba: compartir y favoritos
 llevar(fotos()[2], ancho / 2, 70 * dp if API >= 35 else 50 * dp, "12-compartir"); time.sleep(3); foto("13-hoja-compartir", 0)

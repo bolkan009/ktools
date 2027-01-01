@@ -33,7 +33,11 @@ def nodos():
         sh("rm -f /data/local/tmp/v.xml; uiautomator dump /data/local/tmp/v.xml")
         t = sh("cat /data/local/tmp/v.xml")
         if "<hierarchy" in t:
-            return list(ET.fromstring(t[t.index("<?xml") if "<?xml" in t else t.index("<hierarchy"):].strip()).iter("node"))
+            r = list(ET.fromstring(t[t.index("<?xml") if "<?xml" in t else t.index("<hierarchy"):].strip()).iter("node"))
+            # Un emulador lento avisa de que otra app, como su lanzador, no responde. Si fuera Alkoba, lo cuenta el registro.
+            espera = [n for n in r if n.get("resource-id") == "android:id/aerr_wait"]
+            if not espera: return r
+            x, y = centro(espera[0]); sh(f"input tap {x} {y}"); time.sleep(3); continue
         time.sleep(1)
     return []
 

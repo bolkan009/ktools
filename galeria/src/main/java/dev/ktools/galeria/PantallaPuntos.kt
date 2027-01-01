@@ -149,6 +149,7 @@ fun PantallaPuntos(
         var altoArriba by remember { mutableIntStateOf(0) }
         var altoAbajo by remember { mutableIntStateOf(0) }
         LaunchedEffect(maxWidth, maxHeight, arriba, abajo, altoArriba, altoAbajo, vm.columnas) {
+            estado.altoMandos = altoAbajo / densidad.density
             if (altoArriba > 0 && altoAbajo > 0) campo.medir(maxWidth.value, maxHeight.value, altoArriba / densidad.density + 10, altoAbajo / densidad.density + 8, arriba, abajo, vm.columnas)
         }
         Lamina(estado)
@@ -546,7 +547,7 @@ private fun HojaGuia(alCerrar: () -> Unit) {
 @Composable
 fun BarraAviso(aviso: Aviso, modifier: Modifier, alCerrar: () -> Unit) {
     val tema = LocalCampo.current
-    LaunchedEffect(aviso) { delay(6000); alCerrar() }
+    LaunchedEffect(aviso) { delay(8000); alCerrar() }
     Row(
         modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(Color(tema.pieza)).discontinuo(tema.linea, 26.dp).padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

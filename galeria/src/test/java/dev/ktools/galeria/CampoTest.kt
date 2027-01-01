@@ -65,6 +65,12 @@ class CampoTest {
         pinza(240f, 60f); assertEquals(0, campo.nivel)
     }
 
+    @Test fun cambiarDeNivelArribaDelTodoEmpiezaPorLoMasNuevo() {
+        llenar()
+        for (n in listOf(1, 2, 3)) { campo.ir(n, ancla = true); pasar(1500) }
+        assertEquals(0f, campo.rueda[3], 0f)
+    }
+
     @Test fun abrirUnAlbumPellizcandoOTocando() {
         llenar(); pasar(1500)
         val a = campo.plano(0).tramos[0]

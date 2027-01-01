@@ -6,6 +6,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,6 +37,8 @@ class EstadoCampo(contexto: Context, private val vista: View, alcance: Coroutine
         private set
     var pista by mutableStateOf<Int?>(null)
     var densidad = 1f
+    /** Lo que ocupan los botones de abajo, en dp: los avisos van encima, sin taparlos. */
+    var altoMandos by mutableFloatStateOf(0f)
 
     val campo = Campo(
         this,
