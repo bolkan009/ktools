@@ -664,6 +664,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     if copia_ajustes:
         tocar("Settings|Ajustes")
         en_ajustes("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("alkoba-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
+        if buscar("Years|Años", 4): menu("View as list|Ver como lista")  # la copia devuelve el estilo original, que abre en el campo de puntos
         buscar_fotos("playa"); anotar("tras reinstalar recupera las etiquetas", len(buscar(FOTO, 8)) == 1); foto("60-recuperado")
 errores = errores_previos + "".join(b for b in re.split(r"(?=.*FATAL EXCEPTION)", adb("logcat", "-d", "-b", "crash"), flags=re.M)
                                     if "shell-induced crash" not in b)  # ese lo provocó la prueba

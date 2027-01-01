@@ -180,7 +180,11 @@ anotar("pedir enseña solo esas", len(buscar(FOTO, 8)) == 6, str(len(buscar(FOTO
 tocar("Close|Cerrar"); time.sleep(1.5)
 for que in ("Gestures|Gestos", "Trash|Papelera", "Privacy|Privacidad"):
     if que.startswith("Trash") and API < 30: continue
-    tocar("More|Más"); anotar(f"menú: {que.split('|')[1]}", tocar(que)); foto("28-" + que.split("|")[1].lower(), 1.5); atras()
+    tocar("More|Más"); anotar(f"menú: {que.split('|')[1]}", tocar(que)); foto("28-" + que.split("|")[1].lower(), 1.5)
+    if que.startswith("Trash"):  # la que se borró desde el muro vuelve a su sitio
+        habia = total("DCIM/Camera") + total("Pictures"); mantener(FOTO); tocar("Restore|Restaurar"); tocar(PERMITIR)
+        anotar("  restaurar la devuelve", esperar(lambda: total("DCIM/Camera") + total("Pictures") == habia + 1))
+    atras()
     anotar("  y vuelve", bool(buscar("Years|Años", 4)))
 
 # Los dos temas y la Edición K
