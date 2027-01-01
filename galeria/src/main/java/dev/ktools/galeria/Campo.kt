@@ -174,6 +174,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         }
         if (g == null || corte == Int.MAX_VALUE) corteReal = Int.MAX_VALUE
         if (w > 0) for (n in 0..3) rueda[n] = rueda[n].coerceIn(0f, tope(n))
+        anfitrion.cambio() // el total de arriba
         despertar()
     }
     private var corteReal = Int.MAX_VALUE

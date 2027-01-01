@@ -25,7 +25,7 @@ def crear(carpeta, n, cada, prefijo):
 crear("DCIM/Camera", 36, 2, "c"); crear("Pictures/Playa", 15, 30, "pl"); crear("Pictures/Familia", 9, 90, "fam"); crear("Pictures/Recibos", 6, 200, "reci")
 for d in ("DCIM", "Pictures"): adb("push", f"{t}/{d}", f"{SD}/")
 for f in sh(f"find {SD}/DCIM {SD}/Pictures -name 'IMG_*'").split(): sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{f}")
-sh("settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; svc power stayon true; input keyevent 82; cmd uimode night yes")
+sh("settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; settings put secure stylus_handwriting_enabled 0; svc power stayon true; input keyevent 82; cmd uimode night yes")
 # Android puede tardar en enterarse de las fotos recién copiadas: se espera a que estén todas.
 def indexadas(): return sh("content query --uri content://media/external/images/media --projection _display_name").count("_display_name=IMG_")
 if not esperar(lambda: indexadas() >= 66, 30):
@@ -176,7 +176,7 @@ if not buscar("Days|Días", 1): atras()
 
 # Pedir
 p = centro(buscar("Ask for what you want|Pide lo que buscas")[0]); sh(f"input tap {p[0]} {p[1]}"); time.sleep(1); sh("input text recibos"); time.sleep(3); foto("27-teclado", 0); anotar("con el teclado sigue el título", bool(buscar("More|Más", 3))); sh("input keyevent 111")
-anotar("pedir enseña solo esas", len(buscar(FOTO, 8)) == 6, str(len(buscar(FOTO)))); foto("27-pedir", 1.5)
+anotar("pedir enseña solo esas", len(buscar(FOTO, 8)) == 6 and bool(buscar("6 (photos|fotos) .*", 3)), str(len(buscar(FOTO)))); foto("27-pedir", 1.5)
 tocar("Close|Cerrar"); time.sleep(1.5)
 for que in ("Gestures|Gestos", "Trash|Papelera", "Privacy|Privacidad"):
     if que.startswith("Trash") and API < 30: continue

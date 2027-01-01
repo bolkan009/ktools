@@ -390,6 +390,7 @@ adb("push", f"{MEDIOS}/NOTA_8.png", "/sdcard/Pictures/Viaje/"); sh("am broadcast
 sh("input keyevent 3"); r = sh(f"cmd jobscheduler run -f {APP} 1"); time.sleep(20)
 al_inicio(); buscar_fotos("heliotropo"); anotar("lee las nuevas en segundo plano", len(buscar(FOTO, 8)) == 1, r.strip())
 al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search text in your photos|Buscar el texto de tus fotos"); foto("41-texto-ajustes")
+if not buscar("Turn on|Activar", 3): sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.45)} 500"); time.sleep(1)  # el botón puede quedar justo debajo
 anotar("se puede apagar", bool(buscar("Turn on|Activar", 6)))
 al_inicio(); buscar_fotos("azucena"); anotar("al apagarlo olvida el texto", not buscar(FOTO, 2))
 # Buscar por lo que se ve, con el paquete opcional
