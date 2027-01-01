@@ -1,0 +1,6 @@
+{"version": 1, "id": "prueba", "temas": [{
+  "id": "menta", "nombre": {"es": "Menta de prueba", "en": "Test mint"}, "muestra": ["#e8fff4", "#8fb8a6", "#35e0a0"],
+  "interfaz": {"fondo": "#04140e", "tinta": "#e8fff4", "sobreTinta": "#04140e", "pieza": "#10281f", "suave": "#9cc4b2", "media": "#b4d6c6", "claro": "#cfe9dd", "linea": "#5c8675", "rotulo": "#6ff0c0"},
+  "canales": {"titulo": "#e8fff4", "ac": "#35e0a0", "ico": "#e8fff4", "malla": {"rueda": {"x": 0.4, "y": 0.2, "t": 10}}},
+  "clasica": ["#04140e", "#10281f", "#e8fff4", "#9cc4b2", "#35e0a0", "#04140e", "#6ff0c0", "#35e0a0", "#04140e"]
+}]}

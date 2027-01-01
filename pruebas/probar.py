@@ -92,6 +92,8 @@ anotar("bienvenida con estilo y letra", bienvenida and tocar("Continue|Continuar
 anotar("pantalla de permiso", tocar("Allow access|Permitir acceso")); foto("02-dialogo-sistema")
 anotar("aceptar permiso", tocar("Allow all|Allow|Permitir todo|Permitir"))
 if API < 33: tocar("Allow|Permitir", espera=2)
+time.sleep(3); foto("03-campo", 3)  # el campo de puntos tiene su propia prueba: probar_puntos.py
+anotar("ver como lista", tocar("More|Más", espera=30) and tocar("View as list|Ver como lista"))
 total = len(buscar(TODO, 45)); foto("03-fotos", 4)
 anotar("cuadrícula con fotos", total > 5, f"({total} visibles)")
 
@@ -276,11 +278,6 @@ def en_ajustes(patron):
     return False
 
 
-def pasar_temas(desde, hasta):
-    r = buscar("Dots|Puntos|Forest|Bosque|Lilac|Lila", 3); y = centro(r[0])[1] if r else int(alto * .3)
-    sh(f"input swipe {int(ancho*desde)} {y} {int(ancho*hasta)} {y} 300"); time.sleep(1)
-
-
 # Gestos y apariencia
 tocar("Photos|Fotos")
 if tocar(FOTO):
@@ -309,18 +306,15 @@ sh(f"input swipe {ancho - 25} {int(alto*asa_y)} {ancho - 25} {int(alto*.8)} 2500
 open(f"{SALIDA}/29-deslizador.png", "wb").write(adb("exec-out", "cat", "/data/local/tmp/d.png", binario=True))
 time.sleep(2)
 anotar("el asa lleva a fechas antiguas", not buscar("Today|Hoy|Yesterday|Ayer", 2))
-for tema, modo in (("Midnight|Medianoche", "Dark|Oscuro"), ("Forest|Bosque", "Light|Claro"), ("Sand|Arena", "Light|Claro"),
-                   ("Lilac|Lila", "Dark|Oscuro"), ("Cherry|Cerezo", "Light|Claro"), ("From phone|Del teléfono", "Dark|Oscuro")):
-    nombre = tema.split("|")[1].split()[-1].lower()
-    tocar("Settings|Ajustes")
-    if not buscar(tema, 1): pasar_temas(.9, .1)
-    if not buscar(tema, 1): pasar_temas(.9, .1)
-    if tocar(tema, espera=2):
-        anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5)
-    else: tocar("Back|Atrás")
-sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(3); foto("32-tema-recordado")
-tocar("Settings|Ajustes"); pasar_temas(.1, .95); pasar_temas(.1, .95)
-anotar("volver al tema original", tocar("Dots|Puntos") and tocar("Automatic|Automático")); tocar("Back|Atrás")
+tocar("Settings|Ajustes")
+anotar("sin la Edición K solo hay oscuro y claro", bool(buscar("Dark|Oscuro")) and not buscar("Midnight|Medianoche|Forest|Bosque|Classic blue|Pure black|Negro puro", 1))
+for modo in ("Dark|Oscuro", "Light|Claro"):
+    nombre = modo.split("|")[1].lower()
+    anotar(f"tema {nombre}", tocar(modo)); foto(f"30-ajustes-{nombre}", 1); tocar("Back|Atrás"); foto(f"31-tema-{nombre}", 1.5); tocar("Settings|Ajustes")
+tocar("Back|Atrás"); sh(f"am force-stop {APP}"); sh(f"am start -W -n {APP}/{CODIGO}.MainActivity"); time.sleep(3); foto("32-tema-recordado")
+claro = Image.open(f"{SALIDA}/32-tema-recordado.png").convert("L").getpixel((ancho // 2, int(alto * .07)))
+anotar("recuerda el tema claro", claro > 200, f"({claro})")
+tocar("Settings|Ajustes"); anotar("volver al automático", tocar("Automatic|Automático")); tocar("Back|Atrás")
 # Abrir y cerrar una foto a cámara lenta: debe salir de su celda y volver a ella
 sh("settings put global animator_duration_scale 10"); time.sleep(1); r = buscar(FOTO)
 if len(r) > 4:
@@ -396,6 +390,7 @@ adb("push", f"{MEDIOS}/NOTA_8.png", "/sdcard/Pictures/Viaje/"); sh("am broadcast
 sh("input keyevent 3"); r = sh(f"cmd jobscheduler run -f {APP} 1"); time.sleep(20)
 al_inicio(); buscar_fotos("heliotropo"); anotar("lee las nuevas en segundo plano", len(buscar(FOTO, 8)) == 1, r.strip())
 al_inicio(); tocar("Settings|Ajustes"); time.sleep(1); en_ajustes("Search text in your photos|Buscar el texto de tus fotos"); foto("41-texto-ajustes")
+if not buscar("Turn on|Activar", 3): sh(f"input swipe {ancho//2} {int(alto*.75)} {ancho//2} {int(alto*.45)} 500"); time.sleep(1)  # el botón puede quedar justo debajo
 anotar("se puede apagar", bool(buscar("Turn on|Activar", 6)))
 al_inicio(); buscar_fotos("azucena"); anotar("al apagarlo olvida el texto", not buscar(FOTO, 2))
 # Buscar por lo que se ve, con el paquete opcional
@@ -670,6 +665,7 @@ if os.environ.get("APK_FINAL"):  # la versión optimizada que recibirá la gente
     if copia_ajustes:
         tocar("Settings|Ajustes")
         en_ajustes("Restore|Restaurar"); time.sleep(3); foto("59-restaurar"); tocar("alkoba-ajustes.*", espera=8); time.sleep(3); tocar("Back|Atrás")
+        if buscar("Years|Años", 4): menu("View as list|Ver como lista")  # la copia devuelve el estilo original, que abre en el campo de puntos
         buscar_fotos("playa"); anotar("tras reinstalar recupera las etiquetas", len(buscar(FOTO, 8)) == 1); foto("60-recuperado")
 errores = errores_previos + "".join(b for b in re.split(r"(?=.*FATAL EXCEPTION)", adb("logcat", "-d", "-b", "crash"), flags=re.M)
                                     if "shell-induced crash" not in b)  # ese lo provocó la prueba

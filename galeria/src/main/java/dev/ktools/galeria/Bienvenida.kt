@@ -41,13 +41,14 @@ import dev.ktools.core.Apariencia
 import dev.ktools.core.Estilo
 import dev.ktools.core.Letra
 import dev.ktools.core.Modo
+import dev.ktools.core.Tema
 import dev.ktools.core.TituloCon
 import dev.ktools.core.TituloPuntos
 import dev.ktools.core.colores
 
 /** Lo primero que se ve al instalar. Todo cambia al momento, así que la propia pantalla sirve de muestra. */
 @Composable
-fun PantallaBienvenida(apariencia: Apariencia) {
+fun PantallaBienvenida(apariencia: Apariencia, edicion: EdicionK?) {
     val oscura = apariencia.esOscura()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -63,7 +64,7 @@ fun PantallaBienvenida(apariencia: Apariencia) {
                 Etiqueta(R.string.estilo)
                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Estilo.entries.forEach { e ->
-                        TarjetaEstilo(e, oscura, apariencia.estilo == e, Modifier.weight(1f)) { apariencia.elegir(e) }
+                        TarjetaEstilo(e, temaQueToca(e.tema, edicion), oscura, apariencia.estilo == e, Modifier.weight(1f)) { apariencia.elegir(e) }
                     }
                 }
                 Etiqueta(R.string.letra)
@@ -81,9 +82,9 @@ fun PantallaBienvenida(apariencia: Apariencia) {
 
 /** La galería en pequeño, dibujada con los colores, la letra y las formas de ese estilo. */
 @Composable
-private fun TarjetaEstilo(estilo: Estilo, oscura: Boolean, elegido: Boolean, modifier: Modifier, alElegir: () -> Unit) {
+private fun TarjetaEstilo(estilo: Estilo, tema: Tema, oscura: Boolean, elegido: Boolean, modifier: Modifier, alElegir: () -> Unit) {
     val contexto = LocalContext.current
-    val c = remember(estilo, oscura) { colores(contexto, estilo.tema, oscura, negroPuro = false) }
+    val c = remember(tema, oscura) { colores(contexto, tema, oscura, negroPuro = false) }
     val borde by animateColorAsState(
         if (elegido) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant, label = "borde",
     )

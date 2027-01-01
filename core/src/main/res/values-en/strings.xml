@@ -7,6 +7,9 @@
     <string name="tema_lila">Lilac</string>
     <string name="tema_cerezo">Cherry</string>
     <string name="tema_telefono">From phone</string>
+    <string name="tema_oceano">Ocean</string>
+    <string name="tema_grafito">Graphite</string>
+    <string name="tema_contraste">High contrast</string>
     <string name="modo_automatico">Automatic</string>
     <string name="modo_claro">Light</string>
     <string name="modo_oscuro">Dark</string>

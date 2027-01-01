@@ -14,3 +14,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Ktools"
 include(":core", ":galeria")
+
+// Una edición de mentira, con un tema inventado, para probar cómo se encuentra la de verdad.
+include(":edicion-prueba")
+project(":edicion-prueba").projectDir = file("pruebas/edicion")

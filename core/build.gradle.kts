@@ -18,4 +18,6 @@ dependencies {
     api(platform("androidx.compose:compose-bom:2026.04.01"))
     api("androidx.compose.material3:material3")
     api("androidx.compose.material:material-icons-core")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // en las pruebas no está el de Android
 }

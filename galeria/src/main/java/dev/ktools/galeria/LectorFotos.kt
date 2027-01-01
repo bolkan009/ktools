@@ -105,6 +105,14 @@ class Vocabulario(piezas: List<String>) {
 
 /** Los resúmenes de todas las fotos, seguidos en memoria para compararlos de una pasada. */
 class Resumenes(private val ids: LongArray, private val datos: ByteArray) {
+    /** Las [cuantas] fotos más parecidas a una de ellas. */
+    fun comoEsta(id: Long, cuantas: Int): List<Long> {
+        val k = ids.indexOf(id)
+        if (k < 0) return emptyList()
+        val largo = datos.size / ids.size
+        return parecidas(FloatArray(largo) { datos[k * largo + it].toFloat() }, desde = 0f).filter { it != id }.take(cuantas)
+    }
+
     /** De la más a la menos parecida, solo las que pasan de [desde]. */
     fun parecidas(frase: FloatArray, desde: Float): List<Long> {
         val largo = frase.size

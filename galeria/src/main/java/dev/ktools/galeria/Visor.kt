@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -101,6 +102,8 @@ fun Visor(
     prestado: Boolean = false,
     /** Dónde está la foto en la lista: de ahí sale al abrir y ahí vuelve al cerrar. */
     lugar: (Long) -> Rect? = { null },
+    /** Con el campo de puntos, los botones de la foto van abajo y hacen lo mismo que los gestos. Recibe cuál se tocó. */
+    campo: ((Medio, String) -> Unit)? = null,
     alVer: (Medio) -> Unit = {},
     alCerrar: () -> Unit,
 ) {
@@ -235,7 +238,7 @@ fun Visor(
         ) { pagina ->
             val medio = medios.getOrNull(pagina) ?: return@HorizontalPager
             val visible = paginas.settledPage == pagina
-            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible, conBotones && !prestado) {
+            if (medio.esVideo) PaginaVideo(medio, visible) else PaginaFoto(medio, visible, conBotones && !prestado, if (campo != null) ({ cerrar() }) else null) {
                 barras = !barras
                 pasando = false
             }
@@ -262,11 +265,11 @@ fun Visor(
                 } else if (externo) {
                     BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) { acciones.compartir(listOf(actual)) }
                 } else {
-                    BotonFavorito(actual.id in favoritos, Color.White) { acciones.favorito(listOf(actual)) }
-                    BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) {
-                        acciones.compartir(listOf(actual))
+                    if (campo == null) {
+                        BotonFavorito(actual.id in favoritos, Color.White) { acciones.favorito(listOf(actual)) }
+                        BotonIcono(Icons.Filled.Share, R.string.compartir, Color.White) { acciones.compartir(listOf(actual)) }
+                        BotonIcono(Icons.Filled.Delete, R.string.borrar, Color.White) { acciones.borrar(listOf(actual)) }
                     }
-                    BotonIcono(Icons.Filled.Delete, R.string.borrar, Color.White) { acciones.borrar(listOf(actual)) }
                     Box {
                         BotonIcono(Icons.Filled.MoreVert, R.string.mas, Color.White) { menu = true }
                         DropdownMenu(menu, { menu = false }) {
@@ -282,13 +285,17 @@ fun Visor(
                                 opcion(R.string.leer_codigo) { codigo = true }
                             }
                             opcion(R.string.etiquetas) { acciones.etiquetar(listOf(actual)) }
-                            opcion(R.string.mover) { acciones.mover(listOf(actual)) }
+                            if (campo == null) opcion(R.string.mover) { acciones.mover(listOf(actual)) }
                             opcion(R.string.boveda_meter) { acciones.boveda(listOf(actual)) }
                             opcion(R.string.prestar) { acciones.prestar(listOf(actual)) }
                         }
                     }
                 }
             }
+        }
+        if (campo != null) AnimatedVisibility(conBotones && quieta && !cerrando, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+            // Los mandos de un video en marcha van debajo.
+            BotonesDeFoto(actual.id in favoritos, Modifier.background(Color.Black.copy(alpha = .55f)).navigationBarsPadding().padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = if (actual.esVideo) 56.dp else 8.dp)) { campo(actual, it) }
         }
     }
     if (texto) DialogoTexto(actual) { texto = false }
@@ -308,7 +315,7 @@ private fun tamanoEnCelda(celda: Rect, medio: Medio, pantalla: Size): Float? {
 }
 
 @Composable
-private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar: () -> Unit) {
+private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alJuntar: (() -> Unit)?, alTocar: () -> Unit) {
     val contexto = LocalContext.current
     var mapa by remember(medio.uri) { mutableStateOf(Imagenes.enPantallaEnMemoria(medio) ?: Imagenes.miniaturaEnMemoria(medio)) }
     var fallo by remember(medio.uri) { mutableStateOf(false) }
@@ -392,6 +399,7 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
                     animacion[0]?.cancel()
                     val velocimetro = VelocityTracker()
                     var unDedo = true
+                    var junta = if (escala == 1f) 1f else Float.NaN // sin ampliar, juntar los dedos devuelve la foto a su sitio
                     velocimetro.addPointerInputChange(toque)
                     do {
                         val evento = awaitPointerEvent()
@@ -402,11 +410,13 @@ private fun PaginaFoto(medio: Medio, visible: Boolean, botones: Boolean, alTocar
                         if (dedos > 1 || (dedos == 1 && escala > 1f)) {
                             val centro = evento.calculateCentroid(useCurrent = false)
                             if (centro != Offset.Unspecified) {
+                                junta *= evento.calculateZoom()
                                 transformar(evento.calculateZoom(), evento.calculatePan(), centro, size)
                             }
                             evento.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (evento.changes.any { it.pressed })
+                    if (!unDedo && junta < .8f && escala == 1f) alJuntar?.invoke()
                     if (unDedo && escala > 1f) {
                         val v = velocimetro.calculateVelocity()
                         val velocidad = Offset(v.x, v.y)

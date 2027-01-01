@@ -2,7 +2,8 @@ name: Probar en Android virtual
 on:
   workflow_dispatch:
     inputs:
-      solo: { default: '', description: 'visor: repite solo abrir una foto y ampliarla' }
+      solo: { default: '', description: 'visor: solo abrir una foto y ampliarla. puntos: solo el campo de puntos' }
+      api: { default: '', description: 'Solo esta versión de Android: 29, 31 o 35' }
   push:
     branches: [main]
     paths: ['galeria/**', 'core/**', 'pruebas/**', '.github/workflows/probar.yml']
@@ -22,8 +23,8 @@ jobs:
         run: |
           export FIRMA_CLAVE=$(openssl rand -hex 16) FIRMA_ARCHIVO=$RUNNER_TEMP/x.p12
           keytool -genkeypair -storetype PKCS12 -keystore "$FIRMA_ARCHIVO" -storepass "$FIRMA_CLAVE" -alias x -keyalg RSA -validity 10000 -dname CN=Prueba
-          bash ./gradlew :galeria:assembleDebug :galeria:assembleRelease --no-daemon
-          mkdir apk && cp galeria/build/outputs/apk/debug/galeria-x86_64-debug.apk galeria/build/outputs/apk/release/galeria-*-release.apk apk/
+          bash ./gradlew :galeria:assembleDebug :galeria:assembleRelease :edicion-prueba:assembleDebug --no-daemon
+          mkdir apk && cp galeria/build/outputs/apk/debug/galeria-x86_64-debug.apk galeria/build/outputs/apk/release/galeria-*-release.apk pruebas/edicion/build/outputs/apk/debug/edicion-prueba-debug.apk apk/
       - name: Comprobar permisos y opciones de seguridad
         run: for f in apk/galeria-*-release.apk; do python3 pruebas/revisar_apk.py "$f" || exit 1; done
       - name: Crear fotos inventadas
@@ -42,10 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 29, target: default }
-          - { api: 31, target: default }
-          - { api: 35, target: google_apis }
+        api: ${{ fromJSON(inputs.api && format('[{0}]', inputs.api) || '[29, 31, 35]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -61,22 +59,23 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           APK: apk/galeria-x86_64-debug.apk
+          EDICION: apk/edicion-prueba-debug.apk
           APK_FINAL: apk/galeria-x86_64-release.apk
           SOLO: ${{ inputs.solo }}
         with:
           api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
+          target: ${{ matrix.api == 35 && 'google_apis' || 'default' }}
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: venv/bin/python pruebas/probar.py ${{ matrix.api }} medios capturas/api${{ matrix.api }}
+          script: bash pruebas/correr.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: 'capturas-${{ matrix.api }}', path: capturas }
   guardar:
     needs: probar
-    if: always() && !inputs.solo
+    if: always() && inputs.solo != 'visor'
     runs-on: ubuntu-latest
     permissions:
       contents: write

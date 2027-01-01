@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -17,16 +18,23 @@ import androidx.compose.ui.graphics.toArgb
 import dev.ktools.core.Apariencia
 import dev.ktools.core.KtoolsTema
 import dev.ktools.core.colores
+import dev.ktools.core.esquema
 
 /** Aplica el tema elegido y mantiene las barras del teléfono a juego. */
-fun ComponentActivity.contenidoConTema(contenido: @Composable (Apariencia) -> Unit) {
+fun ComponentActivity.contenidoConTema(vm: GaleriaViewModel? = null, contenido: @Composable (Apariencia) -> Unit) {
     val apariencia = Apariencia(this)
     pedirMasCuadros()
     setContent {
-        val oscura = apariencia.esOscura()
-        val esquema = remember(apariencia.tema, oscura, apariencia.negroPuro) {
-            colores(this, apariencia.tema, oscura, apariencia.negroPuro)
+        val modoOscuro = apariencia.esOscura()
+        // Un tema de la Edición K manda sobre el de la app, y trae su propio fondo.
+        val edicion = vm?.edicion
+        val propio = edicion?.temas?.firstOrNull { it.id == vm.temaEdicion }
+        val oscura = if (propio != null) luz(propio.fondo) < .5f else modoOscuro
+        val tema = temaQueToca(apariencia.tema, edicion)
+        val esquema = remember(tema, oscura, apariencia.negroPuro, propio) {
+            propio?.tonos?.let { esquema(it, oscura) } ?: colores(this, tema, oscura, apariencia.negroPuro && edicion != null)
         }
+        val campo = remember(esquema, propio) { propio ?: temaDelCampo(tema, oscura, esquema) }
         // El tema elegido puede ser distinto al del sistema: las barras deben seguir al nuestro.
         LaunchedEffect(esquema) {
             val transparente = Color.Transparent.toArgb()
@@ -36,7 +44,9 @@ fun ComponentActivity.contenidoConTema(contenido: @Composable (Apariencia) -> Un
             )
             window.setBackgroundDrawable(ColorDrawable(esquema.background.toArgb()))
         }
-        KtoolsTema(esquema, apariencia.estilo, apariencia.letra) { contenido(apariencia) }
+        KtoolsTema(esquema, apariencia.estilo, apariencia.letra) {
+            CompositionLocalProvider(LocalCampo provides campo) { contenido(apariencia) }
+        }
     }
 }
 
@@ -63,9 +73,9 @@ open class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm.recargar(soloSiCambio = true) // mientras se prepara la pantalla ya se va leyendo la lista
-        contenidoConTema {
+        contenidoConTema(vm) {
             // Quien solo viene a elegir una foto para otra app no tiene por qué configurar nada.
-            if (it.configurada || eleccion) App(vm, boveda, it, if (eleccion) ::entregar else null) else PantallaBienvenida(it)
+            if (it.configurada || eleccion) App(vm, boveda, it, if (eleccion) ::entregar else null) else PantallaBienvenida(it, vm.edicion)
         }
     }
 
@@ -73,6 +83,11 @@ open class MainActivity : ComponentActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_UI_HIDDEN) Imagenes.liberar(todo = level >= TRIM_MEMORY_BACKGROUND)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.buscarEdicion() // pudo instalarse o quitarse mientras tanto
     }
 
     override fun onStop() {
