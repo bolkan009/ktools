@@ -206,5 +206,8 @@ errores += adb("logcat", "-d", "-b", "crash")
 anotar("sin cierres inesperados", APP not in errores, errores[:3000] if APP in errores else "")
 adb("uninstall", APP); sh(f"rm -rf {SD}/DCIM/Camera/IMG_* {SD}/Pictures/Playa {SD}/Pictures/Familia {SD}/Pictures/Recibos; settings put global animator_duration_scale 0")
 sh(f"find {SD} -name '.trashed*' -delete 2>/dev/null; content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(3)
+# En Android 10, borrar archivos así no los quita del índice, y la prueba siguiente los encontraría al buscar «playa».
+if indexadas(): sh("content delete --uri content://media/external/images/media --where \"_display_name like 'IMG_%'\""); time.sleep(2)
+print("   fotos que quedan en el índice:", indexadas(), flush=True)
 open(f"{SALIDA}/resultado.txt", "w").write(f"Android API {API}\n" + "\n".join(notas) + f"\n\n{len(notas) - manejar.fallos} de {len(notas)}\n")
 sys.exit(1 if manejar.fallos else 0)
