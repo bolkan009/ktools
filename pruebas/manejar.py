@@ -84,7 +84,8 @@ def esperar(condicion, segundos=15):
 
 def escribir(texto):
     """La app deja marcado el nombre sin la extensión, así que basta con teclear encima."""
-    sh(f"input text '{texto}'"); time.sleep(.8)
+    # Letra a letra: todas de golpe, un emulador lento las puede desordenar.
+    sh("; ".join(f"input text '{c}'" for c in re.findall("%s|.", texto))); time.sleep(.8)
 
 
 def rellenar(cual, texto):
