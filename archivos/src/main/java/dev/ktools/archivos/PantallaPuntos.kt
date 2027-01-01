@@ -60,6 +60,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -337,7 +344,34 @@ private fun lineaDeEstado(vm: ArchivosViewModel, estado: EstadoCampo): String {
 
 @Composable
 fun TituloCampo(texto: String, modifier: Modifier = Modifier, tamano: TextUnit = 30.sp) =
-    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color(LocalCampo.current.let { it.titulo(0f, 0f, 0f) })) { TituloPuntos(texto, modifier, tamano) }
+    ConFranja { CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color(LocalCampo.current.titulo(0f, 0f, 0f))) { TituloPuntos(texto, modifier.sombras(), tamano) } }
+
+/** La franja del tema, de lado a lado, o nada si sus títulos van lisos. Con [aclarar] se acerca al blanco, para escribir encima. */
+fun TemaCampo.fundido(aclarar: Float = 0f): Brush? =
+    if (franja.size < 2) null else Brush.horizontalGradient(franja.map { Color(TemaPropio.mezclar(it, 0xFFFFFFFF.toInt(), aclarar)) })
+
+/** Los títulos de dentro llevan la franja del tema, si la tiene. */
+@Composable
+fun ConFranja(contenido: @Composable () -> Unit) {
+    val f = LocalCampo.current.fundido() ?: return contenido()
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(brush = f)), content = contenido)
+}
+
+/** Las dos sombras de los temas con fallos de imagen. */
+@Composable
+fun Modifier.sombras(): Modifier {
+    val tema = LocalCampo.current
+    if (!tema.roto) return this
+    val capas = listOf(tema.sombraA to 2, tema.sombraB to -2).map { (c, x) -> Triple(rememberGraphicsLayer(), c, x) }
+    return drawWithContent {
+        for ((capa, color, x) in capas) {
+            capa.colorFilter = ColorFilter.tint(Color(color).copy(alpha = .6f))
+            capa.record { this@drawWithContent.drawContent() }
+            translate(left = x.dp.toPx()) { drawLayer(capa) }
+        }
+        drawContent()
+    }
+}
 
 /** Un botón redondo con un dibujo de puntos. [pieza] permite cambiarlo por uno hecho a mano. */
 @Composable
@@ -375,8 +409,9 @@ fun BotonTexto(texto: String, modifier: Modifier = Modifier, fuerte: Boolean = f
     val tema = LocalCampo.current
     val aMano = LocalMarcos.current.dibujos.containsKey("boton")
     val fondo = if (aMano) tema.fondo else if (fuerte) tema.tinta else tema.pieza
+    val franja = if (fuerte && !aMano) tema.fundido(.28f) else null
     Box(
-        modifier.heightIn(min = alto).clip(RoundedCornerShape(if (aMano) 8.dp else alto / 2)).background(Color(fondo)).marco("boton", alto / 2)
+        modifier.heightIn(min = alto).clip(RoundedCornerShape(if (aMano) 8.dp else alto / 2)).then(if (franja != null) Modifier.background(franja) else Modifier.background(Color(fondo))).marco("boton", alto / 2)
             .clickable(enabled = activo, role = Role.Button, onClick = alTocar).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -598,7 +633,8 @@ private fun Ficha(vm: ArchivosViewModel, estado: EstadoCampo, p: Punto, alAbrir:
                 val paso = 5.dp.toPx()
                 var x = 0f
                 while (x < size.width) { drawCircle(Color(tema.linea), 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, size.height)); x += paso }
-            }.padding(vertical = 4.dp),
+            }.padding(vertical = 4.dp).sombras(),
+            style = tema.fundido()?.let { LocalTextStyle.current.merge(TextStyle(brush = it)) } ?: LocalTextStyle.current,
             color = Color(tema.titulo(0f, 0f, 0f)), fontSize = 21.sp, lineHeight = 24.sp, fontFamily = estado.pintor.letra.familia(), fontWeight = if (estado.pintor.letra == Letra.PUNTOS) FontWeight.Black else FontWeight.SemiBold,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )

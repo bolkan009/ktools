@@ -63,6 +63,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -328,7 +329,7 @@ fun Cabecera(titulo: String, izquierda: @Composable () -> Unit = {}, derecha: @C
     verticalAlignment = Alignment.CenterVertically,
 ) {
     izquierda()
-    TituloPuntos(titulo, Modifier.weight(1f).padding(horizontal = 8.dp))
+    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { ConFranja { TituloPuntos(titulo, Modifier.sombras()) } }
     derecha()
 }
 
@@ -407,23 +408,26 @@ private fun BarraAviso(vm: ArchivosViewModel, alVerFallos: (List<Pair<String, Mo
         if (vm.aviso === a) vm.aviso = null
     }
     Asoma(a) { x ->
+        val campo = LocalCampo.current
+        val franja = campo.fundido(.28f)
+        val letra = if (franja != null) Color(campo.sobreTinta) else MaterialTheme.colorScheme.tertiary
         Tarjeta {
             Row(
-                Modifier.clickable { vm.aviso = null }.heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp),
+                Modifier.then(if (franja != null) Modifier.background(franja) else Modifier).clickable { vm.aviso = null }.heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     x.texto, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (franja != null) letra else Color.Unspecified, style = MaterialTheme.typography.bodyMedium,
                 )
                 if (x.fallos.isNotEmpty()) {
                     TextButton(onClick = { vm.aviso = null; alVerFallos(x.fallos) }) {
-                        Text(stringResource(R.string.ver), color = MaterialTheme.colorScheme.tertiary)
+                        Text(stringResource(R.string.ver), color = letra)
                     }
                 }
                 if (x.deshacer != null) {
                     TextButton(onClick = vm::deshacer) {
-                        Text(stringResource(R.string.deshacer), color = MaterialTheme.colorScheme.tertiary)
+                        Text(stringResource(R.string.deshacer), color = letra)
                     }
                 }
             }
