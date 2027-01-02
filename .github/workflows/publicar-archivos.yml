@@ -1,0 +1,34 @@
+name: Publicar Archivos de prueba
+# Sube a una versión preliminar el APK que ya firmó y probó la ejecución 53209534881, sin volver a compilarlo.
+on: { push: { branches: [gratuita-prueba] } }
+permissions: { contents: write, actions: read }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - name: Traer el APK y comprobar que es el que se probó
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/18429467060/zip > bajado
+          echo "c9aff3d96e4c99afac56da41026a23821c3cacce312655a7474ca70976c3b588  bajado" | sha256sum -c
+          mv bajado Alkoba-Archivos-2.1.apk
+          bt=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $bt/apksigner verify --print-certs Alkoba-Archivos-2.1.apk | tee certs
+          grep -q a0d66c55280d78614661f994e616af018c0472c604533e9cfcd765466b7d221b certs
+          $bt/aapt2 dump badging Alkoba-Archivos-2.1.apk | head -1 | tee ficha
+          grep -q "name='io.github.bolkan009.alkoba.archivos' versionCode='9' versionName='2.1'" ficha
+          sha256sum Alkoba-Archivos-2.1.apk > SHA256.txt
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          cat > notas.md <<'N'
+          Versión preliminar de Alkoba Archivos para probar, para Android.
+
+          - Vista de puntos con miniaturas, iconos y extensión en cada archivo, además de la vista clásica.
+          - Papelera que se explora y borrado que también quita las miniaturas.
+          - Alkoba Red viene dentro y se activa desde la app. Archivos no usa Internet.
+
+          Descarga `Alkoba-Archivos-2.1.apk` y ábrelo en el teléfono.
+          N
+          gh release create archivos-2.1-prueba Alkoba-Archivos-2.1.apk SHA256.txt --prerelease --latest=false --target ebedddb2fdf4ca8ac3aec43cfeaf2264f59f2f82 --title "Alkoba Archivos 2.1 (prueba)" --notes-file notas.md
