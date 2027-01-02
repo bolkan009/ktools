@@ -80,7 +80,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -122,7 +121,7 @@ fun PantallaPuntos(
 ) = CompositionLocalProvider(LocalCampo provides tema, LocalMarcos provides marcos) {
     val campo = estado.campo
     val v = estado.version // lee los cambios del campo
-    val foco = LocalFocusManager.current
+    val recoger = recordarRecoger()
     val alcance = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val conectar = recordarConectar(vm)
@@ -169,7 +168,7 @@ fun PantallaPuntos(
         if (campo.archivo === abierto) { campo.imagen = Tramas.deImagen(px, b.width, b.height, e.tipo == Tipo.VIDEO); campo.despertar() }
     }
     val hay = campo.abierto != null || campo.iman != null || abierto != null || campo.eligiendo || campo.llevandoConBoton
-    fun atras() { foco.clearFocus(); if (campo.iman != null && abierto == null && !campo.eligiendo && !campo.llevando) estado.frase = ""; campo.volver() }
+    fun atras() { recoger(); if (campo.iman != null && abierto == null && !campo.eligiendo && !campo.llevando) estado.frase = ""; campo.volver() }
     BackHandler(enabled = menu || hay || estado.conMarea) { if (menu) menu = false else if (estado.conMarea && abierto == null) { estado.conMarea = false; campo.dia = null } else atras() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(tema.fondo))) {
@@ -192,7 +191,7 @@ fun PantallaPuntos(
                     )
                     BotonPuntos("lapiz", R.string.aspecto) { alAspecto() }
                     if (alClasico != null) BotonPuntos("lista", R.string.vista_clasica) {
-                        foco.clearFocus()
+                        recoger()
                         val filas = HashMap<String, Pair<Float, Float>>()
                         val grupos = HashMap<String, Pair<Float, Float>>()
                         // Los puntos forman los iconos de la primera pantalla de la lista, y la lista aparece encima.
@@ -224,7 +223,7 @@ fun PantallaPuntos(
                 Column(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 14.dp, top = 6.dp)) {
                     if (estado.conMarea) Marea(vm, estado) else Chips(vm, estado, if (vm.ubicaciones.isEmpty()) conectar else null)
                     Spacer(Modifier.height(10.dp))
-                    BarraBuscar(estado) { foco.clearFocus(); menu = !menu }
+                    BarraBuscar(estado) { recoger(); menu = !menu }
                 }
             }
             AnimatedVisibility(libre && campo.eligiendo, enter = fadeIn() + slideInVertically { it / 5 }, exit = fadeOut()) { BarraElegidos(vm, estado) }
@@ -249,6 +248,7 @@ fun PantallaPuntos(
 private fun Lamina(estado: EstadoCampo) {
     val campo = estado.campo
     val pintor = estado.pintor
+    val recoger = recordarRecoger()
     var cuadro by remember { mutableLongStateOf(0L) }
     var despertador by remember { mutableStateOf(CompletableDeferred<Unit>()) }
     LaunchedEffect(campo) {
@@ -271,7 +271,10 @@ private fun Lamina(estado: EstadoCampo) {
                         val x = c.position.x / d
                         val y = c.position.y / d
                         when {
-                            c.changedToDownIgnoreConsumed() -> campo.pulsa(c.id.value, x, y, c.uptimeMillis)
+                            c.changedToDownIgnoreConsumed() -> {
+                                if (campo.escribiendo) recoger() // tocar los resultados baja el teclado
+                                campo.pulsa(c.id.value, x, y, c.uptimeMillis)
+                            }
                             // Android se quedó el gesto, por ejemplo para volver atrás: no es un toque.
                             c.changedToUpIgnoreConsumed() -> campo.levanta(c.id.value, x, y, c.isConsumed, c.uptimeMillis)
                             c.positionChangedIgnoreConsumed() -> campo.mueve(c.id.value, x, y, c.uptimeMillis)
@@ -435,6 +438,7 @@ private fun Estrellas(vm: ArchivosViewModel, estado: EstadoCampo, alAbrir: (Entr
 
 @Composable
 private fun Chips(vm: ArchivosViewModel, estado: EstadoCampo, alConectar: (() -> Unit)?) {
+    val recoger = recordarRecoger()
     val campo = estado.campo
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (campo.abierto?.clase == Clase.PAPELERA && campo.iman == null) {
@@ -448,10 +452,10 @@ private fun Chips(vm: ArchivosViewModel, estado: EstadoCampo, alConectar: (() ->
         val mes = remember { DateFormatSymbols(Locale.getDefault()).months[Calendar.getInstance().get(Calendar.MONTH)] }
         listOf(R.string.idea_semana, R.string.idea_pesado, R.string.idea_repetidos).forEach { i ->
             val t = stringResource(i)
-            BotonTexto(t) { estado.frase = t }
+            BotonTexto(t) { recoger(); estado.frase = t }
         }
         val delMes = stringResource(R.string.idea_mes, mes)
-        BotonTexto(delMes) { estado.frase = delMes }
+        BotonTexto(delMes) { recoger(); estado.frase = delMes }
         if (alConectar != null) Boton(R.string.pc_o_nas, alTocar = alConectar)
     }
 }
@@ -468,10 +472,11 @@ fun DosVeces(texto: Int, modifier: Modifier = Modifier, alto: Dp = 44.dp, alConf
 private fun BarraBuscar(estado: EstadoCampo, alMas: () -> Unit) {
     val tema = LocalCampo.current
     val campo = estado.campo
-    val foco = LocalFocusManager.current
+    val recoger = recordarRecoger()
     val densidad = LocalDensity.current
     val aMano = LocalMarcos.current.dibujos.containsKey("barra")
     val pide = stringResource(R.string.pide)
+    AtrasBajaElTeclado()
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(if (aMano) 8.dp else 28.dp)).background(Color(if (aMano) tema.fondo else tema.pieza)).marco("barra", 28.dp).padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -489,7 +494,7 @@ private fun BarraBuscar(estado: EstadoCampo, alMas: () -> Unit) {
         BasicTextField(
             estado.frase, { estado.frase = it }, Modifier.weight(1f).onFocusChanged { campo.escribiendo = it.isFocused }.semantics { contentDescription = pide },
             singleLine = true, textStyle = TextStyle(color = Color(tema.tinta), fontSize = 16.sp), cursorBrush = SolidColor(Color(tema.ac(0f))),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { recoger() }),
             decorationBox = { dentro -> Box(contentAlignment = Alignment.CenterStart) { if (estado.frase.isEmpty()) Text(pide, color = Color(tema.suave), fontSize = 16.sp, maxLines = 1); dentro() } },
         )
         if (estado.frase.isNotEmpty()) BotonPuntos("equis", R.string.borrar_busqueda) { estado.frase = "" } else BotonPuntos("agregar", R.string.mas) { alMas() }

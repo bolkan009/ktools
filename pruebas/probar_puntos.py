@@ -22,7 +22,7 @@ def subir():
     for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
     return all(hay(f) for f in ("Music/cancion.mp3", "Download/Curso.mp4", "Documents/nota 9.txt", "DCIM/Camera/foto 40.jpg", "Pictures/Screenshots/captura 14.png"))
 esperar(subir, 90)
-sh("settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 82")
+sh("settings put global hide_error_dialogs 1; svc power stayon true; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82")
 anotar("instalar", "Success" in adb("install", "-r", os.environ["APK"]))
 en_espanol(APP); sh("cmd uimode night yes"); adb("logcat", "-c"); dar_permiso()
 if API >= 33: sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
@@ -81,7 +81,11 @@ anotar("borrar para siempre", esperar(lambda: nombre and not sh(f"find {SD}/ -na
 anotar("Android tampoco lo recuerda", not nombre or nombre not in sh("content query --uri content://media/external/images/media --projection _display_name").replace("\r", ""))
 
 abrir(); c = [n for n in nodos() if n.get("class") == "android.widget.EditText"]
-if c: x, y = centro(c[0]); sh(f"input tap {x} {y}"); time.sleep(1.5); sh("input text cancion"); time.sleep(3); foto("15-escribiendo", 0); sh("input keyevent 66"); time.sleep(2)
+if c: x, y = centro(c[0]); sh(f"input tap {x} {y}"); time.sleep(1.5); sh("input text cancion"); time.sleep(3); foto("15-escribiendo", 0)
+salio = teclado(); atras(); time.sleep(1)
+anotar("atrás baja el teclado y deja la búsqueda", salio and not teclado() and bool(buscar(r"cancion\.mp3", 6)), f"salió: {salio}, sigue: {teclado()}"); foto("15-sin-teclado", 0)
+if c: sh(f"input tap {x} {y}"); time.sleep(1.5); salio = teclado(); sh("input keyevent 66"); time.sleep(2)
+anotar("buscar baja el teclado", salio and not teclado(), f"salió: {salio}, sigue: {teclado()}")
 anotar("el imán atrae lo que se pide", bool(buscar(r"cancion\.mp3", 6))); foto("16-iman", 0)
 abrir(); tocar("Esta semana"); time.sleep(3); foto("17-semana", 0); anotar("una idea de búsqueda", len(buscar(r"foto \d+\.jpg|nota \d\.txt|captura \d+\.png", 6)) > 3); atras()
 abrir(); anotar("por día", tocar("Por día") and bool(buscar("Reunir"))); foto("18-marea"); atras()

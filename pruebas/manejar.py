@@ -96,6 +96,7 @@ def rellenar(cual, texto):
 
 
 def atras(): sh("input keyevent 4"); time.sleep(1)
+def teclado(): return "mInputShown=true" in sh("dumpsys input_method")
 def bajar(): sh("input swipe 500 1700 500 500 300"); time.sleep(1)
 
 

@@ -61,7 +61,7 @@ def papelera_vieja():
     return hay(".KtoolsPapelera/1-vieja/info") and hay(".KtoolsPapelera/1-vieja/datos/vieja.txt")
 esperar(papelera_vieja, 90)
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 1; settings put global hide_error_dialogs 1")
-sh("svc power stayon true; input keyevent 82")
+sh("svc power stayon true; settings put secure show_ime_with_hard_keyboard 1; input keyevent 82")
 for d in os.listdir(t): adb("push", f"{t}/{d}", f"{SD}/")
 sh(f"mkdir -p {SD}/Documents/Vacia")
 anotar("instalar la versión final", "Success" in adb("install", "-r", os.environ["APK"]))
@@ -136,7 +136,8 @@ rellenar(0, "clave1234")
 tocar("Descifrar", -1)
 anotar("descifrar devuelve lo mismo", esperar(lambda: hay("Download/Contrato (2).docx"), 25) and sh(f"sha256sum '{SD}/Download/Contrato (2).docx'").split()[0] == original)
 
-ir([]); atras(); tocar("Buscar"); sh("input text tema"); time.sleep(3); sh("input keyevent 111"); time.sleep(1); foto("16-busqueda")
+ir([]); atras(); tocar("Buscar"); sh("input text tema"); time.sleep(3)
+salio = teclado(); atras(); anotar("atrás baja el teclado al buscar", salio and not teclado(), f"salió: {salio}, sigue: {teclado()}"); foto("16-busqueda")
 anotar("buscar", len(buscar(r"tema \d\.txt")) == 2)
 
 sh(f"am force-stop {APP}; am start -W -n {PANTALLA}"); time.sleep(2); tocar("Espacio", -1)

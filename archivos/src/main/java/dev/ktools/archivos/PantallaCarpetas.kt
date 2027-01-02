@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -76,7 +77,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -92,7 +92,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PantallaCarpetas(vm: ArchivosViewModel, alAbrir: (Entrada) -> Unit, alPedir: (Hoja) -> Unit, alAjustes: () -> Unit) {
     val p = vm.panel
-    val foco = LocalFocusManager.current
+    val recoger = recordarRecoger()
     val dos = vm.ajustes.dosPaneles && LocalConfiguration.current.screenWidthDp >= 600
     if (dos) SideEffect { vm.asegurarDos() }
     Column(Modifier.fillMaxSize()) {
@@ -118,7 +118,7 @@ fun PantallaCarpetas(vm: ArchivosViewModel, alAbrir: (Entrada) -> Unit, alPedir:
             }
         } else {
             ContenidoPanel(vm, p) {
-                foco.clearFocus() // cierra el teclado si se estaba buscando
+                recoger() // cierra el teclado si se estaba buscando
                 alAbrir(it)
             }
         }
@@ -234,7 +234,8 @@ private fun CabeceraCarpetas(vm: ArchivosViewModel, p: Panel, dos: Boolean, alPe
 @Composable
 private fun RowScope.CampoBusqueda(b: Origen.Busqueda, alBuscar: (Origen.Busqueda) -> Unit) {
     val foco = remember { FocusRequester() }
-    val enfoque = LocalFocusManager.current
+    val recoger = recordarRecoger()
+    AtrasBajaElTeclado()
     LaunchedEffect(Unit) { if (b.texto.isEmpty()) foco.requestFocus() }
     TextField(
         value = b.texto,
@@ -245,7 +246,7 @@ private fun RowScope.CampoBusqueda(b: Origen.Busqueda, alBuscar: (Origen.Busqued
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { enfoque.clearFocus() }),
+        keyboardActions = KeyboardActions(onSearch = { recoger() }),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
@@ -334,6 +335,11 @@ private fun ContenidoPanel(vm: ArchivosViewModel, p: Panel, alAbrir: (Entrada) -
     val contexto = LocalContext.current
     val vista = vm.ajustes.vista
     val origen = p.origen
+    if (origen is Origen.Busqueda) {
+        // Al recorrer los resultados con el dedo, el teclado deja de tapar.
+        val recoger = recordarRecoger()
+        LaunchedEffect(p.posicion) { p.posicion.interactionSource.interactions.collect { if (it is DragInteraction.Start) recoger() } }
+    }
     val orden = p.carpeta?.let { vm.ajustes.ordenDe(it).first }
     fun alternar(e: Entrada) { p.seleccion = if (e.ruta in p.seleccion) p.seleccion - e.ruta else p.seleccion + e.ruta }
     when {
