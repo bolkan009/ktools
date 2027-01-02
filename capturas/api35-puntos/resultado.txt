@@ -1,0 +1,57 @@
+Android API 35
+BIEN  instalar
+BIEN  bienvenida
+BIEN  cada álbum es una nube ['Playa, 15 fotos', 'Recibos, 6 fotos', 'Familia, 9 fotos', 'Camera, 36 fotos']
+BIEN  tocar una nube abre el álbum
+BIEN  atrás vuelve a las nubes
+BIEN  años
+BIEN  meses
+BIEN  días
+BIEN  dicen el día
+BIEN  juntar los dedos aleja a meses
+BIEN  separarlos acerca a días
+BIEN  lanzar al muro no borra
+BIEN  deshacer con el botón
+BIEN  deshacer con dos dedos
+BIEN  revisar el muro
+BIEN  al confirmar sí se borra
+BIEN  lanzar arriba comparte mCurrentFocus=Window{10edf5a u0 com.android.intentresolver/com.android.intentresolver.ChooserActivityLauncher}
+BIEN  la esquina la hace favorita
+BIEN  al bolsillo
+BIEN  dejar en otro álbum la mueve
+BIEN  deshacer la devuelve
+BIEN  lanzar a un álbum la mueve
+BIEN  soltar pronto empieza a elegir
+BIEN  tocar otra la agrega
+BIEN  deslizar de lado jala la fila 5
+BIEN  el zoom las conserva
+BIEN  se lanzan todas juntas
+BIEN  atrás deja de elegir
+BIEN  mantener y soltar abre el imán
+BIEN  trae las del mismo momento
+BIEN  juntar los dedos jala más 34
+BIEN  separarlos suelta las últimas
+BIEN  el imán pasa a la selección (46, 47)
+BIEN  tocar abre la foto
+BIEN  los seis botones
+BIEN  borrar desde la foto también va al muro
+BIEN  juntar los dedos cierra la foto
+BIEN  con el teclado sigue el título
+BIEN  pedir enseña solo esas 6
+BIEN  menú: Gestos
+BIEN    y vuelve
+BIEN  menú: Papelera
+BIEN    restaurar la devuelve
+BIEN    y vuelve
+BIEN  menú: Privacidad
+BIEN    y vuelve
+BIEN  normal: solo oscuro y claro
+BIEN  instalar la edición de prueba
+BIEN  con Edición K salen los demás temas
+BIEN  se pinta con el tema (5, 20, 15)
+BIEN  al quitarla vuelve el oscuro (0, 0, 0)
+BIEN  instalar versión final
+BIEN  la versión final maneja los gestos
+BIEN  sin cierres inesperados
+
+54 de 54
