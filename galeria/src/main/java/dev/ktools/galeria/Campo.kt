@@ -50,17 +50,19 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         @JvmField var vx = 0f; @JvmField var vy = 0f; @JvmField var ut = t
     }
     class Onda(@JvmField val x: Float, @JvmField val y: Float, @JvmField val f: Float, @JvmField val t: Long)
-    class Lleva(val fotos: MutableList<Pieza>, @JvmField var x: Float, @JvmField var y: Float, @JvmField val t: Long, val satelites: List<Destino.A>) {
+    /** [fotos]: las que se ven alrededor del dedo. [resto]: las demás elegidas, que van con ellas sin dibujarse una a una. */
+    class Lleva(val fotos: MutableList<Pieza>, @JvmField var x: Float, @JvmField var y: Float, @JvmField val t: Long, val satelites: List<Destino.A>, val resto: List<Pieza> = emptyList()) {
         @JvmField val x0 = x; @JvmField val y0 = y
         @JvmField var zona: Destino? = null
         @JvmField var movida = false
         @JvmField var atrae = false
     }
-    class Iman(val fotos: List<Pieza>, val parecidas: Boolean)
+    /** [reserva]: las parecidas que aún no se han jalado. [jaladas]: cuántas se trajeron después de las primeras. */
+    class Iman(val fotos: List<Pieza>, val parecidas: Boolean, val reserva: List<Pieza> = emptyList(), val jaladas: Int = 0) { val lleno get() = fotos.size >= TOPE_IMAN }
     private class Pinza(@JvmField val z: Float, @JvmField val t: Long) {
         @JvmField var v = 0f; @JvmField var d = 1f; @JvmField var foto: Pieza? = null; @JvmField var album: Long? = null
     }
-    private enum class Gesto { NADA, TOQUE, RUEDA, PINZA, LLEVA }
+    private enum class Gesto { NADA, TOQUE, RUEDA, PINZA, LLEVA, PINTA, JALA }
 
     // --- Las fotos
     var piezas: List<Pieza> = emptyList(); private set
@@ -107,6 +109,12 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
     var abierta: Pieza? = null; private set
     var lleva: Lleva? = null; private set
     var iman: Iman? = null; private set
+    /** Las fotos elegidas a mano. Mientras haya alguna, tocar elige en vez de abrir. */
+    val elegidas = LinkedHashSet<Long>()
+    val eligiendo get() = elegidas.isNotEmpty()
+    private var desdeFoto = -1
+    private var antesDePintar: List<Long> = emptyList()
+    private var abertura = 1f
     val ondas = ArrayList<Onda>()
     @JvmField var muroAbre = 0f
     @JvmField var muroX = 0f
@@ -161,6 +169,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         planos.fill(null)
         if (viva.size != piezas.size) viva = BooleanArray(piezas.size)
         for (p in piezas) viva[p.i] = p.id !in enMuro
+        elegidas.removeAll { id -> porId[id]?.let { !viva[it.i] } ?: true }
         val g = grupo
         lista = when {
             g != null -> {
@@ -231,10 +240,11 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
     fun volver(): Boolean {
         if (lleva != null) { soltarTodo(); return true }
         if (iman != null) { cerrarIman(); return true }
+        if (eligiendo) { dejarDeElegir(); return true }
         if (meta > .5f) { ir(0); return true }
         return false
     }
-    val puedeVolver get() = lleva != null || iman != null || meta > .5f
+    val puedeVolver get() = lleva != null || iman != null || eligiendo || meta > .5f
 
     /** Al pasar fotos en el visor, el campo lo sigue por detrás: al cerrar, se vuelve a la foto que se veía. */
     fun seguir(id: Long) {
@@ -311,6 +321,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
             val i = q.fotos.indexOf(p)
             val cy = centroIman()
             val lado = min(w, h * .6f)
+            if (i >= 0 && q.fotos.size > CERCA + 1) return enRejilla(m, p, i, q.fotos.size)
             if (i == 0) return m.conForma(p, w / 2, cy, lado * .4f)
             if (i > 0) {
                 val dentro = min(q.fotos.size - 1, 8)
@@ -352,6 +363,39 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         }
     }
 
+    // Cuando son muchas: una rejilla con la primera en medio, y las demás de la más cercana a la más lejana.
+    private var rejilla = FloatArray(0)
+    private var rejillaDe = ""
+    private var celda = 0f
+
+    private fun enRejilla(m: Sitio, p: Pieza, i: Int, n: Int): Sitio {
+        val alto = h - bordeArriba - bordeAbajo - 64 - 140
+        val cy = bordeArriba + 64 + alto / 2
+        val firma = "$n $w $h $bordeArriba $bordeAbajo"
+        if (firma != rejillaDe) {
+            rejillaDe = firma
+            celda = 84f
+            while (true) {
+                val cols = max(1, ((w - 12) / celda).toInt()); val filas = max(1, (alto / celda).toInt())
+                val hx = if (cols % 2 == 0) 2 else 3; val hy = if (filas % 2 == 0) 2 else 3
+                if (cols * filas - hx * hy >= n - 1 || celda < 12) {
+                    val l = ArrayList<Pair<Float, Float>>()
+                    for (f in 0 until filas) for (k in 0 until cols) {
+                        val x = k - (cols - 1) / 2f; val y = f - (filas - 1) / 2f
+                        if (abs(x) > hx / 2f || abs(y) > hy / 2f) l += x * celda to y * celda
+                    }
+                    l.sortBy { hypot(it.first, it.second) }
+                    rejilla = FloatArray(l.size * 2) { if (it % 2 == 0) l[it / 2].first else l[it / 2].second }
+                    break
+                }
+                celda -= 2
+            }
+        }
+        if (i == 0) return m.conForma(p, w / 2, cy, celda * 2 - 6)
+        val k = (i - 1) * 2
+        return if (k + 1 < rejilla.size) m.en(w / 2 + rejilla[k], cy + rejilla[k + 1], celda - 5, celda - 5, 1f) else m.en(w / 2, cy, 3f, 3f, 0f)
+    }
+
     fun centroIman() = bordeArriba + (h - bordeArriba - bordeAbajo - 90) / 2
 
     private fun activar(p: Pieza) {
@@ -387,6 +431,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         if (abierta != null && meta <= 3f && z <= 3.03f && pinza == null) abierta = null
         if (abs(impulso) > 8 && dedos.isEmpty()) { rodar(-impulso * dt); impulso *= exp(-dt * 2.6f); mueve = true }
         mirarPulsacion()
+        if (gesto == Gesto.PINTA) { rodarAlPintar(dt); mueve = true }
         // Al quedarse en los álbumes se vuelve a ver todo.
         if (z < .04f && meta == 0f && !todo && pinza == null) { elegir(null); anfitrion.alElegir(null) }
 
@@ -413,6 +458,8 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
                 mueve = true
             } else { p.x = m.x; p.y = m.y; p.w = m.w; p.h = m.h; p.a = m.a }
             if (volando) mueve = true
+            val marca = if (iman == null && p.id in elegidas) 1f else 0f
+            if (p.marca != marca) { p.marca = if (calma || abs(marca - p.marca) < .02f) marca else p.marca + (marca - p.marca) * (1 - exp(-dt * 16)); mueve = true }
             if (p.vista == cuenta || p.a > .01f && p.y > -h && p.y < h * 2) activas[queda++] = p else p.activa = false
         }
         while (activas.size > queda) activas.removeAt(activas.lastIndex)
@@ -460,15 +507,21 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         d.x = x; d.y = y; d.ut = t
         despertar()
         if (gesto == Gesto.PINZA) return pinzar()
+        if (gesto == Gesto.JALA) return jalarConDedos()
         if (id != principal) return
-        if (gesto == Gesto.TOQUE && hypot(x - d.x0, y - d.y0) > 9) gesto = if (iman != null) Gesto.NADA else Gesto.RUEDA
-        if (gesto == Gesto.RUEDA) rodar(-dy) else if (gesto == Gesto.LLEVA) arrastrar(x, y)
+        if (gesto == Gesto.TOQUE && hypot(x - d.x0, y - d.y0) > 9) {
+            gesto = if (iman != null) Gesto.NADA else if (abs(x - d.x0) > abs(y - d.y0) * 1.2f && empezarAPintar(d)) Gesto.PINTA else Gesto.RUEDA
+        }
+        if (gesto == Gesto.PINTA) pintar(x, y) else if (gesto == Gesto.RUEDA) rodar(-dy) else if (gesto == Gesto.LLEVA) arrastrar(x, y)
     }
 
     /** [anulado]: Android se quedó el gesto, por ejemplo para volver atrás. */
     fun levanta(id: Long, x: Float, y: Float, anulado: Boolean, t: Long) {
-        val d = dedos.remove(id) ?: return
+        if (id !in dedos) return
         ahora = max(ahora, t)
+        // Con un teléfono lento puede no haber habido ningún cuadro desde que el toque se hizo largo.
+        if (!anulado && id == principal && gesto == Gesto.TOQUE) mirarPulsacion()
+        val d = dedos.remove(id) ?: return
         despertar()
         if (t - d.ut > 90) { d.vx = 0f; d.vy = 0f }
         if (gesto == Gesto.PINZA) {
@@ -483,6 +536,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
             }
             return
         }
+        if (gesto == Gesto.JALA) { if (dedos.isEmpty()) gesto = Gesto.NADA; return }
         if (id != principal) return
         val g = gesto
         gesto = Gesto.NADA
@@ -496,8 +550,8 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
     }
 
     private fun empezarPinza() {
-        if (iman != null) { gesto = Gesto.NADA; return }
         val (a, b) = dedos.values.toList()
+        if (iman != null) { gesto = Gesto.JALA; abertura = max(30f, hypot(a.x - b.x, a.y - b.y)); return }
         gesto = Gesto.PINZA
         meta = z
         val x = (a.x + b.x) / 2; val y = (a.y + b.y) / 2
@@ -565,9 +619,11 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         // En la mitad libre de la pantalla, para que el dedo nunca los tape.
         val y0 = if (y < h * .42f) h - bordeAbajo - 292 else bordeArriba + 124
         val s = plano(0).tramos.filter { it.album != p.album && it.album in destinos }.sortedBy { destinos.indexOf(it.album) }.take(5)
-        lleva = Lleva(mutableListOf(p), x, y, ahora, s.mapIndexed { i, a ->
+        // Con varias elegidas se levantan todas, también la que se mantiene.
+        val otras = if (iman == null && eligiendo) { elegidas += p.id; elegidas.mapNotNull(porId::get).filter { it !== p } } else emptyList()
+        lleva = Lleva((listOf(p) + otras.take(14)).toMutableList(), x, y, ahora, s.mapIndexed { i, a ->
             Destino.A(a.album, a.titulo, if (i < 3) w * (i + .5f) / min(s.size, 3) else w * (i - 2) / (s.size - 2), y0 + if (i < 3) 0 else 102, a.muestra!!.take(22).map { piezas[it].id })
-        }).also { if (iman != null) it.atrae = true }
+        }, otras.drop(14)).also { if (iman != null || eligiendo) it.atrae = true }
         anfitrion.vibrar(false)
         onda(x, y, 1.3f)
         anfitrion.cambio()
@@ -620,17 +676,19 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
     private fun lanzar(d: Dedo) {
         val o = lleva ?: return
         val a = punteria(d, o)
-        if (a != null) return hacer(o.fotos.toList(), a)
+        if (a != null) return hacer(o.fotos + o.resto, a)
         val fotos = o.fotos
+        if (eligiendo && iman == null) return soltarTodo()
         if (!o.movida && fotos.size > 1 && iman == null) { lleva = null; return atraer(fotos[0]) }
         val dudo = !o.movida && iman == null && fotos.size == 1 && !o.atrae
+        if (dudo) elegidas += fotos[0].id // soltar antes de que se cierre el círculo: a elegir varias
         soltarTodo()
         if (dudo) anfitrion.alDudar(solas = false)
     }
 
     private fun soltarTodo() { lleva = null; muroCerca = 0f; anfitrion.cambio(); despertar() }
 
-    private fun volar(fs: List<Pieza>, x: Float, y: Float, s: Float = 5f) = fs.forEachIndexed { i, p ->
+    private fun volar(fs: List<Pieza>, x: Float, y: Float, s: Float = 5f) = fs.take(40).forEachIndexed { i, p ->
         if (calma) return@forEachIndexed
         if (!p.activa) activar(p)
         p.vuelo = Vuelo(x, y, s, ahora + min(i, 20) * 32, 430)
@@ -650,6 +708,8 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
             is Destino.A -> { volar(fs, a.x, a.y); onda(a.x, a.y, 1.3f) }
         }
         if (a !is Destino.Estrella && a !is Destino.Compartir) iman = null
+        // Al mover, Android aún puede preguntar: se siguen viendo elegidas hasta que de verdad se muevan.
+        if (a !is Destino.A) elegidas.clear()
         anfitrion.alLanzar(fs.map { it.id }, a)
         anfitrion.cambio()
         despertar()
@@ -678,7 +738,7 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         return l.sortedBy { abs(it.fecha - p.fecha) }
     }
 
-    private fun atraer(p: Pieza) { iman = Iman(listOf(p) + mismoMomento(p).take(18), false); alAtraer() }
+    private fun atraer(p: Pieza) { iman = Iman(listOf(p) + mismoMomento(p).take(CERCA), false); alAtraer() }
     private fun alAtraer() { impulso = 0f; lleva = null; onda(w / 2, centroIman(), 1.6f); anfitrion.cambio(); despertar() }
 
     /** Abre el imán en una foto, con las de su momento. */
@@ -687,11 +747,107 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
     /** Abre el imán con las fotos que se le parecen. */
     fun atraerParecidas(id: Long, ids: List<Long>) {
         val p = porId[id] ?: return
-        iman = Iman(listOf(p) + ids.mapNotNull(porId::get).filter { it !== p && viva[it.i] }.take(18), true)
+        val l = ids.mapNotNull(porId::get).filter { it !== p && viva[it.i] }
+        iman = Iman(listOf(p) + l.take(CERCA), true, l.drop(CERCA))
         alAtraer()
     }
 
+    /** Trae más: primero las que se parecen, si se pidieron, y luego las más cercanas en el tiempo aunque no sean del mismo momento. */
+    fun jalarMas() {
+        val q = iman ?: return
+        if (q.lleno) return
+        val caben = min(TANDA, TOPE_IMAN - q.fotos.size)
+        val nuevas = ArrayList<Pieza>(q.reserva.take(caben))
+        val ya = q.fotos.toHashSet().also { it += nuevas }
+        val p = q.fotos[0]
+        var a = p.i - 1; var b = p.i + 1
+        while (nuevas.size < caben && (a >= 0 || b < piezas.size)) {
+            val deA = b >= piezas.size || a >= 0 && abs(piezas[a].fecha - p.fecha) <= abs(piezas[b].fecha - p.fecha)
+            val x = piezas[if (deA) a-- else b++]
+            if (viva[x.i] && ya.add(x)) nuevas += x
+        }
+        if (nuevas.isEmpty()) return
+        iman = Iman(q.fotos + nuevas, q.parecidas, q.reserva.drop(caben), q.jaladas + nuevas.size)
+        anfitrion.vibrar(true)
+        onda(w / 2, centroIman(), 1.3f)
+        anfitrion.cambio()
+    }
+
+    /** Suelta las últimas que se jalaron. */
+    fun soltarUltimas() {
+        val q = iman ?: return
+        val n = min(TANDA, q.jaladas)
+        if (n == 0) return
+        // Las parecidas vuelven a la reserva; las demás se encuentran otra vez por su fecha.
+        iman = Iman(q.fotos.dropLast(n), q.parecidas, if (q.parecidas) q.fotos.takeLast(n) + q.reserva else emptyList(), q.jaladas - n)
+        anfitrion.vibrar(false)
+        anfitrion.cambio()
+        despertar()
+    }
+
+    private fun jalarConDedos() {
+        if (dedos.size < 2) return
+        val (a, b) = dedos.values.toList()
+        val d = max(20f, hypot(a.x - b.x, a.y - b.y))
+        val v = ln(d / abertura) / ln(2f)
+        if (abs(v) < .5f) return
+        abertura = d
+        if (v < 0) jalarMas() else soltarUltimas()
+    }
+
     fun cerrarIman() { iman = null; anfitrion.cambio(); despertar() }
+
+    // ---- Elegir varias
+
+    fun alternar(id: Long) {
+        if (!elegidas.remove(id)) elegidas += id
+        anfitrion.vibrar(false); anfitrion.cambio(); despertar()
+    }
+
+    fun dejarDeElegir() { if (eligiendo) { elegidas.clear(); anfitrion.cambio(); despertar() } }
+
+    /** Las del imán pasan a estar elegidas, para quitar o agregar a mano. */
+    fun elegirDelIman() {
+        val q = iman ?: return
+        iman = null
+        elegidas += q.fotos.map { it.id }
+        if (!todo && q.fotos.any { !plano(3).en[it.i] }) { elegir(null); anfitrion.alElegir(null) }
+        anclar(q.fotos[0], h * .42f)
+        anfitrion.cambio(); despertar()
+    }
+
+    /** Lo mismo que tocar una foto con el dedo. */
+    fun tocarFoto(id: Long) { if (iman != null) atraer(id) else if (eligiendo) alternar(id) else anfitrion.alAbrir(id) }
+
+    private fun lugarEnLista(x: Float, y: Float) = masCerca(x, y)?.let { lista.indexOf(it.i) } ?: -1
+
+    /** De lado, lejos de los bordes, que Android usa para volver atrás. */
+    private fun empezarAPintar(d: Dedo): Boolean {
+        if (!eligiendo || z < 1.5f || d.x0 < 24 || d.x0 > w - 24) return false
+        desdeFoto = lugarEnLista(d.x0, d.y0)
+        antesDePintar = elegidas.toList()
+        return desdeFoto >= 0
+    }
+
+    /** Jala todas las que van de la primera a la que está bajo el dedo. Si el dedo vuelve, las suelta. */
+    private fun pintar(x: Float, y: Float) {
+        val k = lugarEnLista(x, y)
+        if (k < 0) return
+        val habia = elegidas.size
+        elegidas.clear()
+        elegidas += antesDePintar
+        for (j in min(k, desdeFoto)..max(k, desdeFoto)) elegidas += piezas[lista[j]].id
+        if (elegidas.size != habia) { anfitrion.vibrar(false); anfitrion.cambio() }
+    }
+
+    /** Con el dedo cerca de los mandos, la lista avanza sola. */
+    private fun rodarAlPintar(dt: Float) {
+        val d = dedos[principal] ?: return
+        val baja = d.y - (h - medidas.abajo - 30); val sube = medidas.arriba + 30 - d.y
+        val v = if (baja > 0) min(baja, 60f) else if (sube > 0) -min(sube, 60f) else return
+        rodar(v * 12 * dt)
+        pintar(d.x, d.y)
+    }
 
     // ---- Tocar
 
@@ -717,14 +873,18 @@ class Campo(private val anfitrion: Anfitrion, private val rotulos: Rotulos) {
         when (val n = nivel) {
             0 -> albumEn(x, y)?.let { entrar(it.album) }
             1 -> plano(1).tramos.firstOrNull { y + rueda[1] >= it.arriba && y + rueda[1] < it.abajo }?.let { t -> (if (p != null) p else piezas[plano(1).lista[t.desde]]).let { acercar(it, 1, medidas.arriba + 80) } }
-            2 -> if (p != null) acercar(p, n, y)
-            else -> if (p != null) anfitrion.alAbrir(p.id)
+            2 -> if (p != null) { if (eligiendo) alternar(p.id) else acercar(p, n, y) }
+            else -> if (p != null) { if (eligiendo) alternar(p.id) else anfitrion.alAbrir(p.id) }
         }
     }
 
     companion object {
         /** Lo que tarda en cerrarse el círculo después de levantar una foto. */
         const val CIRCULO = 620L
+        /** Las que trae el imán de una vez, las de cada jalón y las que caben. */
+        private const val CERCA = 18
+        private const val TANDA = 12
+        const val TOPE_IMAN = 60
         private const val MOMENTO = 30 * 60_000L
         private val ARCO = floatArrayOf(0f, -.5f, .5f, -1f, 1f)
     }

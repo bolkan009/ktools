@@ -1,0 +1,7 @@
+Select several photos, and a magnet that pulls more.
+
+- Hold a photo and let go early to start selecting. Tap others, or swipe sideways to pull all the ones you pass
+- Hold a selected one to lift them all and throw them together
+- In the magnet, pinch to pull more photos, even if they do not look alike. Spread to let go of the last ones
+- Select, in the magnet: remove the ones you do not want or add others
+- Better response to long presses on slow phones

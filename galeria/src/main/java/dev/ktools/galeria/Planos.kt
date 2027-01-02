@@ -28,6 +28,8 @@ class Pieza(val id: Long) {
     @JvmField var w = 0f
     @JvmField var h = 0f
     @JvmField var a = 0f
+    /** De 0 a 1: cuánto se nota que está elegida. */
+    @JvmField var marca = 0f
     @JvmField var activa = false
     @JvmField var vista = 0
     @JvmField var vuelo: Vuelo? = null

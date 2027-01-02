@@ -236,7 +236,7 @@
     <string name="se_parecen">Look alike</string>
     <string name="mismo_momento">Same moment</string>
     <string name="mover_todas">Move all</string>
-    <string name="pista_circulo">Keep holding until the circle closes, or drag and throw it</string>
+    <string name="pista_circulo">Now tap others to select them. For the magnet, hold until the circle closes</string>
     <string name="pista_solas">There are no more photos from that moment</string>
     <string name="iman_parecidas">They look alike by what they show. It is approximate.</string>
     <string name="iman_sin_parecidas">This photo has not been read yet. New ones are read while the phone charges.</string>
@@ -281,5 +281,23 @@
     <plurals name="borrar_cuantas">
         <item quantity="one">Delete %d</item>
         <item quantity="other">Delete %d</item>
+    </plurals>
+    <string name="jalar_mas">Pull more</string>
+    <string name="elegir">Select</string>
+    <string name="elegida">selected</string>
+    <string name="dejar_de_elegir">Stop selecting</string>
+    <string name="ayuda_elegir">tap or swipe sideways to pull more</string>
+    <string name="iman_solas">There are no more photos from that moment. Pinch to pull the closest ones.</string>
+    <string name="iman_lleno">The magnet holds %1$d photos. Tap Select to go on by hand.</string>
+    <string name="guia_jalar_texto">Inside the magnet, pinch two fingers: more photos come, the closest first. Spread them to let go of the last ones.</string>
+    <string name="guia_elegir">Select several</string>
+    <string name="guia_elegir_texto">Hold a photo and let go before the circle closes. Then tap others, or swipe sideways to pull all the ones you pass. Hold one to lift them all.</string>
+    <plurals name="elegidas">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="iman_jaladas">
+        <item quantity="one">%1$d more photo. Pinch to pull more, spread to let go of the last ones.</item>
+        <item quantity="other">%1$d more photos. Pinch to pull more, spread to let go of the last ones.</item>
     </plurals>
 </resources>

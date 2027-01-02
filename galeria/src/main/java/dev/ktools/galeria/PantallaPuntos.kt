@@ -172,8 +172,11 @@ fun PantallaPuntos(
             Column(Modifier.fillMaxWidth().onSizeChanged { altoArriba = it.height }.statusBarsPadding().padding(horizontal = 12.dp).padding(top = 8.dp)) {
                 val todo = albumAbierto == null && idea == null && consulta.isNullOrBlank()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (nivel > 0 || !todo) BotonPuntos("atras", R.string.atras) { foco.clearFocus(); campo.ir(0) } else Spacer(Modifier.width(8.dp))
+                    val eligiendo = campo.eligiendo
+                    if (eligiendo) BotonPuntos("equis", R.string.dejar_de_elegir, campo::dejarDeElegir)
+                    else if (nivel > 0 || !todo) BotonPuntos("atras", R.string.atras) { foco.clearFocus(); campo.ir(0) } else Spacer(Modifier.width(8.dp))
                     val titulo = when {
+                        eligiendo -> pluralStringResource(R.plurals.elegidas, campo.elegidas.size, campo.elegidas.size)
                         !consulta.isNullOrBlank() -> consulta
                         idea != null -> stringResource(idea.nombre)
                         albumAbierto == FAVORITOS -> stringResource(R.string.favoritos)
@@ -187,7 +190,7 @@ fun PantallaPuntos(
                     MenuCampo(puertas) { guia = true }
                 }
                 val cuantas = pluralStringResource(R.plurals.cuantas_fotos, campo.cuantas(), campo.cuantas())
-                val ayuda = stringResource(if (nivel == 0) R.string.ayuda_albumes else if (nivel == 3) R.string.ayuda_dias else R.string.ayuda_tiempo)
+                val ayuda = stringResource(if (campo.eligiendo) R.string.ayuda_elegir else if (nivel == 0) R.string.ayuda_albumes else if (nivel == 3) R.string.ayuda_dias else R.string.ayuda_tiempo)
                 Text(
                     estado.pista?.let { stringResource(it) } ?: if (vm.cargando) "…" else "$cuantas · $ayuda", Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     color = Color(if (estado.pista != null) tema.rotulo else tema.suave), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -211,7 +214,8 @@ fun PantallaPuntos(
                         if (vm.muro.isNotEmpty()) Pastilla(stringResource(R.string.muro_revisar, vm.muro.size)) { hojaMuro = true }
                         if (vm.bolsillo.isNotEmpty()) Pastilla(stringResource(R.string.bolsillo_con, vm.bolsillo.size)) { hojaBolsillo = true }
                     }
-                    if (!bajita) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (campo.eligiendo) MandosElegidas(vm, estado, acciones)
+                    else if (!bajita) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val hayFavoritas = remember(vm.medios, vm.favoritos) { vm.medios.any { it.id in vm.favoritos } }
                         if (hayFavoritas) Pastilla(stringResource(R.string.favoritos), albumAbierto == FAVORITOS) { alElegir(if (albumAbierto == FAVORITOS) null else FAVORITOS) }
                         Idea.entries.forEach { i -> if (i != Idea.UBICACION || vm.conUbicacion.isNotEmpty()) Pastilla(stringResource(i.nombre), idea == i) { alPedir(if (idea == i) null else i) } }
@@ -282,10 +286,13 @@ private fun Nodos(estado: EstadoCampo, vm: GaleriaViewModel, acciones: Acciones,
     var nodos by remember { mutableStateOf<List<Nodo>>(emptyList()) }
     val foto = stringResource(R.string.foto)
     val video = stringResource(R.string.video)
+    val elegida = stringResource(R.string.elegida)
+    val elegir = stringResource(R.string.elegir)
     LaunchedEffect(estado.version, vm.medios, vm.muro) {
         nodos = emptyList()
         while (true) {
             delay(500)
+            val elegidas = campo.elegidas.toSet()
             val nuevos = ArrayList<Nodo>()
             if (campo.lleva == null && !campo.vivo || campo.ondas.isEmpty() && campo.dedos.isEmpty()) {
                 val n = campo.nivel
@@ -296,11 +303,11 @@ private fun Nodos(estado: EstadoCampo, vm: GaleriaViewModel, acciones: Acciones,
                     if (t.clase == Tramo.Clase.FECHA) nuevos += Nodo("${t.titulo}, ${t.detalle}", 0f, y, campo.w, 38f, null) { if (n == 2) campo.entrar(t, 2) }
                     else nuevos += Nodo("${t.titulo}, ${t.detalle}", t.izq, y, t.ancho, t.abajo - t.arriba, null) { if (n == 0) campo.entrar(t.album) else campo.entrar(t, 1) }
                 }
-                if (n == 3 || campo.iman != null) {
+                if (n == 3 || campo.iman != null || n == 2 && elegidas.isNotEmpty()) {
                     val porId = vm.medios.associateBy { it.id }
                     campo.activas.filter { it.a > .5f && it.w > 24 && it.y + it.h / 2 > campo.arriba - 40 && it.y - it.h / 2 < campo.h - campo.abajo + 30 }.sortedWith(compareBy({ it.y.toInt() }, { it.x })).forEach { p ->
                         val m = porId[p.id] ?: return@forEach
-                        nuevos += Nodo("${if (m.esVideo) video else foto}, ${LocalDate.ofEpochDay(m.dia)}", p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, m) { if (campo.iman != null) campo.atraer(p.id) else estado.alAbrir(p.id) }
+                        nuevos += Nodo("${if (m.esVideo) video else foto}, ${LocalDate.ofEpochDay(m.dia)}${if (campo.iman == null && p.id in elegidas) ", $elegida" else ""}", p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, m) { campo.tocarFoto(p.id) }
                     }
                 }
             }
@@ -324,7 +331,7 @@ private fun Nodos(estado: EstadoCampo, vm: GaleriaViewModel, acciones: Acciones,
                     fun accion(texto: String, hacer: () -> Unit) = CustomAccessibilityAction(texto) { hacer(); true }
                     customActions = listOf(
                         accion(compartir) { acciones.compartir(listOf(m)) }, accion(favorita) { acciones.favorito(listOf(m)) }, accion(mover) { acciones.mover(listOf(m)) },
-                        accion(iman) { campo.atraer(m.id) }, accion(bolsillo) { vm.alBolsillo(listOf(m.id), true) }, accion(borrar) { alBorrar(listOf(m)) },
+                        accion(iman) { campo.atraer(m.id) }, accion(elegir) { campo.alternar(m.id) }, accion(bolsillo) { vm.alBolsillo(listOf(m.id), true) }, accion(borrar) { alBorrar(listOf(m)) },
                     )
                 }
             },
@@ -426,6 +433,23 @@ private fun BarraBuscar(frase: String, alBuscar: (String?) -> Unit) {
     }
 }
 
+// ---- Las elegidas
+
+/** Lo mismo que lanzarlas, con botones. */
+@Composable
+private fun MandosElegidas(vm: GaleriaViewModel, estado: EstadoCampo, acciones: Acciones) {
+    val campo = estado.campo
+    fun lanzar(a: Destino) { val ids = campo.elegidas.toList(); campo.dejarDeElegir(); estado.alLanzar(ids, a) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // No se dejan de elegir hasta que se muevan: Android o la persona pueden decir que no.
+        Pastilla(stringResource(R.string.mover)) { val ids = campo.elegidas.toSet(); acciones.mover(vm.todos.filter { it.id in ids }) }
+        Pastilla(stringResource(R.string.compartir)) { lanzar(Destino.Compartir) }
+        Pastilla(stringResource(R.string.bolsillo)) { lanzar(Destino.Bolsillo) }
+        Pastilla(stringResource(R.string.favorito)) { lanzar(Destino.Estrella) }
+        Pastilla(stringResource(R.string.borrar)) { lanzar(Destino.Muro) }
+    }
+}
+
 // ---- El imán
 
 @Composable
@@ -447,14 +471,18 @@ private fun androidx.compose.foundation.layout.BoxScope.MandosIman(vm: GaleriaVi
         val n = iman.fotos.size - 1
         Text(
             when {
+                iman.lleno -> stringResource(R.string.iman_lleno, Campo.TOPE_IMAN)
+                iman.jaladas > 0 -> pluralStringResource(R.plurals.iman_jaladas, n, n)
                 iman.parecidas && !vm.paqueteListo -> stringResource(R.string.iman_falta_paquete)
-                n == 0 -> stringResource(if (iman.parecidas) R.string.iman_sin_parecidas else R.string.pista_solas)
+                n == 0 -> stringResource(if (iman.parecidas) R.string.iman_sin_parecidas else R.string.iman_solas)
                 iman.parecidas -> stringResource(R.string.iman_parecidas)
                 else -> pluralStringResource(R.plurals.iman_momento, n, n)
             },
             Modifier.padding(horizontal = 12.dp), color = Color(tema.suave), fontSize = 14.sp, textAlign = TextAlign.Center,
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!iman.lleno) Pastilla(stringResource(R.string.jalar_mas), alTocar = campo::jalarMas)
+            Pastilla(stringResource(R.string.elegir), alTocar = campo::elegirDelIman)
             Pastilla(stringResource(R.string.mismo_momento), !iman.parecidas) { porParecido = false; campo.atraer(centro) }
             Pastilla(stringResource(R.string.se_parecen), iman.parecidas) { porParecido = true; pidiendo = centro }
             val porId = { iman.fotos.mapNotNull { p -> vm.medios.firstOrNull { it.id == p.id } } }
@@ -532,7 +560,7 @@ private fun HojaBolsillo(vm: GaleriaViewModel, album: Long?, alCerrar: () -> Uni
 }
 
 private val GUIA = listOf(
-    R.string.guia_zoom to R.string.guia_zoom_texto, R.string.iman to R.string.guia_iman_texto, R.string.mover to R.string.guia_mover_texto,
+    R.string.guia_zoom to R.string.guia_zoom_texto, R.string.iman to R.string.guia_iman_texto, R.string.jalar_mas to R.string.guia_jalar_texto, R.string.guia_elegir to R.string.guia_elegir_texto, R.string.mover to R.string.guia_mover_texto,
     R.string.guia_momento to R.string.guia_momento_texto, R.string.compartir to R.string.guia_compartir_texto, R.string.favorito to R.string.guia_favorita_texto,
     R.string.bolsillo to R.string.guia_bolsillo_texto, R.string.borrar to R.string.guia_borrar_texto, R.string.deshacer to R.string.guia_deshacer_texto,
     R.string.ocultar_album to R.string.guia_ocultar_texto,

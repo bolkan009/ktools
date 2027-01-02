@@ -18,7 +18,8 @@ abierto. La primera es la **Galería**.
 - **Campo de puntos:** cada punto es una foto. Pellizca para ir de los álbumes a los años, los meses, los días y la foto
 - **Gestos:** mantén una foto y lánzala a un álbum, a Compartir, a Favoritos, al bolsillo o al muro. Cada gesto tiene su botón
 - **Muro:** las fotos esperan ahí y nada se borra hasta que lo revisas. Un toque con dos dedos deshace lo último
-- **Imán:** mantén una foto hasta cerrar el círculo y se acercan las del mismo momento, para moverlas o compartirlas juntas
+- **Imán:** mantén una foto hasta cerrar el círculo y se acercan las del mismo momento, para moverlas o compartirlas juntas. Junta dos dedos y jala más
+- **Elegir varias:** mantén una foto y suelta pronto; luego toca otras o desliza de lado
 - **Como lista:** la vista de siempre, con selección de varias fotos y orden por nombre o tamaño, sigue en *Más → Ver como lista*
 - **Buscar el texto de tus fotos:** escribe `factura` y encuentra capturas, recibos y documentos que lo digan. Se lee dentro
   del teléfono y hay que activarlo. También puedes leer y copiar el texto de una sola foto

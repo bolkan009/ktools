@@ -242,7 +242,7 @@
     <string name="se_parecen">Se parecen</string>
     <string name="mismo_momento">Mismo momento</string>
     <string name="mover_todas">Mover todas</string>
-    <string name="pista_circulo">Sigue manteniendo hasta cerrar el círculo, o arrástrala y lánzala</string>
+    <string name="pista_circulo">Ahora toca otras para elegirlas. Para el imán, mantén hasta cerrar el círculo</string>
     <string name="pista_solas">No hay más fotos de ese momento</string>
     <string name="iman_parecidas">Se parecen por lo que muestran. Es aproximado.</string>
     <string name="iman_sin_parecidas">Esta foto aún no se ha leído. Las nuevas se leen mientras el teléfono carga.</string>
@@ -290,5 +290,25 @@
         <item quantity="one">Borrar %d</item>
         <item quantity="many">Borrar %d</item>
         <item quantity="other">Borrar %d</item>
+    </plurals>
+    <string name="jalar_mas">Jalar más</string>
+    <string name="elegir">Elegir</string>
+    <string name="elegida">elegida</string>
+    <string name="dejar_de_elegir">Dejar de elegir</string>
+    <string name="ayuda_elegir">toca o desliza de lado para jalar más</string>
+    <string name="iman_solas">No hay más fotos de ese momento. Junta dos dedos para jalar las más cercanas.</string>
+    <string name="iman_lleno">El imán llega a %1$d fotos. Toca Elegir para seguir a mano.</string>
+    <string name="guia_jalar_texto">Dentro del imán, junta dos dedos: llegan más fotos, primero las más cercanas. Sepáralos para soltar las últimas.</string>
+    <string name="guia_elegir">Elegir varias</string>
+    <string name="guia_elegir_texto">Mantén una foto y suelta antes de que se cierre el círculo. Luego toca otras, o desliza de lado para jalar todas las que pases. Mantén una para levantarlas todas.</string>
+    <plurals name="elegidas">
+        <item quantity="one">%1$d elegida</item>
+        <item quantity="many">%1$d elegidas</item>
+        <item quantity="other">%1$d elegidas</item>
+    </plurals>
+    <plurals name="iman_jaladas">
+        <item quantity="one">%1$d foto más. Junta los dedos para jalar más, sepáralos para soltar las últimas.</item>
+        <item quantity="many">%1$d fotos más. Junta los dedos para jalar más, sepáralos para soltar las últimas.</item>
+        <item quantity="other">%1$d fotos más. Junta los dedos para jalar más, sepáralos para soltar las últimas.</item>
     </plurals>
 </resources>
