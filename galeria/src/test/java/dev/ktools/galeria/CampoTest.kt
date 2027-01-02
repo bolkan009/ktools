@@ -141,6 +141,49 @@ class CampoTest {
         campo.volver(); assertNull(campo.iman)
     }
 
+    @Test fun soltarProntoEligeYTocarAgregaOQuita() {
+        llenar(); campo.ir(3); pasar(1500)
+        fun toca(id: Long) { val p = pieza(id); campo.pulsa(1, p.x, p.y, t); pasar(48); soltar() }
+        coger(5); soltar(); assertEquals(setOf(5L), campo.elegidas.toSet())
+        toca(8); toca(9); toca(8); assertEquals(setOf(5L, 9L), campo.elegidas.toSet()); assertTrue("no abre", hecho.none { it.startsWith("abre") })
+        pinza(200f, 100f); assertEquals(2, campo.nivel); assertEquals("el zoom las conserva", 2, campo.elegidas.size)
+        pinza(100f, 200f)
+        coger(9); assertEquals(2, campo.lleva!!.fotos.size); llevar(220f, 740f); pasar(200); soltar()
+        assertEquals(setOf(5L, 9L), lanzadas.last().first.toSet()); assertFalse(campo.eligiendo)
+        campo.rueda[3] = 0f; pasar(500)
+        coger(5); soltar(); assertTrue(campo.eligiendo); assertTrue(campo.volver()); assertFalse("atrás termina", campo.eligiendo); assertEquals(3, campo.nivel)
+    }
+
+    @Test fun deslizarDeLadoJalaYHaciaAbajoMueveLaLista() {
+        llenar(); campo.ir(3); pasar(1500)
+        coger(4); soltar()
+        val a = pieza(4); val b = pieza(9)
+        campo.pulsa(1, a.x, a.y, t); pasar(32); llevar(b.x, a.y); assertEquals((4L..6).toSet(), campo.elegidas.toSet())
+        llevar(b.x, b.y); assertEquals((4L..9).toSet(), campo.elegidas.toSet())
+        llevar(b.x, a.y); assertEquals("al volver las suelta", (4L..6).toSet(), campo.elegidas.toSet())
+        llevar(200f, 640f); pasar(2500); assertTrue("avanza sola", campo.rueda[3] > 100); assertTrue(campo.elegidas.size > 20); soltar()
+        val antes = campo.elegidas.size; val r = campo.rueda[3]
+        campo.pulsa(1, 200f, 500f, t); pasar(32); llevar(205f, 400f); soltar()
+        assertEquals(antes, campo.elegidas.size); assertTrue(campo.rueda[3] > r + 60)
+        coger(pieza(campo.activas.first { it.y in 250f..500f }.id).id); assertEquals(15, campo.lleva!!.fotos.size)
+        llevar(40f, 700f); pasar(200); soltar(); assertTrue("van todas", lanzadas.last().first.size >= antes)
+    }
+
+    @Test fun enElImanJuntarLosDedosJalaMas() {
+        llenar(); campo.ir(3); pasar(1500)
+        coger(5, 1100); soltar(); assertEquals(3, campo.iman!!.fotos.size)
+        pinza(200f, 130f); assertEquals(15, campo.iman!!.fotos.size); assertTrue("las más cercanas en fecha", campo.iman!!.fotos.all { it.id <= 20 })
+        pinza(130f, 200f); assertEquals(3, campo.iman!!.fotos.size)
+        pinza(130f, 200f); assertEquals("nunca menos que al abrir", 3, campo.iman!!.fotos.size)
+        repeat(9) { campo.jalarMas() }; pasar(1500)
+        assertTrue(campo.iman!!.lleno); val f = campo.iman!!.fotos; assertEquals(60, f.toSet().size)
+        for (p in f) assertTrue("fuera: ${p.x} ${p.y} ${p.w}", p.x - p.w / 2 >= 0 && p.x + p.w / 2 <= 390 && p.y - p.h / 2 >= 24 && p.y + p.h / 2 <= 780 - 16 - 130)
+        for (i in f.indices) for (j in 0 until i) assertTrue("encima", Math.abs(f[i].x - f[j].x) >= (f[i].w + f[j].w) / 2 - 1 || Math.abs(f[i].y - f[j].y) >= (f[i].h + f[j].h) / 2 - 1)
+        campo.elegirDelIman(); assertNull(campo.iman); assertEquals(60, campo.elegidas.size)
+        campo.atraerParecidas(5, (100L..140).toList()); assertEquals(19, campo.iman!!.fotos.size)
+        campo.jalarMas(); assertEquals("siguen las parecidas", 129L, campo.iman!!.fotos.last().id); campo.soltarUltimas(); campo.jalarMas(); assertEquals(129L, campo.iman!!.fotos.last().id)
+    }
+
     @Test fun dosDedosDeshacen() {
         llenar(); campo.ir(3); pasar(1500)
         campo.pulsa(1, 100f, 400f, t); campo.pulsa(2, 220f, 400f, t); pasar(64)

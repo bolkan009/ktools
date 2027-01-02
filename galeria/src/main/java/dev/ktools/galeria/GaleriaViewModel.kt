@@ -367,7 +367,7 @@ class GaleriaViewModel(app: Application) : AndroidViewModel(app) {
     /** Las que más se parecen a una foto por lo que muestran. Vacío sin el paquete, o si esa foto aún no se ha leído. */
     suspend fun parecidasA(id: Long): List<Long> {
         if (!paqueteListo) return emptyList()
-        return withContext(cola) { runCatching { (buscador?.fotos ?: indice.resumenes()).comoEsta(id, 18) }.getOrDefault(emptyList()) }
+        return withContext(cola) { runCatching { (buscador?.fotos ?: indice.resumenes()).comoEsta(id, Campo.TOPE_IMAN) }.getOrDefault(emptyList()) }
     }
 
     /** Suelta la memoria del modelo al dejar de buscar. */

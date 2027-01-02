@@ -251,9 +251,14 @@ private fun Galeria(
         permisoEscritura.launch(IntentSenderRequest.Builder(peticion.intentSender).build())
     }
 
+    val temaCampo = LocalCampo.current
+    val vista = LocalView.current
+    val campo = remember { EstadoCampo(contexto, vista, alcance, temaCampo) }
+
     /** Mueve cada lista a su carpeta. Android solo pregunta si aún no dio permiso para alguna de esas fotos. */
     fun mover(cambios: List<Pair<List<Medio>, String>>, alMover: (Int) -> Unit) = vm.mover(cambios) { bien ->
         seleccion = emptySet()
+        campo.campo.dejarDeElegir()
         alMover(bien)
     }
     val permisoMover = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
@@ -365,9 +370,6 @@ private fun Galeria(
 
     // ---- El campo de puntos
     val enCampo = LocalEstilo.current == Estilo.ORIGINAL && alEntregar == null && !vm.enLista && seccion == 0
-    val temaCampo = LocalCampo.current
-    val vista = LocalView.current
-    val campo = remember { EstadoCampo(contexto, vista, alcance, temaCampo) }
 
     fun avisarDe(texto: String, deshacer: (() -> Unit)? = null) {
         aviso = Aviso(texto, deshacer?.let { d -> { aviso = null; d(); campo.campo.onda(campo.campo.w / 2, campo.campo.h / 2, 1.2f) } })

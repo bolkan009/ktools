@@ -39,6 +39,7 @@ class PintorCampo(contexto: Context, private val campo: Campo, private val fotos
     private val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
     private val granos = Paint().apply { strokeCap = Paint.Cap.SQUARE }
     private val imagen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f }
     private val velo = Paint()
     private val doto = runCatching { ResourcesCompat.getFont(contexto, dev.ktools.core.R.font.doto) }.getOrNull() ?: Typeface.MONOSPACE
     private val deTitulo = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
@@ -175,6 +176,7 @@ class PintorCampo(contexto: Context, private val campo: Campo, private val fotos
     private fun foto(p: Pieza, fuerza: Float) {
         val a = p.a * fuerza
         if (a < .012f || p.w < .5f || p.x + p.w / 2 < 0 || p.x - p.w / 2 > campo.w || p.y + p.h / 2 < 0 || p.y - p.h / 2 > campo.h) return
+        val s = 1 - .13f * p.marca // las elegidas encogen un poco
         val lado = min(p.w, p.h)
         val f = ((lado - 9) / 9).coerceIn(0f, 1f) // de punto de color a foto
         val im = if (f > 0) fotos.imagen(p.id, max(p.w, p.h) * densidad) else null
@@ -190,7 +192,7 @@ class PintorCampo(contexto: Context, private val campo: Campo, private val fotos
         if (im != null) {
             p.proporcion = im.mapa.width.toFloat() / im.mapa.height // la de verdad: Android no siempre cuenta el giro
             caja(p)
-            val k = max(p.w / im.mapa.width, p.h / im.mapa.height)
+            val k = max(p.w / im.mapa.width, p.h / im.mapa.height) * s
             giro.setScale(k, k)
             giro.postTranslate(p.x - im.mapa.width * k / 2, p.y - im.mapa.height * k / 2)
             im.pincel.setLocalMatrix(giro)
@@ -198,12 +200,21 @@ class PintorCampo(contexto: Context, private val campo: Campo, private val fotos
             imagen.alpha = (a * f * 255).toInt()
             c.drawRoundRect(caja, redondo(p), redondo(p), imagen)
         }
+        if (p.marca > .01f && lado > 24) {
+            caja(p)
+            borde.color = tema.ac(0f).con(a * p.marca)
+            c.drawRoundRect(caja, redondo(p), redondo(p), borde)
+            val r = if (lado > 60) 12f else 7f
+            val x = caja.right - r - 3; val y = caja.top + r + 3
+            bola(x, y, r * p.marca, tema.ac(0f), a)
+            icono("hecho", x, y, r * .155f, r * .075f, a * p.marca, if (luz(tema.ac(0f)) > .5f) negro else -1)
+        }
         if (p.w > 60 && p.w < campo.w * .5f) {
             if (p.id in favoritas) { val x = p.x - p.w / 2 + 17; val y = p.y + p.h / 2 - 17; bola(x, y, 12f, negro, a * .6f); icono("estrella", x, y, 1.9f, .85f, a, -1) }
             if (p.id in videos) { val x = p.x + p.w / 2 - 17; val y = p.y + p.h / 2 - 17; bola(x, y, 12f, negro, a * .6f); icono("video", x + .5f, y, 1.7f, .85f, a, -1) }
         }
     }
-    private fun caja(p: Pieza) = caja.set(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2)
+    private fun caja(p: Pieza) { val s = .5f - .065f * p.marca; caja.set(p.x - p.w * s, p.y - p.h * s, p.x + p.w * s, p.y + p.h * s) }
     private fun redondo(p: Pieza) = if (min(p.w, p.h) > campo.w * .6f) 6f else min(12f, p.w * .1f)
 
     private var firma = ""
@@ -311,11 +322,12 @@ class PintorCampo(contexto: Context, private val campo: Campo, private val fotos
                 bola(o.x + cos(a) * 82, o.y + sin(a) * 82, if (ya) 2.3f else 1.2f, if (ya) tema.ac(0f) else tema.tinta, if (ya) 1f else .4f)
             }
         }
-        if (o.fotos.size > 1) {
+        val cuantas = o.fotos.size + o.resto.size
+        if (cuantas > 1) {
             val x = o.x + 46; val y = o.y - 50
             relleno.color = tema.ac(0f)
             c.drawRoundRect(x - 19, y - 14, x + 19, y + 14, 14f, 14f, relleno)
-            texto(o.fotos.size.toString(), x, y + 1, 16f, if (luz(tema.ac(0f)) > .5f) negro else -1, 1f, Paint.Align.CENTER)
+            texto(cuantas.toString(), x, y + 1, 16f, if (luz(tema.ac(0f)) > .5f) negro else -1, 1f, Paint.Align.CENTER)
         }
     }
 }

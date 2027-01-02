@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.bolkan009.alkoba.galeria"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.1.0-rc1"
+        versionCode = 15
+        versionName = "1.2.0-rc1"
     }
     signingConfigs {
         if (archivoFirma != null && claveFirma != null) {

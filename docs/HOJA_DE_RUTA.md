@@ -17,6 +17,7 @@
 - [ ] 1.0 Nombre definitivo (Alkoba Galería), firma propia y ficha para F-Droid
 - [ ] 1.1 El campo de puntos de Alkoba Archivos en la Galería: zoom del tiempo, imán, lanzamientos, muro y bolsillo.
   La app lleva el tema oscuro y el claro; los demás llegan con la Edición K
+- [ ] 1.2 Elegir varias fotos con gestos y un imán que jala más
 - [ ] Después: compilaciones reproducibles, collage, texto sobre fotos y accesibilidad
 
 ## La serie Alkoba

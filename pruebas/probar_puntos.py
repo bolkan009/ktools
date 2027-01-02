@@ -167,8 +167,27 @@ anotar("lanzar a un álbum la mueve", esperar(lambda: total("DCIM/Camera") == an
 # Imán
 time.sleep(5); atras(); time.sleep(1.5); tocar("Days|Días"); volver_arriba(); x, y = centro(una(3))
 sh(f"input swipe {x} {y} {x} {y} 700 & sleep .6; screencap -p /data/local/tmp/c.png"); open(f"{SALIDA}/22-circulo.png", "wb").write(adb("exec-out", "cat", "/data/local/tmp/c.png", binario=True)); time.sleep(1.5)
+
+# Elegir varias: soltar antes de que se cierre el círculo
+def elegidas():
+    r = buscar(r"\d+ (selected|elegidas?)", 4); return int((r[0].get("text") or r[0].get("content-desc")).split()[0]) if r else 0
+anotar("soltar pronto empieza a elegir", elegidas() == 1)
+a, b = centro(una(5)); sh(f"input tap {a} {b}"); time.sleep(1); anotar("tocar otra la agrega", elegidas() == 2)
+fila = [n for n in fotos() if abs(centro(n)[1] - centro(una(6))[1]) < 20 * dp]; (x1, y1), (x2, _) = centro(fila[0]), centro(fila[-1])
+sh(f"input swipe {x1} {y1} {x2} {y1} 900"); time.sleep(1); van = elegidas(); anotar("deslizar de lado jala la fila", van >= 4, str(van)); foto("22-elegidas", 0)
+tocar("Months|Meses"); foto("22-elegidas-meses", 2); anotar("el zoom las conserva", elegidas() == van); tocar("Days|Días"); volver_arriba()
+llevar(una(3), 48 * dp, fondo - 70 * dp, "22-elegidas-al-bolsillo"); anotar("se lanzan todas juntas", bool(buscar(rf"(Pocket|Bolsillo): ({van}|{van + 1})", 5)) and elegidas() == 0)
+tocar(LISTO); sh(f"input swipe {x} {y} {x} {y} 600"); time.sleep(1); habia = elegidas(); atras(); anotar("atrás deja de elegir", habia == 1 and elegidas() == 0 and bool(buscar("Days|Días", 2)))
 sh(f"input swipe {x} {y} {x} {y} 1500"); anotar("mantener y soltar abre el imán", bool(buscar("Same moment|Mismo momento"))); foto("23-iman", 1.5)
 anotar("trae las del mismo momento", bool(buscar(r"\d+ .*(same moment|mismo momento).*", 3)) and len(buscar(FOTO)) >= 3)
+def jaladas():
+    r = buscar(r"\d+ (more photos?|fotos? más)\..*", 3); return int(r[0].get("text").split()[0]) if r else 0
+if panel():
+    dos_dedos(560, 250); mas = jaladas(); anotar("juntar los dedos jala más", mas > 12, str(mas)); foto("23-iman-mas", 0)
+    dos_dedos(250, 380); anotar("separarlos suelta las últimas", 0 < jaladas() < mas or mas > 0 and bool(buscar(r"\d+ .*(same moment|mismo momento).*", 2)))
+tocar("Pull more|Jalar más"); tocar("Pull more|Jalar más"); foto("23-iman-lleno", 1.5); mas = jaladas()
+tocar("Select|Elegir"); van = elegidas(); anotar("el imán pasa a la selección", van > 12, f"({mas}, {van})"); foto("23-iman-elegidas", 1); atras()
+sh(f"input swipe {x} {y} {x} {y} 1500")
 tocar("Look alike|Se parecen"); foto("24-parecen", 1.5); atras(); time.sleep(1.5)
 
 # La foto abierta
